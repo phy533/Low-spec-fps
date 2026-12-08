@@ -342,19 +342,28 @@
       this.reloadT = 0;
     }
 
-    shoot() {
-      this.kick = 1;
-      this.kickRot = 1;
-      this.kickRoll = U.rand(-1, 1);
+    shoot(kickMul = 1) {
+      this.kick = Math.min(1.8, this.kick + 0.95 * kickMul);
+      this.kickRot = Math.min(1.8, this.kickRot + 0.95 * kickMul);
+      this.kickRoll = U.rand(-1, 1) * kickMul;
       this.flashT = 0.055;
       this.muzzle.visible = true;
       this.muzzle.material.rotation = Math.random() * 6.28;
       this.muzzle.scale.setScalar(U.rand(0.15, 0.26));
       this.muzzleLight.intensity = 2.2;
       if (this.shells.length < 8) {
+        this.gun.updateMatrixWorld(true);
         const m = new THREE.Mesh(this.shellGeo, this.shellMat);
-        m.position.set(0.028, 0.02, -0.21);
-        m.userData.v = new THREE.Vector3(U.rand(0.6, 1.2), U.rand(0.6, 1.2), U.rand(0.2, 0.6));
+        const pos = new THREE.Vector3(0.030, 0.024, -0.215);
+        this.gun.localToWorld(pos);
+        m.position.copy(pos);
+        const q = new THREE.Quaternion();
+        this.gun.getWorldQuaternion(q);
+        m.quaternion.copy(q);
+        m.rotateX(Math.PI / 2);
+        const vel = new THREE.Vector3(U.rand(0.85, 1.35), U.rand(0.55, 1.0), U.rand(0.18, 0.48));
+        vel.applyQuaternion(q);
+        m.userData.v = vel;
         m.userData.life = 1.1;
         this.scene.add(m);
         this.shells.push(m);
@@ -468,19 +477,15 @@
 
       const p = this.poseHip;
       const x = U.lerp(p.x, this.adsPos.x, a) + bx + this.swayX * (1 - a * 0.7) + rlX - sp * 0.032;
-      const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) + rlY - sp * 0.042;
-      const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.032 * (1 - a * 0.45) + rlZ + sp * 0.018;
+      const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) + rlY - sp * 0.042 + this.kick * 0.012 * (1 - a * 0.4);
+      const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.068 * (1 - a * 0.35) + rlZ + sp * 0.018;
 
       this.gun.position.set(x, y, z);
       this.gun.rotation.set(
-        U.lerp(p.rx, 0, a) - this.kickRot * 0.075 * (1 - a * 0.35) + this.swayY * 0.5 + rlRx - sp * 0.14,
-        U.lerp(p.ry, 0, a) + this.swayX * 0.6 + rlRy + sp * 0.36,
-        U.lerp(p.rz, 0, a) + this.kickRoll * 0.012 + rlRz + sp * 0.16
+        U.lerp(p.rx, 0, a) + this.kickRot * 0.11 * (1 - a * 0.4) + this.swayY * 0.5 * (1 - a * 0.7) + rlRx - sp * 0.14,
+        U.lerp(p.ry, 0, a) + this.swayX * 0.6 * (1 - a * 0.7) + rlRy + sp * 0.36,
+        U.lerp(p.rz, 0, a) + this.kickRoll * 0.028 * (1 - a * 0.35) + rlRz + sp * 0.16
       );
-      if (a === 1 && this.reloadT < 0) {
-        this.gun.position.set(this.adsPos.x, this.adsPos.y, this.adsPos.z);
-        this.gun.rotation.set(0, 0, 0);
-      }
 
       /* magazine + bolt catch + rigid left arm follow */
       if (this.magMesh) {

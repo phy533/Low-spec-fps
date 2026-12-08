@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.6.3';
+      const VER = 'ALPHA v1.6.4';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -1746,7 +1746,8 @@
       if (!(this.mode === 'sandbox' && this.devOpts.infAmmo)) P.ammo--;
       this.gunCool = WPN.rate;
       this.audio.shot();
-      this.vm.shoot();
+      const tiredPre = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
+      this.vm.shoot(1 + tiredPre * 0.7);
       if (this.netRole === 'host') this.net.broadcast({ t: 'fire', i: 'H' });
       else if (this.netRole === 'client') this.net.send({ t: 'fire', i: this.myId });
       this.updateAmmo();
@@ -1766,7 +1767,10 @@
       if (this.settings.shake) this.shake = Math.min(0.35, this.shake + 0.05 * adsK);
 
       /* direction */
-      const spread = (P.ads ? 0.004 : 0.026) + Math.min(0.03, Math.hypot(P.vel.x, P.vel.z) * 0.004) + tired * 0.028;
+      const spd = Math.hypot(P.vel.x, P.vel.z);
+      const spread = P.ads
+        ? (0.0025 + Math.min(0.015, spd * 0.0022) + tired * 0.016)
+        : (0.034 + Math.min(0.032, spd * 0.0045) + tired * 0.030);
       const yaw = this.camera.rotation.y + (Math.random() - Math.random()) * spread;
       const pitch = clamp(this.camera.rotation.x + (Math.random() - Math.random()) * spread, -1.55, 1.55);
       const dir = V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
