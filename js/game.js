@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.7.1';
+      const VER = 'ALPHA v1.7.2';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -1826,6 +1826,10 @@
         return;
       }
       if (!(this.mode === 'sandbox' && this.devOpts.infAmmo)) P.ammo--;
+      if (P.sprint) {
+        P.sprint = false;
+        if ($('btnSprint')) $('btnSprint').classList.remove('on');
+      }
       this.gunCool = WPN.rate;
       this.audio.shot();
       const tiredPre = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;

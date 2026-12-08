@@ -353,23 +353,25 @@
       this.muzzle.material.rotation = Math.random() * 6.28;
       this.muzzle.scale.setScalar(U.rand(0.15, 0.26));
       this.muzzleLight.intensity = 2.2;
-      if (this.shells.length < 8) {
-        this.gun.updateMatrixWorld(true);
-        const m = new THREE.Mesh(this.shellGeo, this.shellMat);
-        const pos = new THREE.Vector3(0.030, 0.024, -0.215);
-        this.gun.localToWorld(pos);
-        m.position.copy(pos);
-        const q = new THREE.Quaternion();
-        this.gun.getWorldQuaternion(q);
-        m.quaternion.copy(q);
-        m.rotateX(Math.PI / 2);
-        const vel = new THREE.Vector3(U.rand(0.85, 1.35), U.rand(0.55, 1.0), U.rand(0.18, 0.48));
-        vel.applyQuaternion(q);
-        m.userData.v = vel;
-        m.userData.life = 1.1;
-        this.scene.add(m);
-        this.shells.push(m);
+      if (this.shells.length >= 20) {
+        const old = this.shells.shift();
+        this.scene.remove(old);
       }
+      this.gun.updateMatrixWorld(true);
+      const m = new THREE.Mesh(this.shellGeo, this.shellMat);
+      const pos = new THREE.Vector3(0.030, 0.024, -0.215);
+      this.gun.localToWorld(pos);
+      m.position.copy(pos);
+      const q = new THREE.Quaternion();
+      this.gun.getWorldQuaternion(q);
+      m.quaternion.copy(q);
+      m.rotateX(Math.PI / 2);
+      const vel = new THREE.Vector3(U.rand(0.85, 1.35), U.rand(0.55, 1.0), U.rand(0.18, 0.48));
+      vel.applyQuaternion(q);
+      m.userData.v = vel;
+      m.userData.life = 0.75;
+      this.scene.add(m);
+      this.shells.push(m);
     }
 
     update(dt, moving, swayDX, swayDY) {
