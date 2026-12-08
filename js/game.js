@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.6.1';
+      const VER = 'ALPHA v1.6.2';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -1570,14 +1570,14 @@
         if (!(this.mode === 'sandbox' && this.devOpts.infStam)) {
           P.stamina = Math.max(0, P.stamina - 18 * dt);
         }
-        this.stamDelay = 0.75;
+        this.stamDelay = 1.8;
         if (P.stamina <= 0) {
           P.sprint = false;
           if ($('btnSprint')) $('btnSprint').classList.remove('on');
         }
       } else {
         if (this.stamDelay > 0) this.stamDelay -= dt;
-        else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 9 : 14) * dt);
+        else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 2.2 : 4.5) * dt);
       }
       if (P.stamina < 30 && !P.dead) {
         this.pantT -= dt;
@@ -1756,7 +1756,7 @@
       if (!(this.mode === 'sandbox' && this.devOpts.infStam)) {
         P.stamina = Math.max(0, P.stamina - 1.8);
       }
-      this.stamDelay = 0.7;
+      this.stamDelay = 1.6;
       const tired = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
 
       /* recoil */

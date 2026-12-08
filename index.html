@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=181">
+<link rel="stylesheet" href="css/style.css?v=182">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -111,7 +111,7 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <span class="ver" id="verTag">ALPHA v1.6.1</span>
+      <span class="ver" id="verTag">ALPHA v1.6.2</span>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-split">
@@ -149,6 +149,12 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.6.2</div>
+          <ul>
+            <li>현실감 있는 기력 자연 회복 속도 조정 (정지 시 +4.5/초, 이동 시 +2.2/초 · 1.8초 지연)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.6.1</div>
           <ul>
@@ -433,12 +439,12 @@
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=181"></script>
-<script src="js/world.js?v=181"></script>
-<script src="js/soldier.js?v=181"></script>
-<script src="js/viewmodel.js?v=181"></script>
-<script src="js/net.js?v=181"></script>
-<script src="js/game.js?v=181"></script>
+<script src="js/util.js?v=182"></script>
+<script src="js/world.js?v=182"></script>
+<script src="js/soldier.js?v=182"></script>
+<script src="js/viewmodel.js?v=182"></script>
+<script src="js/net.js?v=182"></script>
+<script src="js/game.js?v=182"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
