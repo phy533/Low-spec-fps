@@ -66,7 +66,7 @@
       this.lastShotT = 0;
 
       this.settings = {
-        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold'
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0
@@ -261,6 +261,14 @@
         $('shakeTog').classList.toggle('on', this.settings.shake);
         this.saveSettings();
       });
+      go('adsModeTog', () => {
+        this.settings.adsMode = this.settings.adsMode === 'toggle' ? 'hold' : 'toggle';
+        const isToggle = this.settings.adsMode === 'toggle';
+        $('adsModeTog').textContent = isToggle ? '토글' : '홀드';
+        $('adsModeTog').classList.toggle('on', true);
+        if (!isToggle) this.input.ads = false;
+        this.saveSettings();
+      });
       const sens = $('sens'), asens = $('adsSens');
       const sync = () => {
         $('sensVal').textContent = Number(sens.value).toFixed(2);
@@ -297,6 +305,8 @@
       $('soundTog').classList.toggle('on', this.settings.sound);
       $('shakeTog').textContent = this.settings.shake ? 'ON' : 'OFF';
       $('shakeTog').classList.toggle('on', this.settings.shake);
+      $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
+      $('adsModeTog').classList.toggle('on', true);
       this.updateMenuProfile();
       this.showScreen('settings');
     }
@@ -467,7 +477,20 @@
         el.addEventListener('mouseleave', (e) => { if (el.classList.contains('on')) end(e); });
       };
       holdBtn('btnFire', () => { this.input.fire = true; this.fire(); }, () => { this.input.fire = false; });
-      holdBtn('btnAds', () => { this.input.ads = true; }, () => { this.input.ads = false; });
+      holdBtn('btnAds', () => {
+        if (this.settings.adsMode === 'toggle') {
+          this.input.ads = !this.input.ads;
+          $('btnAds').classList.toggle('on', this.input.ads);
+        } else {
+          this.input.ads = true;
+        }
+      }, () => {
+        if (this.settings.adsMode !== 'toggle') {
+          this.input.ads = false;
+        } else {
+          $('btnAds').classList.toggle('on', this.input.ads);
+        }
+      });
       $('btnReload').addEventListener('touchstart', (e) => { e.preventDefault(); this.reload(); }, { passive: false });
       $('btnReload').addEventListener('click', () => this.reload());
       $('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); this.tryJump(); }, { passive: false });
