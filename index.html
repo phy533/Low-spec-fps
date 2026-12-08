@@ -15,7 +15,7 @@
 <meta property="og:title" content="저사양 FPS by Pickle">
 <meta property="og:description" content="폰 크롬에서 바로 즐기는 Three.js WebGL 3D 실시간 멀티플레이 웹 FPS 게임">
 <meta property="og:url" content="https://phy533.github.io/Low-spec-fps/">
-<link rel="stylesheet" href="css/style.css?v=159">
+<link rel="stylesheet" href="css/style.css?v=160">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -75,6 +75,18 @@
     <div id="dmgdir"></div>
     <div id="respawn" class="hidden"><b>사망</b><span id="respawnT">3.0</span><small>재배치까지</small></div>
     <div id="pickHint"></div>
+
+    <div id="devBar" class="hidden">
+      <button id="devToggle" type="button">🛠 DEV</button>
+      <div id="devMenu">
+        <button class="dev-btn on" id="devGod" type="button">무적 ON</button>
+        <button class="dev-btn on" id="devInf" type="button">무한탄 ON</button>
+        <button class="dev-btn" id="devFreeze" type="button">AI정지 OFF</button>
+        <button class="dev-btn" id="devSpawnEnemy" type="button">+적 1명</button>
+        <button class="dev-btn" id="devSpawnMed" type="button">+힐 템</button>
+        <button class="dev-btn" id="devClearEnemies" type="button">적 정리</button>
+      </div>
+    </div>
   </div>
 
   <!-- ============ TOUCH ============ -->
@@ -119,6 +131,7 @@
       <div class="mode-cards">
         <button class="big" id="btnSolo"><span class="k">SOLO</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
         <button class="big" id="btnMulti"><span class="k">ONLINE</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
+        <button class="big dev-card hidden" id="btnSandbox"><span class="k">DEV</span><b>개발자 샌드박스</b><small>무적 · 무한 탄알 · 적/힐 템 자유 스폰</small></button>
       </div>
     </div>
   </section>
@@ -319,11 +332,11 @@
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=159"></script>
-<script src="js/world.js?v=159"></script>
-<script src="js/soldier.js?v=159"></script>
-<script src="js/viewmodel.js?v=159"></script>
-<script src="js/net.js?v=159"></script>
-<script src="js/game.js?v=159"></script>
+<script src="js/util.js?v=160"></script>
+<script src="js/world.js?v=160"></script>
+<script src="js/soldier.js?v=160"></script>
+<script src="js/viewmodel.js?v=160"></script>
+<script src="js/net.js?v=160"></script>
+<script src="js/game.js?v=160"></script>
 </body>
 </html>

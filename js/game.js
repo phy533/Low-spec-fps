@@ -45,6 +45,9 @@
       this.medkits = [];
       this.medkitSpawnT = 6.0;
       this.feedTimers = [];
+      this.devUnlocked = localStorage.getItem('lsfps_dev') === '1' || new URLSearchParams(location.search).get('dev') === '5968';
+      this.devOpts = { god: true, infAmmo: true, freezeAi: false };
+      this._devTapN = 0; this._devTapT = 0;
       this.enemySeq = 1;
       this.score = 0;
       this.wave = 0;
@@ -110,6 +113,33 @@
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
       $('verTag').textContent = 'ALPHA v1.4.0';
+      if (this.devUnlocked && $('btnSandbox')) $('btnSandbox').classList.remove('hidden');
+      const vt = $('verTag');
+      if (vt) {
+        vt.style.cursor = 'pointer';
+        vt.addEventListener('click', () => {
+          const now = performance.now();
+          if (now - this._devTapT > 2200) this._devTapN = 0;
+          this._devTapT = now;
+          this._devTapN++;
+          if (this._devTapN >= 5) {
+            this._devTapN = 0;
+            if (this.devUnlocked) {
+              this.showScreen('modeSelect');
+              return;
+            }
+            const pw = prompt('개발자 암호 입력:');
+            if (pw === '5968') {
+              this.devUnlocked = true;
+              localStorage.setItem('lsfps_dev', '1');
+              if ($('btnSandbox')) $('btnSandbox').classList.remove('hidden');
+              this.audio.kill();
+              alert('🛠 개발자 샌드박스 모드가 열렸어요!');
+              this.showScreen('modeSelect');
+            }
+          }
+        });
+      }
 
       this.clock = new THREE.Clock();
       this.snapshotT = 0;
@@ -211,6 +241,39 @@
       go('btnLog', () => { this.enterFullscreen(); this.showScreen('changelog'); this.audio.ui(); });
       go('btnSolo', () => { this.enterFullscreen(); this.startSolo(); });
       go('btnMulti', () => { this.enterFullscreen(); this.showScreen('mp'); this.audio.ui(); });
+      go('btnSandbox', () => { this.enterFullscreen(); this.startSandbox(); });
+      go('devToggle', () => { $('devBar').classList.toggle('open'); this.audio.ui(); });
+      go('devGod', () => {
+        this.devOpts.god = !this.devOpts.god;
+        if (this.devOpts.god) this.P.hp = 100;
+        this.syncDevUI();
+      });
+      go('devInf', () => {
+        this.devOpts.infAmmo = !this.devOpts.infAmmo;
+        this.syncDevUI();
+        this.updateAmmo();
+      });
+      go('devFreeze', () => {
+        this.devOpts.freezeAi = !this.devOpts.freezeAi;
+        this.freezeAI = this.devOpts.freezeAi;
+        this.syncDevUI();
+      });
+      go('devSpawnEnemy', () => {
+        const s = this.world.randomSpawn(10, this.P.pos);
+        this.makeEnemy(s);
+        this.pushFeed('적 1명 스폰', 'wave');
+      });
+      go('devSpawnMed', () => {
+        const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
+        const p = this.P.pos.clone().addScaledVector(fwd, 3.2);
+        this.spawnMedkitAt(p);
+        this.pushFeed('힐 템 스폰', 'wave');
+      });
+      go('devClearEnemies', () => {
+        for (const e of this.enemies.values()) this.scene.remove(e.s.group);
+        this.enemies.clear();
+        this.pushFeed('적 전체 제거', 'wave');
+      });
       go('btnSettings', () => { this.enterFullscreen(); this.openSettings('menu'); });
       go('menuFsBtn', () => this.toggleFullscreen());
       $('menu').addEventListener('pointerdown', (e) => {
@@ -712,11 +775,41 @@
     /* ============================================================
        MATCH
        ============================================================ */
+    startSandbox() {
+      this.audio.init();
+      this.mode = 'sandbox';
+      this.netRole = null;
+      this.myId = 'H';
+      this.devOpts = { god: true, infAmmo: true, freezeAi: false };
+      this.freezeAI = false;
+      this.beginMatch();
+      this.wave = 0;
+      $('modePill').textContent = 'SANDBOX · DEV';
+      $('waveText').textContent = '∞';
+      $('devBar').classList.remove('hidden');
+      $('devBar').classList.add('open');
+      this.syncDevUI();
+      this.updateAmmo();
+      this.makeEnemy(this.world.randomSpawn(12, this.P.pos));
+      this.makeEnemy(this.world.randomSpawn(14, this.P.pos));
+      this.pushFeed('🛠 개발자 샌드박스 시작 (무적·무한탄 ON)', 'wave');
+    }
+
+    syncDevUI() {
+      const g = $('devGod'), inf = $('devInf'), frz = $('devFreeze');
+      if (g) { g.textContent = '무적 ' + (this.devOpts.god ? 'ON' : 'OFF'); g.classList.toggle('on', this.devOpts.god); }
+      if (inf) { inf.textContent = '무한탄 ' + (this.devOpts.infAmmo ? 'ON' : 'OFF'); inf.classList.toggle('on', this.devOpts.infAmmo); }
+      if (frz) { frz.textContent = 'AI정지 ' + (this.devOpts.freezeAi ? 'ON' : 'OFF'); frz.classList.toggle('on', this.devOpts.freezeAi); }
+    }
+
     startSolo() {
       this.audio.init();
       this.mode = 'solo';
       this.netRole = null;
       this.myId = 'H';
+      this.freezeAI = false;
+      $('devBar').classList.add('hidden');
+      $('devBar').classList.remove('open');
       this.players.clear();
       this.players.set('H', { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
       this.beginMatch(true);
@@ -802,6 +895,9 @@
       $('touch').classList.add('hidden');
       $('sbWrap').classList.add('hidden');
       $('respawn').classList.add('hidden');
+      $('devBar').classList.add('hidden');
+      $('devBar').classList.remove('open');
+      this.freezeAI = false;
       this.clearActors();
       this.players.clear();
       if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
@@ -873,7 +969,7 @@
     }
 
     updateWaves(dt) {
-      if (this.mode === 'dm') return;
+      if (this.mode === 'dm' || this.mode === 'sandbox') return;
       if (!this.isAuthority) return;
       for (let i = this.waveQueue.length - 1; i >= 0; i--) {
         const q = this.waveQueue[i];
@@ -1396,7 +1492,7 @@
       if (P.reloading) {
         P.reloadT -= dt;
         if (P.reloadT <= 0) {
-          if (this.mode === 'solo' || this.mode === 'coop') {
+          if (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox') {
             P.ammo = WPN.mag;
           } else {
             const need = WPN.mag - P.ammo;
@@ -1509,10 +1605,10 @@
         this.audio.empty();
         this.gunCool = 0.25;
         $('ammoBox').classList.add('low');
-        if (this.mode === 'solo' || this.mode === 'coop' || P.reserve > 0) this.reload();
+        if (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox' || P.reserve > 0) this.reload();
         return;
       }
-      P.ammo--;
+      if (!(this.mode === 'sandbox' && this.devOpts.infAmmo)) P.ammo--;
       this.gunCool = WPN.rate;
       this.audio.shot();
       this.vm.shoot();
@@ -1589,14 +1685,14 @@
         this.addEffect(this.sparkBurst(wPoint, wHits[0].face ? wHits[0].face.normal : V3(0, 1, 0)));
       }
 
-      if (P.ammo === 0 && (this.mode === 'solo' || this.mode === 'coop' || P.reserve > 0)) this.reload();
+      if (P.ammo === 0 && (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox' || P.reserve > 0)) this.reload();
     }
 
     reload() {
       const P = this.P;
       if (P.reloading || P.dead || this.state !== 'playing') return;
-      if (P.ammo >= WPN.mag) return;
-      if (this.mode !== 'solo' && this.mode !== 'coop' && P.reserve <= 0) return;
+      if (this.mode !== 'sandbox' && P.ammo >= WPN.mag) return;
+      if (this.mode !== 'solo' && this.mode !== 'coop' && this.mode !== 'sandbox' && P.reserve <= 0) return;
       P.reloading = true;
       P.reloadT = WPN.reload;
       this.vm.reload();
@@ -1607,8 +1703,13 @@
     }
 
     updateAmmo() {
+      if (this.mode === 'sandbox' && this.devOpts.infAmmo) {
+        $('ammoNum').textContent = '∞';
+        $('ammoRes').textContent = '/∞';
+        return;
+      }
       $('ammoNum').textContent = this.P.ammo;
-      $('ammoRes').textContent = (this.mode === 'solo' || this.mode === 'coop') ? '/∞' : '/' + this.P.reserve;
+      $('ammoRes').textContent = (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox') ? '/∞' : '/' + this.P.reserve;
     }
 
     /* ============================================================
@@ -1777,7 +1878,10 @@
        MEDKITS (random map spawns, 20s lifetime, +30 HP)
        ============================================================ */
     spawnMedkit() {
-      const s = this.world.randomSpawn(8, this.P.pos);
+      this.spawnMedkitAt(this.world.randomSpawn(8, this.P.pos));
+    }
+
+    spawnMedkitAt(s) {
       const g = new THREE.Group();
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.34), U.flat(0xf1f5f9));
       const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
@@ -1931,6 +2035,7 @@
 
     hurtLocal(dmg, fromPos) {
       if (this.P.dead) return;
+      if (this.mode === 'sandbox' && this.devOpts.god) return;
       this.P.hp = Math.max(0, this.P.hp - dmg);
       this.audio.hurt();
       $('hurt').style.opacity = Math.min(0.85, 0.25 + dmg / 40);
