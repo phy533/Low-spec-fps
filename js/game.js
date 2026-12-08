@@ -1672,7 +1672,7 @@
           if (tgt.isLocal) {
             const chance = clamp(1.15 - dist / 45, 0.2, 0.85);
             if (Math.random() < chance) {
-              const dmg = U.randInt(6, 12);
+              const dmg = U.randInt(4, 6);
               this.hurtLocal(dmg, e.pos);
               if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: 'H', h: this.P.hp });
             }
@@ -1681,7 +1681,7 @@
             if (p && !p.dead) {
               const chance = clamp(1.1 - dist / 45, 0.15, 0.8);
               if (Math.random() < chance) {
-                p.hp = Math.max(0, p.hp - U.randInt(6, 12));
+                p.hp = Math.max(0, p.hp - U.randInt(4, 6));
                 this.net.broadcast({ t: 'hp', i: tgt.id, h: p.hp });
                 if (p.hp <= 0) this.playerDied(tgt.id, 'H');
               }
