@@ -6,6 +6,7 @@
 
 ![메인 메뉴](docs/menu.png)
 ![정조준](docs/ads.png)
+![방 만들기](docs/multi.png) ![대기실](docs/lobby.png)
 
 ## 무엇이 들어있나
 

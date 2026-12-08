@@ -612,7 +612,13 @@
       $('feed').innerHTML = '';
       this.startTime = performance.now();
       this.audio.wave();
-      if (U.isTouch()) $('rotate').classList.remove('on');
+      if (U.isTouch()) {
+        $('rotate').classList.remove('on');
+        if (!localStorage.getItem('lsfps_hint')) {
+          setTimeout(() => this.toast('왼쪽 화면 = 이동 스틱 · 오른쪽 드래그 = 시점 · FIRE 발사', 4200), 500);
+          try { localStorage.setItem('lsfps_hint', '1'); } catch (e) {}
+        }
+      }
       if (!U.isTouch()) this.lockPointer();
       this.snapshotT = 0; this.stateT = 0;
 
