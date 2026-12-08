@@ -1396,9 +1396,13 @@
       if (P.reloading) {
         P.reloadT -= dt;
         if (P.reloadT <= 0) {
-          const need = WPN.mag - P.ammo;
-          const take = Math.min(need, P.reserve);
-          P.ammo += take; P.reserve -= take;
+          if (this.mode === 'solo' || this.mode === 'coop') {
+            P.ammo = WPN.mag;
+          } else {
+            const need = WPN.mag - P.ammo;
+            const take = Math.min(need, P.reserve);
+            P.ammo += take; P.reserve -= take;
+          }
           P.reloading = false;
           $('ammoBox').classList.remove('reloading');
           $('ammoLab').textContent = '5.56×45mm · 장전됨';
@@ -1505,7 +1509,7 @@
         this.audio.empty();
         this.gunCool = 0.25;
         $('ammoBox').classList.add('low');
-        if (P.reserve > 0) this.reload();
+        if (this.mode === 'solo' || this.mode === 'coop' || P.reserve > 0) this.reload();
         return;
       }
       P.ammo--;
@@ -1585,13 +1589,14 @@
         this.addEffect(this.sparkBurst(wPoint, wHits[0].face ? wHits[0].face.normal : V3(0, 1, 0)));
       }
 
-      if (P.ammo === 0 && P.reserve > 0) this.reload();
+      if (P.ammo === 0 && (this.mode === 'solo' || this.mode === 'coop' || P.reserve > 0)) this.reload();
     }
 
     reload() {
       const P = this.P;
       if (P.reloading || P.dead || this.state !== 'playing') return;
-      if (P.ammo >= WPN.mag || P.reserve <= 0) return;
+      if (P.ammo >= WPN.mag) return;
+      if (this.mode !== 'solo' && this.mode !== 'coop' && P.reserve <= 0) return;
       P.reloading = true;
       P.reloadT = WPN.reload;
       this.vm.reload();
@@ -1603,7 +1608,7 @@
 
     updateAmmo() {
       $('ammoNum').textContent = this.P.ammo;
-      $('ammoRes').textContent = '/' + this.P.reserve;
+      $('ammoRes').textContent = (this.mode === 'solo' || this.mode === 'coop') ? '/∞' : '/' + this.P.reserve;
     }
 
     /* ============================================================
