@@ -91,7 +91,8 @@
 
       // selector, bolt catch, mag release, charging handle
       g.add(mesh(new THREE.BoxGeometry(0.006, 0.014, 0.018), edgeHi, -0.028, -0.018, -0.145));
-      g.add(mesh(new THREE.BoxGeometry(0.006, 0.022, 0.012), edgeHi, -0.028, 0.002, -0.215));
+      this.boltCatch = mesh(new THREE.BoxGeometry(0.007, 0.024, 0.014), edgeHi, -0.028, 0.002, -0.215);
+      g.add(this.boltCatch);
       g.add(mesh(new THREE.BoxGeometry(0.044, 0.010, 0.024), receiverDk, 0, 0.056, -0.070));
 
       /* ---- buffer tube & classic M4 collapsible stock (flush with upper receiver) ---- */
@@ -222,15 +223,21 @@
         return m;
       };
 
-      // Left support hand & continuous forearm
-      const wristL = [-0.014, -0.052, -0.49];
-      const elbowL = [-0.21, -0.25, -0.15];
-      addSegment(elbowL, wristL, 0.054, 0.040, sleeve);
-      addSegment([-0.055, -0.094, -0.418], wristL, 0.044, 0.042, cuffMat);
+      // Left support hand & continuous forearm (stored so reload animates wrist/arm)
+      this.elbowL = new THREE.Vector3(-0.21, -0.25, -0.15);
+      this.wristLRest = new THREE.Vector3(-0.014, -0.052, -0.49);
+      this.handLRest = new THREE.Vector3(0.0, -0.046, -0.50);
+      this.armLSeg = addSegment(this.elbowL.toArray(), this.wristLRest.toArray(), 0.054, 0.040, sleeve);
+      this.cuffLSeg = addSegment([-0.055, -0.094, -0.418], this.wristLRest.toArray(), 0.044, 0.042, cuffMat);
+      this._up = new THREE.Vector3(0, 1, 0);
+      this._tmpA = new THREE.Vector3();
+      this._tmpB = new THREE.Vector3();
+      this._tmpDir = new THREE.Vector3();
 
       const handL = new THREE.Group();
-      handL.position.set(0.0, -0.046, -0.50);
+      handL.position.copy(this.handLRest);
       g.add(handL);
+      this.handL = handL;
       const palmL = mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.092, 12), glove, 0, 0, 0);
       palmL.rotation.x = Math.PI / 2; handL.add(palmL);
       for (let i = 0; i < 4; i++) {
@@ -325,14 +332,56 @@
       this.swayX = U.damp(this.swayX, U.clamp(swayDX, -1, 1) * 0.018, 7, dt);
       this.swayY = U.damp(this.swayY, U.clamp(swayDY, -1, 1) * 0.014, 7, dt);
 
-      /* reload animation */
-      let rl = 0, rlZ = 0, magDrop = 0;
+      /* ---- 3-stage reload animation (1: pull mag out, 2: insert new mag, 3: slap bolt catch) ---- */
+      let rlX = 0, rlY = 0, rlZ = 0, rlRx = 0, rlRy = 0, rlRz = 0;
+      let magY = 0, magZ = 0, magVis = true, boltIn = 0;
+      const handTarget = this._tmpA.copy(this.handLRest);
+
       if (this.reloadT >= 0) {
         this.reloadT += dt;
         const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
-        const e = Math.sin(Math.PI * p);
-        rl = e * 0.16; rlZ = e * 0.42;
-        magDrop = U.clamp((p - 0.12) / 0.28, 0, 1) * (1 - U.clamp((p - 0.52) / 0.18, 0, 1));
+        const sstep = (t) => t * t * (3 - 2 * t);
+
+        // tilt gun sideways so magwell & bolt catch are clearly visible
+        const tilt = Math.sin(Math.PI * Math.min(1, p / 0.92));
+        rlX = -0.03 * tilt;
+        rlY = -0.025 * tilt;
+        rlRx = 0.20 * tilt;
+        rlRy = 0.14 * tilt;
+        rlRz = -0.34 * tilt;
+
+        if (p < 0.34) {
+          // Stage 1: left hand reaches mag, pulls old mag down & out
+          const k = sstep(p / 0.34);
+          const pull = Math.max(0, (p - 0.12) / 0.22);
+          handTarget.set(U.lerp(0, -0.02, k), U.lerp(-0.046, -0.17 - pull * 0.18, k), U.lerp(-0.50, -0.27, k));
+          magY = -pull * 0.26;
+          magZ = -pull * 0.03;
+          magVis = p < 0.31;
+        } else if (p < 0.68) {
+          // Stage 2: bring fresh mag up & seat into magwell
+          const k = sstep((p - 0.34) / 0.34);
+          magVis = p > 0.38;
+          const seat = Math.max(0, 1 - k * 1.12);
+          magY = -seat * 0.26;
+          magZ = -seat * 0.03;
+          handTarget.set(U.lerp(-0.02, -0.015, k), -0.17 - seat * 0.18, -0.27);
+          if (p > 0.63) { rlY += 0.012 * Math.sin(((p - 0.63) / 0.05) * Math.PI); }
+        } else if (p < 0.88) {
+          // Stage 3: left hand moves up to left receiver & presses bolt catch!
+          const k = (p - 0.68) / 0.20;
+          const slap = Math.sin(Math.PI * k);
+          handTarget.set(U.lerp(-0.015, -0.068, Math.min(1, k * 1.6)) + slap * 0.018, U.lerp(-0.17, -0.005, Math.min(1, k * 1.5)), U.lerp(-0.27, -0.215, Math.min(1, k * 1.5)));
+          if (k > 0.38 && k < 0.72) {
+            boltIn = Math.sin(((k - 0.38) / 0.34) * Math.PI);
+            rlRz += 0.06 * boltIn;
+            rlZ += 0.012 * boltIn;
+          }
+        } else {
+          // Return left hand back to handguard
+          const k = sstep((p - 0.88) / 0.12);
+          handTarget.set(U.lerp(-0.068, 0, k), U.lerp(-0.005, -0.046, k), U.lerp(-0.215, -0.50, k));
+        }
         if (this.reloadT >= this.reloadDur) this.reloadT = -1;
       }
 
@@ -342,23 +391,42 @@
       const by = Math.abs(Math.cos(this.bobT)) * 0.0075 * bobAmp;
 
       const p = this.poseHip;
-      const x = U.lerp(p.x, this.adsPos.x, a) + bx + this.swayX * (1 - a * 0.7) + rlZ * 0.12;
-      const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) - rl * 0.55;
-      const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.032 * (1 - a * 0.45) + rl * 0.05;
+      const x = U.lerp(p.x, this.adsPos.x, a) + bx + this.swayX * (1 - a * 0.7) + rlX;
+      const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) + rlY;
+      const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.032 * (1 - a * 0.45) + rlZ;
 
       this.gun.position.set(x, y, z);
       this.gun.rotation.set(
-        U.lerp(p.rx, 0, a) - this.kickRot * 0.075 * (1 - a * 0.35) + this.swayY * 0.5,
-        U.lerp(p.ry, 0, a) + this.swayX * 0.6 - rlZ,
-        U.lerp(p.rz, 0, a) + this.kickRoll * 0.012 - rlZ * 0.3
+        U.lerp(p.rx, 0, a) - this.kickRot * 0.075 * (1 - a * 0.35) + this.swayY * 0.5 + rlRx,
+        U.lerp(p.ry, 0, a) + this.swayX * 0.6 + rlRy,
+        U.lerp(p.rz, 0, a) + this.kickRoll * 0.012 + rlRz
       );
-      if (a === 1) {
+      if (a === 1 && this.reloadT < 0) {
         this.gun.position.set(this.adsPos.x, this.adsPos.y, this.adsPos.z);
         this.gun.rotation.set(0, 0, 0);
       }
 
-      /* magazine drop */
-      if (this.magMesh) this.magMesh.position.y = -magDrop * 0.22;
+      /* magazine + bolt catch + left arm follow */
+      if (this.magMesh) {
+        this.magMesh.visible = magVis;
+        this.magMesh.position.set(0, magY, magZ);
+      }
+      if (this.boltCatch) this.boltCatch.position.x = -0.028 + boltIn * 0.0045;
+      if (this.handL && this.armLSeg) {
+        this.handL.position.copy(handTarget);
+        const w = this._tmpB.set(handTarget.x - 0.014, handTarget.y - 0.006, handTarget.z + 0.01);
+        const updateSeg = (seg, startVec, endVec) => {
+          const dir = this._tmpDir.subVectors(endVec, startVec);
+          const len = dir.length();
+          if (len > 0.001) {
+            seg.position.copy(startVec).addScaledVector(dir, 0.5);
+            seg.quaternion.setFromUnitVectors(this._up, dir.divideScalar(len));
+          }
+        };
+        updateSeg(this.armLSeg, this.elbowL, w);
+        const cuffStart = this._tmpDir.copy(w).lerp(this.elbowL, 0.22).clone();
+        updateSeg(this.cuffLSeg, cuffStart, w);
+      }
 
       /* flash */
       if (this.flashT > 0) {
