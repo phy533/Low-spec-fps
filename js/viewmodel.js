@@ -223,24 +223,33 @@
         return m;
       };
 
-      // Left support hand & continuous forearm (cupping left side of handguard like video)
-      this.elbowL = new THREE.Vector3(-0.22, -0.22, -0.14);
-      this.wristLRest = new THREE.Vector3(-0.046, -0.026, -0.475);
+      // Left support arm: ONE rigid connected group (elbow → cuff → wrist → palm → fingers)
       this.handLRest = new THREE.Vector3(-0.026, -0.016, -0.495);
-      this.armLSeg = addSegment(this.elbowL.toArray(), this.wristLRest.toArray(), 0.054, 0.038, sleeve);
-      this.cuffLSeg = addSegment([-0.088, -0.072, -0.395], this.wristLRest.toArray(), 0.042, 0.039, cuffMat);
-      this._up = new THREE.Vector3(0, 1, 0);
-      this._tmpA = new THREE.Vector3();
-      this._tmpB = new THREE.Vector3();
-      this._tmpDir = new THREE.Vector3();
+      const leftArmGroup = new THREE.Group();
+      leftArmGroup.position.copy(this.handLRest);
+      g.add(leftArmGroup);
+      this.leftArmGroup = leftArmGroup;
+
+      const addLocalSeg = (parent, pA, pB, rA, rB, mat) => {
+        const a = new THREE.Vector3(...pA), b = new THREE.Vector3(...pB);
+        const dir = new THREE.Vector3().subVectors(b, a);
+        const len = dir.length();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 14), mat);
+        m.position.copy(a).addScaledVector(dir, 0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        parent.add(m);
+        return m;
+      };
+      // Rigid forearm + cuff locked to palm/wrist (zero separate wrist bending!)
+      addLocalSeg(leftArmGroup, [-0.194, -0.204, 0.355], [-0.020, -0.010, 0.020], 0.054, 0.038, sleeve);
+      addLocalSeg(leftArmGroup, [-0.062, -0.056, 0.100], [-0.020, -0.010, 0.020], 0.042, 0.039, cuffMat);
 
       const palmMat = U.flat(0x1b1f24);
       const fingerMat = U.flat(0x2a2f36);
       const knuckleMat = U.flat(0x414750);
 
       const handL = new THREE.Group();
-      handL.position.copy(this.handLRest);
-      g.add(handL);
+      leftArmGroup.add(handL);
       this.handL = handL;
 
       // Palm + knuckle guard on outer-left side so fingers clearly wrap over the handguard
@@ -368,9 +377,8 @@
       /* ---- 3-stage reload animation (1: pull mag out, 2: insert new mag, 3: slap bolt catch) ---- */
       let rlX = 0, rlY = 0, rlZ = 0, rlRx = 0, rlRy = 0, rlRz = 0;
       let magY = 0, magZ = 0, magVis = true, boltIn = 0;
-      let handRx = 0, handRy = 0, handRz = 0;
-      let wristOffX = -0.014, wristOffY = -0.006, wristOffZ = 0.01;
-      const handTarget = this._tmpA.copy(this.handLRest);
+      let armX = this.handLRest.x, armY = this.handLRest.y, armZ = this.handLRest.z;
+      let armRx = 0, armRy = 0, armRz = 0;
 
       if (this.reloadT >= 0) {
         this.reloadT += dt;
@@ -386,12 +394,13 @@
         rlRz = -0.36 * tilt;
 
         if (p < 0.35) {
-          // Stage 1: left hand reaches mag, pulls old mag down & out
+          // Stage 1: rigid left arm reaches mag, pulls old mag down & out
           const k = sstep(p / 0.35);
           const pull = Math.max(0, (p - 0.14) / 0.21);
-          handTarget.set(U.lerp(0, -0.018, k), U.lerp(-0.046, -0.175 - pull * 0.20, k), U.lerp(-0.50, -0.27, k));
-          handRy = -0.35 * k;
-          handRz = -0.25 * k;
+          armX = U.lerp(this.handLRest.x, -0.016, k);
+          armY = U.lerp(this.handLRest.y, -0.175 - pull * 0.20, k);
+          armZ = U.lerp(this.handLRest.z, -0.27, k);
+          armRy = -0.18 * k;
           magY = -pull * 0.28;
           magZ = -pull * 0.03;
           magVis = p < 0.32;
@@ -402,40 +411,32 @@
           const seat = Math.max(0, 1 - k * 1.08);
           magY = -seat * 0.28;
           magZ = -seat * 0.03;
-          handTarget.set(-0.018, -0.175 - seat * 0.20, -0.27);
-          handRy = -0.35;
-          handRz = -0.25;
+          armX = -0.016;
+          armY = -0.175 - seat * 0.20;
+          armZ = -0.27;
+          armRy = -0.18;
           if (p > 0.65) { rlY += 0.012 * Math.sin(((p - 0.65) / 0.05) * Math.PI); }
         } else if (p < 0.90) {
-          // Stage 3: left hand swings up inline with forearm & presses bolt catch naturally
+          // Stage 3: rigid left arm moves to bolt catch & presses inward (zero wrist bend!)
           const k = (p - 0.70) / 0.20;
           const reach = sstep(Math.min(1, k * 2.2));
           const slap = k > 0.35 && k < 0.78 ? Math.sin(((k - 0.35) / 0.43) * Math.PI) : 0;
-          handTarget.set(
-            U.lerp(-0.018, -0.058, reach) + slap * 0.020,
-            U.lerp(-0.175, -0.008, reach),
-            U.lerp(-0.27, -0.22, reach)
-          );
-          // align palm vertically against left receiver, fingertips pointing UP-forward (zero bent wrist!)
-          handRx = U.lerp(0.0, -0.55, reach);
-          handRy = U.lerp(-0.35, -0.25, reach);
-          handRz = U.lerp(-0.25, -1.15, reach);
-          wristOffX = U.lerp(-0.014, -0.018, reach);
-          wristOffY = U.lerp(-0.006, -0.042, reach);
-          wristOffZ = U.lerp(0.01, 0.036, reach);
+          armX = U.lerp(-0.016, -0.044, reach) + slap * 0.018;
+          armY = U.lerp(-0.175, 0.004, reach);
+          armZ = U.lerp(-0.27, -0.215, reach);
+          armRy = U.lerp(-0.18, -0.12, reach);
+          armRz = -0.15 * reach;
           boltIn = slap;
           rlRz += 0.07 * slap;
           rlZ += 0.014 * slap;
         } else {
-          // Return left hand smoothly to handguard
+          // Return rigid left arm smoothly to handguard
           const k = sstep((p - 0.90) / 0.10);
-          handTarget.set(U.lerp(-0.058, 0, k), U.lerp(-0.008, -0.046, k), U.lerp(-0.22, -0.50, k));
-          handRx = -0.55 * (1 - k);
-          handRy = -0.25 * (1 - k);
-          handRz = -1.15 * (1 - k);
-          wristOffX = U.lerp(-0.018, -0.014, k);
-          wristOffY = U.lerp(-0.042, -0.006, k);
-          wristOffZ = U.lerp(0.036, 0.01, k);
+          armX = U.lerp(-0.044, this.handLRest.x, k);
+          armY = U.lerp(0.004, this.handLRest.y, k);
+          armZ = U.lerp(-0.215, this.handLRest.z, k);
+          armRy = -0.12 * (1 - k);
+          armRz = -0.15 * (1 - k);
         }
         if (this.reloadT >= this.reloadDur) this.reloadT = -1;
       }
@@ -461,34 +462,15 @@
         this.gun.rotation.set(0, 0, 0);
       }
 
-      /* magazine + bolt catch + left arm follow */
+      /* magazine + bolt catch + rigid left arm follow */
       if (this.magMesh) {
         this.magMesh.visible = magVis;
         this.magMesh.position.set(0, magY, magZ);
       }
       if (this.boltCatch) this.boltCatch.position.x = -0.028 + boltIn * 0.0045;
-      if (this.handL && this.armLSeg) {
-        this.handL.position.copy(handTarget);
-        this.handL.rotation.set(handRx, handRy, handRz);
-        if (this.fingersL) {
-          // flatten fingers slightly when pressing bolt catch (Stage 3)
-          const flat = (this.reloadT >= 0 && this.reloadT / this.reloadDur >= 0.70 && this.reloadT / this.reloadDur < 0.90) ? 0.45 : 0;
-          for (let i = 0; i < this.fingersL.length; i++) {
-            this.fingersL[i].rotation.z = flat;
-          }
-        }
-        const w = this._tmpB.set(handTarget.x + wristOffX, handTarget.y + wristOffY, handTarget.z + wristOffZ);
-        const updateSeg = (seg, startVec, endVec) => {
-          const dir = this._tmpDir.subVectors(endVec, startVec);
-          const len = dir.length();
-          if (len > 0.001) {
-            seg.position.copy(startVec).addScaledVector(dir, 0.5);
-            seg.quaternion.setFromUnitVectors(this._up, dir.divideScalar(len));
-          }
-        };
-        updateSeg(this.armLSeg, this.elbowL, w);
-        const cuffStart = this._tmpDir.copy(w).lerp(this.elbowL, 0.22).clone();
-        updateSeg(this.cuffLSeg, cuffStart, w);
+      if (this.leftArmGroup) {
+        this.leftArmGroup.position.set(armX, armY, armZ);
+        this.leftArmGroup.rotation.set(armRx, armRy, armRz);
       }
 
       /* flash */

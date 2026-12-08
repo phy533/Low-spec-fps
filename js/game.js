@@ -767,7 +767,13 @@
       this.snapshotT = 0; this.stateT = 0;
 
       if (this.mode === 'coop' || this.mode === 'solo') {
-        if (this.isAuthority) this.startWave(1);
+        if (this.isAuthority) {
+          this.wave = 0;
+          this.waveQueue = [];
+          this.waveBreak = 10.0;
+          $('enemyLeft').textContent = '준비 10초';
+          this.showWaveBanner('전투 준비 10초');
+        }
       }
       if (this.mode === 'coop' && this.netRole === 'client') {
         // wait for host waves/snapshots
@@ -874,7 +880,7 @@
       if (!this.waveQueue.length && alive === 0) {
         if (!this.waveBreak) this.waveBreak = 10.0;
         this.waveBreak -= dt;
-        $('enemyLeft').textContent = '다음 WAVE ' + Math.max(1, Math.ceil(this.waveBreak)) + '초';
+        $('enemyLeft').textContent = (this.wave === 0 ? '준비 ' : '다음 WAVE ') + Math.max(1, Math.ceil(this.waveBreak)) + '초';
         if (this.waveBreak <= 0) this.startWave(this.wave + 1);
         return;
       }
@@ -1621,7 +1627,7 @@
         if (!tgt) continue;
         const dx = tgt.pos.x - e.pos.x, dz = tgt.pos.z - e.pos.z;
         const dist = Math.hypot(dx, dz) || 0.001;
-        const wantYaw = Math.atan2(-dx, -dz);
+        const wantYaw = Math.atan2(dx, dz);
         e.yaw = U.angLerp(e.yaw, wantYaw, Math.min(1, dt * 5));
         e.s.group.rotation.y = e.yaw;
 
