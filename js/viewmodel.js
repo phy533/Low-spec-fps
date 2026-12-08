@@ -400,35 +400,33 @@
         rlRy = 0.24 * tilt;
         rlRz = -0.36 * tilt;
 
-        if (p < 0.35) {
+        if (p < 0.32) {
           // Stage 1: rigid left arm reaches mag, pulls old mag down & out
-          const k = sstep(p / 0.35);
-          const pull = Math.max(0, (p - 0.14) / 0.21);
+          const k = sstep(p / 0.32);
+          const pull = sstep(Math.max(0, (p - 0.12) / 0.20));
           armX = U.lerp(this.handLRest.x, -0.016, k);
           armY = U.lerp(this.handLRest.y, -0.175 - pull * 0.20, k);
           armZ = U.lerp(this.handLRest.z, -0.27, k);
           armRy = -0.18 * k;
           magY = -pull * 0.28;
           magZ = -pull * 0.03;
-          magVis = p < 0.32;
-        } else if (p < 0.68) {
-          // Stage 2: bring fresh mag up, seat smoothly by p=0.56, then gentle settle before bolt catch
-          const k = sstep(Math.min(1, (p - 0.35) / 0.21));
-          magVis = p > 0.39;
-          const seat = Math.max(0, 1 - k);
-          const settle = p > 0.56 ? Math.sin(((p - 0.56) / 0.12) * Math.PI) : 0;
+          magVis = p < 0.30;
+        } else if (p < 0.58) {
+          // Stage 2: bring fresh mag up & seat smoothly into magwell
+          const k = sstep((p - 0.32) / 0.26);
+          magVis = p > 0.36;
+          const seat = 1 - k;
           magY = -seat * 0.28;
           magZ = -seat * 0.03;
-          armX = -0.016 - settle * 0.003;
-          armY = -0.175 - seat * 0.20 + settle * 0.008;
-          armZ = -0.27 + settle * 0.006;
-          armRy = -0.18 + settle * 0.015;
-          if (p >= 0.53 && p < 0.61) { rlY += 0.011 * Math.sin(((p - 0.53) / 0.08) * Math.PI); }
-        } else if (p < 0.90) {
-          // Stage 3: rigid left arm moves to bolt catch & presses inward (zero wrist bend!)
-          const k = (p - 0.68) / 0.22;
-          const reach = sstep(Math.min(1, k * 2.2));
-          const slap = k > 0.35 && k < 0.78 ? Math.sin(((k - 0.35) / 0.43) * Math.PI) : 0;
+          armX = -0.016;
+          armY = -0.175 - seat * 0.20;
+          armZ = -0.27;
+          armRy = -0.18;
+          if (p >= 0.52 && p < 0.58) { rlY += 0.011 * Math.sin(((p - 0.52) / 0.06) * Math.PI); }
+        } else if (p < 0.84) {
+          // Stage 3: continuous smooth glide up to bolt catch (0.58->0.74) then press inward (0.74->0.84)
+          const reach = sstep(Math.min(1, (p - 0.58) / 0.16));
+          const slap = p >= 0.72 ? Math.sin(((p - 0.72) / 0.12) * Math.PI) : 0;
           armX = U.lerp(-0.016, -0.044, reach) + slap * 0.018;
           armY = U.lerp(-0.175, 0.004, reach);
           armZ = U.lerp(-0.27, -0.215, reach);
@@ -438,8 +436,8 @@
           rlRz += 0.07 * slap;
           rlZ += 0.014 * slap;
         } else {
-          // Return rigid left arm smoothly to handguard
-          const k = sstep((p - 0.90) / 0.10);
+          // Stage 4: smooth unhurried return to handguard (0.84->1.00)
+          const k = sstep((p - 0.84) / 0.16);
           armX = U.lerp(-0.044, this.handLRest.x, k);
           armY = U.lerp(0.004, this.handLRest.y, k);
           armZ = U.lerp(-0.215, this.handLRest.z, k);
@@ -481,16 +479,16 @@
         this.leftArmGroup.rotation.set(armRx, armRy, armRz);
       }
       if (this.fingersL) {
-        // Extend fingers & rotate wrist 180° with smooth follow-through (never dead-frozen)
+        // Extend fingers & rotate wrist 180° in sync with Stage 3->4 (0.58->0.74 turn, 0.74->0.84 press, 0.84->1.00 return)
         let flat = 0;
         if (this.reloadT >= 0) {
           const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
-          if (p >= 0.66 && p < 0.75) {
-            flat = 0.94 * U.smooth((p - 0.66) / 0.09);
-          } else if (p >= 0.75 && p < 0.87) {
-            flat = 0.94 + 0.06 * Math.sin(((p - 0.75) / 0.12) * Math.PI);
-          } else if (p >= 0.87 && p < 0.98) {
-            flat = 0.94 * (1.0 - U.smooth((p - 0.87) / 0.11));
+          if (p >= 0.58 && p < 0.74) {
+            flat = U.smooth((p - 0.58) / 0.16);
+          } else if (p >= 0.74 && p < 0.84) {
+            flat = 1.0;
+          } else if (p >= 0.84 && p < 1.0) {
+            flat = 1.0 - U.smooth((p - 0.84) / 0.16);
           }
         }
         if (this.handL) {
