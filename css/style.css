@@ -287,8 +287,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #rotate{position:absolute;inset:0;z-index:70;display:none;place-items:center;text-align:center;
   background:#06070a;padding:20px}
 #rotate.on{display:grid}
-.rot-icon{font-size:54px;color:var(--amber);transform:rotate(0deg);animation:rot 2.4s ease-in-out infinite}
-@keyframes rot{0%,40%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+.rot-icon{display:grid;place-items:center;transform:rotate(0deg);animation:rot 2.4s ease-in-out infinite}
+@keyframes rot{0%,35%{transform:rotate(0)}65%,90%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 #rotate b{display:block;margin:8px 0 6px;font-size:18px;letter-spacing:.1em}
 #rotate span{font-size:12px;color:var(--dim)}
 #rotate button{margin-top:18px;border:1px solid var(--line2);padding:9px 18px;font-size:12px;color:var(--dim);border-radius:2px}

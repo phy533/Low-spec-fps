@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=194">
+<link rel="stylesheet" href="css/style.css?v=195">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -110,7 +110,7 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <span class="ver" id="verTag">ALPHA v1.7.2</span>
+      <span class="ver" id="verTag">ALPHA v1.7.3</span>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-split">
@@ -148,6 +148,12 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.7.3</div>
+          <ul>
+            <li>세로 화면 시 가로 회전 안내 문구(존댓말) 및 스마트폰 아이콘 개선</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.7.2</div>
           <ul>
@@ -494,10 +500,16 @@
   <div id="toast"></div>
 
   <div id="rotate">
-    <div class="rot-icon">▭</div>
-    <b>가로로 돌려줘</b>
-    <span>폰을 옆으로 눕히면 화면이 넓어져.</span>
-    <button id="rotDismiss">그냥 할게</button>
+    <div class="rot-icon">
+      <svg width="54" height="54" viewBox="0 0 54 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="15" y="6" width="24" height="42" rx="4.5" stroke="#f59e0b" stroke-width="2.4" fill="rgba(245,158,11,0.08)"/>
+        <rect x="23" y="9.5" width="8" height="2" rx="1" fill="#f59e0b"/>
+        <rect x="22" y="42.5" width="10" height="2" rx="1" fill="#f59e0b" opacity="0.8"/>
+      </svg>
+    </div>
+    <b>가로로 돌려주세요</b>
+    <span>휴대폰을 옆으로 눕히면 화면이 넓어집니다.</span>
+    <button id="rotDismiss">그냥 하기</button>
   </div>
 
   <div id="boot">
@@ -539,12 +551,12 @@
     </div>
   </section>
 
-<script src="js/util.js?v=194"></script>
-<script src="js/world.js?v=194"></script>
-<script src="js/soldier.js?v=194"></script>
-<script src="js/viewmodel.js?v=194"></script>
-<script src="js/net.js?v=194"></script>
-<script src="js/game.js?v=194"></script>
+<script src="js/util.js?v=195"></script>
+<script src="js/world.js?v=195"></script>
+<script src="js/soldier.js?v=195"></script>
+<script src="js/viewmodel.js?v=195"></script>
+<script src="js/net.js?v=195"></script>
+<script src="js/game.js?v=195"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
