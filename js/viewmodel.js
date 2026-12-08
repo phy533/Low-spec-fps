@@ -383,7 +383,7 @@
         rlY = -0.015 * tilt;
         rlRx = 0.16 * tilt;
         rlRy = 0.24 * tilt;
-        rlRz = -0.22 * tilt;
+        rlRz = -0.36 * tilt;
 
         if (p < 0.35) {
           // Stage 1: left hand reaches mag, pulls old mag down & out
@@ -416,26 +416,26 @@
             U.lerp(-0.175, -0.008, reach),
             U.lerp(-0.27, -0.22, reach)
           );
-          // align palm along forearm → bolt catch (no bent wrist!)
-          handRx = U.lerp(0.0, 0.52, reach);
-          handRy = U.lerp(-0.35, -0.45, reach);
-          handRz = U.lerp(-0.25, -0.65, reach);
-          wristOffX = U.lerp(-0.014, -0.028, reach);
-          wristOffY = U.lerp(-0.006, -0.034, reach);
-          wristOffZ = U.lerp(0.01, 0.038, reach);
+          // align palm vertically against left receiver, fingertips pointing UP-forward (zero bent wrist!)
+          handRx = U.lerp(0.0, -0.55, reach);
+          handRy = U.lerp(-0.35, -0.25, reach);
+          handRz = U.lerp(-0.25, -1.15, reach);
+          wristOffX = U.lerp(-0.014, -0.018, reach);
+          wristOffY = U.lerp(-0.006, -0.042, reach);
+          wristOffZ = U.lerp(0.01, 0.036, reach);
           boltIn = slap;
-          rlRz += 0.06 * slap;
-          rlZ += 0.012 * slap;
+          rlRz += 0.07 * slap;
+          rlZ += 0.014 * slap;
         } else {
           // Return left hand smoothly to handguard
           const k = sstep((p - 0.90) / 0.10);
           handTarget.set(U.lerp(-0.058, 0, k), U.lerp(-0.008, -0.046, k), U.lerp(-0.22, -0.50, k));
-          handRx = 0.52 * (1 - k);
-          handRy = -0.45 * (1 - k);
-          handRz = -0.65 * (1 - k);
-          wristOffX = U.lerp(-0.028, -0.014, k);
-          wristOffY = U.lerp(-0.034, -0.006, k);
-          wristOffZ = U.lerp(0.038, 0.01, k);
+          handRx = -0.55 * (1 - k);
+          handRy = -0.25 * (1 - k);
+          handRz = -1.15 * (1 - k);
+          wristOffX = U.lerp(-0.018, -0.014, k);
+          wristOffY = U.lerp(-0.042, -0.006, k);
+          wristOffZ = U.lerp(0.036, 0.01, k);
         }
         if (this.reloadT >= this.reloadDur) this.reloadT = -1;
       }
