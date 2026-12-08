@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.6.5';
+      const VER = 'ALPHA v1.6.6';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -1854,10 +1854,12 @@
       if (this.mode === 'sandbox' && this.devOpts.infAmmo) {
         $('ammoNum').textContent = '∞';
         $('ammoRes').textContent = '/∞';
+        $('ammoBox').classList.remove('low');
         return;
       }
       $('ammoNum').textContent = this.P.ammo;
       $('ammoRes').textContent = (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox') ? '/∞' : '/' + this.P.reserve;
+      $('ammoBox').classList.toggle('low', this.P.ammo <= 6);
     }
 
     /* ============================================================
