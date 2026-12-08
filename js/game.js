@@ -1858,7 +1858,7 @@
 
       /* stamina drain + fatigue recoil & spread */
       if (!(this.mode === 'sandbox' && this.devOpts.infStam)) {
-        P.stamina = Math.max(0, P.stamina - 1.8);
+        P.stamina = Math.max(0, P.stamina - 1.3);
       }
       this.stamDelay = 1.6;
       const tired = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
