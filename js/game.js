@@ -449,6 +449,12 @@
     onJoined(code) {
       this.myId = this.net.peerId || 'C';
       this.net.send({ t: 'hello', n: this.P.name });
+      clearInterval(this._helloT);
+      this._helloT = setInterval(() => {
+        if (this.netRole === 'client' && this.state === 'lobby') {
+          this.net.send({ t: 'hello', n: this.P.name });
+        } else clearInterval(this._helloT);
+      }, 2500);
       $('roomCode').textContent = code;
       $('lobbyMode').textContent = '참가 중…';
       $('btnStart').classList.add('hidden');
@@ -628,6 +634,7 @@
     }
 
     quitMatch() {
+      clearInterval(this._helloT);
       this.state = 'menu';
       this.hideScreens();
       $('hud').classList.add('hidden');
@@ -739,6 +746,10 @@
             t: 'welcome', i: from, m: this.mode,
             p: [...this.players.entries()].map(([i, p]) => ({ i, n: p.name }))
           });
+          if (this.state === 'playing') {
+            this.net.sendTo(from, { t: 'go', m: this.mode });
+            this.toast(name + ' 님이 들어왔어');
+          }
           this.updateLobbyList();
           this.broadcastLobby();
           break;
@@ -750,6 +761,12 @@
           if (this.state === 'playing') {
             this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp);
           }
+          break;
+        }
+        case 'fire': {
+          const r = this.remotes.get(from);
+          if (r && !r.dead) r.s.muzzle();
+          this.net.broadcast({ t: 'fire', i: from });
           break;
         }
         case 'ehit': {
@@ -775,6 +792,7 @@
     clientData(from, msg) {
       switch (msg.t) {
         case 'welcome':
+          clearInterval(this._helloT);
           this.myId = msg.i;
           this.mode = msg.m || 'coop';
           this.players.clear();
@@ -842,6 +860,12 @@
         }
         case 'end': this.showOver(msg); break;
         case 'tracer': this.spawnTracer(V3(msg.a[0], msg.a[1], msg.a[2]), V3(msg.b[0], msg.b[1], msg.b[2]), msg.c); break;
+        case 'fire': {
+          if (msg.i === this.myId) break;
+          const r = this.remotes.get(msg.i);
+          if (r && !r.dead) { r.s.muzzle(); this.audio.enemyShot(); }
+          break;
+        }
       }
     }
 
@@ -1280,6 +1304,8 @@
       this.gunCool = WPN.rate;
       this.audio.shot();
       this.vm.shoot();
+      if (this.netRole === 'host') this.net.broadcast({ t: 'fire', i: 'H' });
+      else if (this.netRole === 'client') this.net.send({ t: 'fire', i: this.myId });
       this.updateAmmo();
       $('ammoBox').classList.toggle('low', P.ammo <= 6);
 
