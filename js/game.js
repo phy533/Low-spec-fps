@@ -114,8 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.7.4';
-      $('verTag').textContent = VER;
+      const VER = ($('verTag') && $('verTag').textContent.trim()) || 'ALPHA v1.7.5';
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
         fetch('./index.html?t=' + Date.now(), { cache: 'no-store' })
