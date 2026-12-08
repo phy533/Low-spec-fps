@@ -231,6 +231,7 @@
       go('sbBtn', () => this.toggleScoreboard(true));
       go('muteBtn', () => this.toggleSound());
       go('settingsDone', () => this.closeSettings());
+      go('settingsCloseX', () => this.closeSettings());
       go('btnExportAcct', () => {
         const code = this.encodeAccountCode();
         $('acctCodeOut').value = code;
@@ -308,12 +309,17 @@
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
       this.updateMenuProfile();
+      if (this._settingsBack === 'pause') $('hud').classList.add('hidden');
       this.showScreen('settings');
     }
     closeSettings() {
       const back = this._settingsBack || 'menu';
-      if (back === 'pause') { this.pause(); }
-      else this.showScreen(back);
+      if (back === 'pause') {
+        $('hud').classList.remove('hidden');
+        this.showScreen('pause');
+      } else {
+        this.showScreen(back);
+      }
     }
 
     enterFullscreen() {
