@@ -266,6 +266,7 @@
         const dist = mesh(new THREE.CylinderGeometry(0.0062, 0.0070, 0.030, 8), knuckleMat, 0.032, 0.014, 0);
         dist.rotation.z = -1.75;
         fg.add(dist);
+        fg.userData.dist = dist;
         handL.add(fg);
         this.fingersL.push(fg);
       }
@@ -471,6 +472,21 @@
       if (this.leftArmGroup) {
         this.leftArmGroup.position.set(armX, armY, armZ);
         this.leftArmGroup.rotation.set(armRx, armRy, armRz);
+      }
+      if (this.fingersL) {
+        // Extend fingers straight out when pressing the bolt catch (Stage 3: 0.70 → 0.90)
+        let flat = 0;
+        if (this.reloadT >= 0) {
+          const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
+          if (p >= 0.68 && p < 0.92) {
+            flat = Math.sin(Math.PI * ((p - 0.68) / 0.24));
+          }
+        }
+        for (let i = 0; i < this.fingersL.length; i++) {
+          const fg = this.fingersL[i];
+          fg.rotation.z = flat * 0.55;
+          if (fg.userData.dist) fg.userData.dist.rotation.z = U.lerp(-1.75, -0.55, flat);
+        }
       }
 
       /* flash */
