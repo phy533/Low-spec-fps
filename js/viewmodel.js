@@ -400,37 +400,37 @@
         rlRy = 0.24 * tilt;
         rlRz = -0.36 * tilt;
 
-        if (p < 0.32) {
+        if (p < 0.30) {
           // Stage 1: rigid left arm reaches mag, pulls old mag down & out
-          const k = sstep(p / 0.32);
-          const pull = sstep(Math.max(0, (p - 0.12) / 0.20));
+          const k = sstep(p / 0.30);
+          const pull = sstep(Math.max(0, (p - 0.11) / 0.19));
           armX = U.lerp(this.handLRest.x, -0.016, k);
           armY = U.lerp(this.handLRest.y, -0.175 - pull * 0.20, k);
           armZ = U.lerp(this.handLRest.z, -0.27, k);
           armRy = -0.18 * k;
           magY = -pull * 0.28;
           magZ = -pull * 0.03;
-          magVis = p < 0.30;
-        } else if (p < 0.58) {
-          // Stage 2: bring fresh mag up & seat smoothly into magwell
-          const k = sstep((p - 0.32) / 0.26);
-          magVis = p > 0.36;
+          magVis = p < 0.28;
+        } else if (p < 0.64) {
+          // Stage 2: bring fresh mag up & seat by p=0.50, then smooth natural beat (0.50->0.64) before bolt catch
+          const k = sstep(Math.min(1, (p - 0.30) / 0.20));
+          magVis = p > 0.34;
           const seat = 1 - k;
+          const breath = p >= 0.50 ? Math.sin(((p - 0.50) / 0.14) * Math.PI) : 0;
           magY = -seat * 0.28;
           magZ = -seat * 0.03;
-          armX = -0.016;
-          armY = -0.175 - seat * 0.20;
-          armZ = -0.27;
+          armX = -0.016 - breath * 0.010;
+          armY = -0.175 - seat * 0.20 - breath * 0.014;
+          armZ = -0.27 + breath * 0.010;
           armRy = -0.18;
-          if (p >= 0.52 && p < 0.58) { rlY += 0.011 * Math.sin(((p - 0.52) / 0.06) * Math.PI); }
+          if (p >= 0.47 && p < 0.54) { rlY += 0.012 * Math.sin(((p - 0.47) / 0.07) * Math.PI); }
         } else if (p < 0.84) {
-          // Stage 3: brief wind-up (0.58->0.63) -> snappy reach (0.63->0.71) -> crisp slap (0.71->0.81)
+          // Stage 3: snappy reach up to bolt catch (0.64->0.72) -> crisp slap (0.72->0.82)
           const snapOut = (t) => 1 - Math.pow(1 - U.clamp(t, 0, 1), 3);
-          const wind = p < 0.63 ? Math.sin(((p - 0.58) / 0.05) * Math.PI) : 0;
-          const reach = p >= 0.63 ? snapOut((p - 0.63) / 0.08) : 0;
-          const slap = p >= 0.71 && p < 0.82 ? Math.sin(((p - 0.71) / 0.11) * Math.PI) : 0;
-          armX = U.lerp(-0.016, -0.048, reach) - wind * 0.010 + slap * 0.024;
-          armY = U.lerp(-0.175, 0.004, reach) - wind * 0.008;
+          const reach = snapOut((p - 0.64) / 0.08);
+          const slap = p >= 0.72 && p < 0.82 ? Math.sin(((p - 0.72) / 0.10) * Math.PI) : 0;
+          armX = U.lerp(-0.016, -0.048, reach) + slap * 0.024;
+          armY = U.lerp(-0.175, 0.004, reach);
           armZ = U.lerp(-0.27, -0.215, reach);
           armRy = U.lerp(-0.18, -0.12, reach);
           armRz = -0.15 * reach;
@@ -485,12 +485,12 @@
         let flat = 0;
         if (this.reloadT >= 0) {
           const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
-          if (p >= 0.62 && p < 0.70) {
-            flat = sstep((p - 0.62) / 0.08);
-          } else if (p >= 0.70 && p < 0.83) {
+          if (p >= 0.64 && p < 0.72) {
+            flat = sstep((p - 0.64) / 0.08);
+          } else if (p >= 0.72 && p < 0.84) {
             flat = 1.0;
-          } else if (p >= 0.83 && p < 0.98) {
-            flat = 1.0 - sstep((p - 0.83) / 0.15);
+          } else if (p >= 0.84 && p < 0.98) {
+            flat = 1.0 - sstep((p - 0.84) / 0.14);
           }
         }
         if (this.handL) {
