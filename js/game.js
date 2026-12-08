@@ -112,7 +112,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.5.7';
+      const VER = 'ALPHA v1.5.8';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -843,6 +843,8 @@
       this.clearActors();
       this.score = 0; this.wave = 0; this.killsMe = 0; this.deathsMe = 0;
       this.waveQueue = []; this.waveBreak = 0;
+      if ($('waveNum')) $('waveNum').textContent = '준비';
+      this.syncHurtBorder();
       this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
       this.P.hp = 100; this.P.dead = false; this.P.respawnT = 0;
       this.P.reloading = false; this.P.reloadT = 0;
@@ -1009,7 +1011,9 @@
           }
         }
         this.waveBreak -= dt;
-        $('enemyLeft').textContent = (this.wave === 0 ? '준비 ' : '다음 웨이브 ') + Math.max(1, Math.ceil(this.waveBreak)) + '초';
+        const sec = Math.max(1, Math.ceil(this.waveBreak));
+        $('waveNum').textContent = (this.wave === 0 ? '준비 ' : '다음 ') + sec + '초';
+        $('enemyLeft').textContent = (this.wave === 0 ? '준비 ' : '다음 웨이브 ') + sec + '초';
         if (this.waveBreak <= 0) this.startWave(this.wave + 1);
         return;
       }
