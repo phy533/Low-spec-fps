@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.6.6';
+      const VER = 'ALPHA v1.6.7';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -1579,12 +1579,6 @@
         if (this.stamDelay > 0) this.stamDelay -= dt;
         else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 2.2 : 4.5) * dt);
       }
-      if (P.stamina < 30 && !P.dead) {
-        this.pantT -= dt;
-        if (this.pantT <= 0) { this.audio.pant(); this.pantT = 1.05; }
-      } else {
-        this.pantT = 0.15;
-      }
 
       this.vm.setADS(wantAds && this.mode !== 'paused');
       this.vm.sprinting = wantSprint;
@@ -1594,10 +1588,11 @@
       this.camera.updateProjectionMatrix();
 
       /* speed */
-      let speed = 4.7;
+      const walkFatigue = P.stamina < 40 ? ((40 - P.stamina) / 40) * 0.75 : 0;
+      let speed = 4.7 - walkFatigue;
       if (wantSprint) speed = 4.9 + (P.stamina / 100) * 2.8;
-      if (P.ads) speed = 2.9;
-      if (P.crouch) speed = 2.2;
+      if (P.ads) speed = 2.9 - walkFatigue * 0.4;
+      if (P.crouch) speed = 2.2 - walkFatigue * 0.3;
       const moveX = (ix * Math.cos(P.yaw) + iz * Math.sin(P.yaw));
       const moveZ = (-ix * Math.sin(P.yaw) + iz * Math.cos(P.yaw));
       // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw); iz=-1 is forward
