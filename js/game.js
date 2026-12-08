@@ -1196,11 +1196,11 @@
       let speed = 4.7;
       if (P.ads) speed = 2.9;
       if (P.crouch) speed = 2.2;
-      const moveX = (ix * Math.cos(P.yaw) - iz * Math.sin(P.yaw));
-      const moveZ = (-ix * Math.sin(P.yaw) - iz * Math.cos(P.yaw));
-      // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw)
-      const tx = (ix * Math.cos(P.yaw) - iz * Math.sin(P.yaw)) * speed;
-      const tz = (-ix * Math.sin(P.yaw) - iz * Math.cos(P.yaw)) * speed;
+      const moveX = (ix * Math.cos(P.yaw) + iz * Math.sin(P.yaw));
+      const moveZ = (-ix * Math.sin(P.yaw) + iz * Math.cos(P.yaw));
+      // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw); iz=-1 is forward
+      const tx = moveX * speed;
+      const tz = moveZ * speed;
 
       P.vel.x = damp(P.vel.x, tx, P.onGround ? 14 : 3.5, dt);
       P.vel.z = damp(P.vel.z, tz, P.onGround ? 14 : 3.5, dt);
