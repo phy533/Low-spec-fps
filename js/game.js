@@ -1192,6 +1192,20 @@
             this.pushFeed('웨이브 ' + this.wave + ' 클리어!', 'wave');
             this.showWaveBanner('웨이브 ' + this.wave + ' 클리어!');
             this.audio.wave();
+            if (this.mode === 'coop') {
+              let alivePlayers = 0;
+              for (const p of this.players.values()) if (!p.dead) alivePlayers++;
+              if (alivePlayers > 0) {
+                let revived = 0;
+                for (const [pid, p] of this.players.entries()) {
+                  if (p.dead) { this.respawnPlayer(pid); revived++; }
+                }
+                if (revived > 0) {
+                  this.pushFeed('팀원 ' + revived + '명 부활!', 'wave');
+                  this.net.broadcast({ t: 'feed', x: '팀원 ' + revived + '명 부활!', k: 'wave' });
+                }
+              }
+            }
           }
         }
         this.waveBreak -= dt;
@@ -1256,6 +1270,10 @@
           if (!p) return;
           this.remoteState[from] = msg;
           if (this.state === 'playing') {
+            if (this.mode === 'coop' && msg.dd && !p.dead) {
+              p.dead = true; p.hp = 0; p.deaths++;
+              this.checkCoopWipe();
+            }
             this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp);
           }
           break;
@@ -1279,6 +1297,7 @@
           break;
         }
         case 'respawn': {
+          if (this.mode !== 'dm') break;
           this.respawnPlayer(from);
           break;
         }
@@ -1337,7 +1356,13 @@
             this.P.vel.set(0, 0, 0);
             this.P.dead = false; this.P.hp = 100;
             this.P.yaw = msg.a !== undefined ? msg.a : this.P.yaw;
+            this.P.eye = 1.65; this.camera.rotation.z = 0;
+            clearTimeout(this._hurtT);
+            $('hurt').style.opacity = 0;
+            $('dmgdir').innerHTML = '';
+            $('gl').classList.remove('dead-blur');
             this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+            this.updateHP(); this.updateAmmo();
             $('respawn').classList.add('hidden');
           } else {
             const r = this.remotes.get(msg.i);
@@ -1348,6 +1373,7 @@
           }
           break;
         case 'feed': this.pushFeed(msg.x || '', msg.k || ''); break;
+        case 'over': if (this.state === 'playing' || this.state === 'paused') this.gameOver(); break;
         case 'score': this.updateScoreboard(msg.p || []); break;
         case 'left': {
           const r = this.remotes.get(msg.i);
@@ -1555,6 +1581,21 @@
         this.audio.kill();
       }
       if (victimId === 'H') this.localDied();
+      if (this.mode === 'coop' && this.isAuthority) this.checkCoopWipe();
+    }
+
+    checkCoopWipe() {
+      if (this.mode !== 'coop' || !this.isAuthority) return;
+      let alive = 0;
+      for (const p of this.players.values()) if (!p.dead) alive++;
+      if (alive === 0) {
+        setTimeout(() => {
+          if (this.state === 'playing' || this.state === 'paused') {
+            this.net.broadcast({ t: 'over' });
+            this.gameOver();
+          }
+        }, 2300);
+      }
     }
 
     respawnPlayer(id) {
@@ -1591,10 +1632,21 @@
       this.showWaveBanner('사망', true);
       if (this.mode === 'solo') {
         setTimeout(() => { if (this.state === 'playing' || this.state === 'paused') this.gameOver(); }, 2300);
+      } else if (this.mode === 'coop') {
+        this.P.respawnT = 0;
+        const pMe = this.players.get(this.myId);
+        if (pMe) { pMe.dead = true; pMe.hp = 0; }
+        $('respawn').classList.remove('hidden');
+        $('respawnT').textContent = '대기';
+        const sm = $('respawn').querySelector('small');
+        if (sm) sm.textContent = '웨이브 클리어 시 부활';
+        if (this.isAuthority) this.checkCoopWipe();
       } else {
         this.P.respawnT = 3.0;
         $('respawn').classList.remove('hidden');
         $('respawnT').textContent = '3.0';
+        const sm = $('respawn').querySelector('small');
+        if (sm) sm.textContent = '재배치까지';
       }
     }
 
@@ -1629,7 +1681,7 @@
     updatePlayer(dt) {
       const P = this.P;
       if (P.dead) {
-        if (this.mode !== 'solo' && P.respawnT > 0) {
+        if (this.mode === 'dm' && P.respawnT > 0) {
           P.respawnT -= dt;
           $('respawnT').textContent = Math.max(0, P.respawnT).toFixed(1);
           if (P.respawnT <= 0) {
