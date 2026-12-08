@@ -211,8 +211,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   opacity:0;transition:opacity .1s}
 #hitmark i{position:absolute;background:#fff;width:2px;height:8px;left:10px;top:0}
 #hitmark i:nth-child(2){top:auto;bottom:0}
-#hitmark i:nth-child(3){left:0;top:7px;width:8px;height:2px}
-#hitmark i:nth-child(4){left:auto;right:0;top:7px;width:8px;height:2px}
+#hitmark i:nth-child(3){left:0;top:10px;width:8px;height:2px}
+#hitmark i:nth-child(4){left:auto;right:0;top:10px;width:8px;height:2px}
 #hitmark.on{opacity:1}
 #hitmark.head i{background:var(--red)}
 
