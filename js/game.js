@@ -1730,7 +1730,7 @@
         }
       } else {
         if (this.stamDelay > 0) this.stamDelay -= dt;
-        else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 2.2 : 4.5) * dt);
+        else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 5.0 : 9.0) * dt);
       }
 
       this.vm.setADS(wantAds && this.mode !== 'paused');
