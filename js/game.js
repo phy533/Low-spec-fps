@@ -144,21 +144,22 @@
 
     bindUI() {
       const go = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
-      go('btnSolo', () => this.startSolo());
+      go('btnSolo', () => { this.enterFullscreen(); this.startSolo(); });
       go('btnMulti', () => { this.showScreen('mp'); this.audio.ui(); });
       go('btnSettings', () => this.openSettings('menu'));
       go('btnCreate', () => this.createRoom());
-      go('btnJoin', () => this.joinRoom());
+      go('btnJoin', () => { this.enterFullscreen(); this.joinRoom(); });
       go('btnCopyLink', () => this.copyLink());
       go('btnShare', () => this.shareLink());
-      go('btnStart', () => this.hostStart());
+      go('btnStart', () => { this.enterFullscreen(); this.hostStart(); });
       go('lobbyLeave', () => this.leaveRoom());
       go('btnResume', () => this.resume());
       go('btnPauseSettings', () => { $('pause').classList.remove('on'); this.openSettings('pause'); });
       go('btnQuit', () => this.quitMatch());
-      go('btnRestart', () => { $('over').classList.remove('on'); this.startSolo(); });
+      go('btnRestart', () => { $('over').classList.remove('on'); this.enterFullscreen(); this.startSolo(); });
       go('btnToMenu', () => { $('over').classList.remove('on'); this.quitMatch(); });
       go('pauseBtn', () => this.pause());
+      go('fsBtn', () => this.toggleFullscreen());
       go('sbBtn', () => this.toggleScoreboard(true));
       go('muteBtn', () => this.toggleSound());
       go('settingsDone', () => this.closeSettings());
@@ -223,6 +224,29 @@
       else this.showScreen(back);
     }
 
+    enterFullscreen() {
+      const el = document.documentElement;
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsEl) {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(el)).then(() => {
+            if (U.isTouch() && screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          }).catch(() => {});
+        }
+      }
+    }
+    toggleFullscreen() {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      } else {
+        this.enterFullscreen();
+      }
+    }
     toggleSound() {
       this.settings.sound = !this.settings.sound;
       this.audio.on = this.settings.sound;
