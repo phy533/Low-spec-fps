@@ -23,6 +23,7 @@
       this.adsTarget = 0;
       this.sprinting = false;
       this.sprintT = 0;
+      this.fireHoldT = 0;
       this.lock = null;
       this.kick = 0;
       this.kickRot = 0;
@@ -343,6 +344,7 @@
     }
 
     shoot(kickMul = 1) {
+      this.fireHoldT = 0.28;
       this.kick = Math.min(1.8, this.kick + 0.95 * kickMul);
       this.kickRot = Math.min(1.8, this.kickRot + 0.95 * kickMul);
       this.kickRoll = U.rand(-1, 1) * kickMul;
@@ -469,7 +471,9 @@
       }
 
       /* bob + sprint pose */
-      this.sprintT = U.damp(this.sprintT, (this.sprinting && this.reloadT < 0 && a < 0.1) ? 1 : 0, 10, dt);
+      if (this.fireHoldT > 0) this.fireHoldT = Math.max(0, this.fireHoldT - dt);
+      const wantSprintPose = this.sprinting && this.reloadT < 0 && a < 0.1 && this.fireHoldT <= 0;
+      this.sprintT = U.damp(this.sprintT, wantSprintPose ? 1 : 0, wantSprintPose ? 9 : 22, dt);
       const sp = this.sprintT;
       const bobAmp = (1 - a * 0.82) * this.moving;
       const bx = Math.sin(this.bobT) * 0.0085 * bobAmp;

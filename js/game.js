@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.7.1';
+      const VER = 'ALPHA v1.7.2';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -1798,14 +1798,17 @@
 
     applyCamera(dt) {
       const P = this.P;
-      const bob = this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012;
+      const shakeOn = !!this.settings.shake;
+      const bob = shakeOn ? this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012 : 0;
       this.shake = damp(this.shake, 0, 9, dt);
-      const sh = this.settings.shake ? this.shake : 0;
+      const sh = shakeOn ? this.shake : 0;
+      const recY = shakeOn ? this.recY : 0;
+      const recP = shakeOn ? this.recP : 0;
       if (P.dead) P.eye = damp(P.eye, 0.22, 1.9, dt);
       this.vm.gun.visible = !P.dead;
       this.camera.position.set(P.pos.x, P.pos.y + P.eye + bob * 0.5, P.pos.z);
-      this.camera.rotation.y = P.yaw + this.recY + (Math.random() - 0.5) * sh * 0.02;
-      this.camera.rotation.x = clamp(P.pitch + this.recP + (Math.random() - 0.5) * sh * 0.02, -1.55, 1.55);
+      this.camera.rotation.y = P.yaw + recY + (Math.random() - 0.5) * sh * 0.055;
+      this.camera.rotation.x = clamp(P.pitch + recP + (Math.random() - 0.5) * sh * 0.055, -1.55, 1.55);
       this.camera.rotation.z = P.dead ? damp(this.camera.rotation.z, Math.PI * 0.5, 1.75, dt) : 0;
     }
 
