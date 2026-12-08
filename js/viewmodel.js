@@ -65,7 +65,7 @@
       const magMat = U.flat(0x2e333a);
       const magRib = U.flat(0x21252b);
       const glove = U.flat(0x181b1e);
-      const sleeve = U.flat(0x2b3630);
+      const sleeve = U.flat(0x363a40);
 
       /* ---- upper & lower receiver ---- */
       // lower receiver + magwell
@@ -210,8 +210,8 @@
         g.add(mesh(new THREE.BoxGeometry(0.031, 0.004, 0.022), edgeHi, 0, 0.012, -0.922).rotateZ(i * Math.PI / 4));
       }
 
-      /* ---- hands / arms (continuous elbow → wrist → glove, zero gap/clip) ---- */
-      const cuffMat = U.flat(0x1f2823);
+      /* ---- hands / arms (video-accurate C-clamp / side-wrap grip + articulated fingers) ---- */
+      const cuffMat = U.flat(0x23262b);
       const addSegment = (pA, pB, rA, rB, mat) => {
         const a = new THREE.Vector3(...pA), b = new THREE.Vector3(...pB);
         const dir = new THREE.Vector3().subVectors(b, a);
@@ -223,12 +223,12 @@
         return m;
       };
 
-      // Left support hand & continuous forearm (stored so reload animates wrist/arm)
-      this.elbowL = new THREE.Vector3(-0.21, -0.25, -0.15);
-      this.wristLRest = new THREE.Vector3(-0.014, -0.052, -0.49);
-      this.handLRest = new THREE.Vector3(0.0, -0.046, -0.50);
-      this.armLSeg = addSegment(this.elbowL.toArray(), this.wristLRest.toArray(), 0.054, 0.040, sleeve);
-      this.cuffLSeg = addSegment([-0.055, -0.094, -0.418], this.wristLRest.toArray(), 0.044, 0.042, cuffMat);
+      // Left support hand & continuous forearm (cupping left side of handguard like video)
+      this.elbowL = new THREE.Vector3(-0.22, -0.22, -0.14);
+      this.wristLRest = new THREE.Vector3(-0.046, -0.026, -0.475);
+      this.handLRest = new THREE.Vector3(-0.026, -0.016, -0.495);
+      this.armLSeg = addSegment(this.elbowL.toArray(), this.wristLRest.toArray(), 0.054, 0.038, sleeve);
+      this.cuffLSeg = addSegment([-0.088, -0.072, -0.395], this.wristLRest.toArray(), 0.042, 0.039, cuffMat);
       this._up = new THREE.Vector3(0, 1, 0);
       this._tmpA = new THREE.Vector3();
       this._tmpB = new THREE.Vector3();
@@ -236,38 +236,38 @@
 
       const palmMat = U.flat(0x1b1f24);
       const fingerMat = U.flat(0x2a2f36);
-      const knuckleMat = U.flat(0x3a4048);
+      const knuckleMat = U.flat(0x414750);
 
       const handL = new THREE.Group();
       handL.position.copy(this.handLRest);
       g.add(handL);
       this.handL = handL;
 
-      // Palm + knuckle guard
-      handL.add(mesh(new THREE.BoxGeometry(0.056, 0.032, 0.072), palmMat, -0.008, -0.004, 0.004));
-      handL.add(mesh(new THREE.BoxGeometry(0.058, 0.012, 0.022), knuckleMat, -0.008, 0.012, -0.022));
-      // 4 articulated fingers (index → pinky) with proximal + distal phalanx
+      // Palm + knuckle guard on outer-left side so fingers clearly wrap over the handguard
+      handL.add(mesh(new THREE.BoxGeometry(0.034, 0.046, 0.072), palmMat, -0.010, -0.008, 0.004));
+      handL.add(mesh(new THREE.BoxGeometry(0.016, 0.020, 0.068), knuckleMat, -0.022, 0.010, 0.004));
+      // 4 articulated fingers wrapping over top/side of handguard (clearly visible!)
       this.fingersL = [];
       for (let i = 0; i < 4; i++) {
         const fg = new THREE.Group();
-        fg.position.set(0.016, 0.004, -0.026 + i * 0.0175);
-        const prox = mesh(new THREE.CylinderGeometry(0.0072, 0.0078, 0.036, 8), fingerMat, 0.014, 0.006, 0);
-        prox.rotation.z = -1.25;
+        fg.position.set(-0.008, 0.014, -0.025 + i * 0.017);
+        const prox = mesh(new THREE.CylinderGeometry(0.0072, 0.0078, 0.034, 8), fingerMat, 0.014, 0.012, 0);
+        prox.rotation.z = -1.05;
         fg.add(prox);
-        const dist = mesh(new THREE.CylinderGeometry(0.0062, 0.0070, 0.032, 8), knuckleMat, 0.028, 0.022, 0);
-        dist.rotation.z = -0.35;
+        const dist = mesh(new THREE.CylinderGeometry(0.0062, 0.0070, 0.030, 8), knuckleMat, 0.032, 0.014, 0);
+        dist.rotation.z = -1.75;
         fg.add(dist);
         handL.add(fg);
         this.fingersL.push(fg);
       }
-      // Articulated thumb along left side
+      // Articulated thumb resting along left-side rail
       const thumbL = new THREE.Group();
-      thumbL.position.set(-0.030, 0.008, -0.014);
-      const th1 = mesh(new THREE.CylinderGeometry(0.0085, 0.009, 0.036, 8), fingerMat, -0.004, 0.012, -0.014);
-      th1.rotation.set(0.95, 0, -0.25);
+      thumbL.position.set(-0.018, 0.018, -0.016);
+      const th1 = mesh(new THREE.CylinderGeometry(0.0082, 0.0088, 0.034, 8), fingerMat, 0.002, 0.010, -0.014);
+      th1.rotation.set(1.25, 0, -0.20);
       thumbL.add(th1);
-      const th2 = mesh(new THREE.CylinderGeometry(0.0072, 0.0082, 0.028, 8), knuckleMat, 0.002, 0.022, -0.038);
-      th2.rotation.set(1.25, 0, -0.45);
+      const th2 = mesh(new THREE.CylinderGeometry(0.0070, 0.0080, 0.026, 8), knuckleMat, 0.005, 0.014, -0.036);
+      th2.rotation.set(1.45, 0, -0.35);
       thumbL.add(th2);
       handL.add(thumbL);
 
