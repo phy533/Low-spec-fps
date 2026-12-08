@@ -731,6 +731,12 @@
       this.P.hp = 100; this.P.dead = false; this.P.respawnT = 0;
       this.P.reloading = false; this.P.reloadT = 0;
       this.P.crouch = false; this.P.ads = false; this.P.pitch = 0;
+      this.P.eye = 1.65; this.input.ads = false;
+      $('btnAds').classList.remove('on');
+      clearTimeout(this._hurtT);
+      $('hurt').style.opacity = 0;
+      $('dmgdir').innerHTML = '';
+      this.camera.rotation.z = 0;
       this.vm.ads = 0; this.vm.adsTarget = 0;
       this.spawnPlayer(true);
       this.state = 'playing';
@@ -1237,6 +1243,10 @@
       if (id === 'H') {
         this.P.pos.set(s.x, s.y + 0.02, s.z); this.P.vel.set(0, 0, 0);
         this.P.dead = false; this.P.hp = 100; this.P.yaw = yaw;
+        this.P.eye = 1.65; this.camera.rotation.z = 0;
+        clearTimeout(this._hurtT);
+        $('hurt').style.opacity = 0;
+        $('dmgdir').innerHTML = '';
         this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
         $('respawn').classList.add('hidden');
       }
