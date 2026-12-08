@@ -317,9 +317,9 @@
       /* ---- muzzle flash ---- */
       this.muzzle = new THREE.Sprite(new THREE.SpriteMaterial({
         map: U.tex.flash(), color: 0xffd79a, blending: THREE.AdditiveBlending,
-        transparent: true, depthWrite: false, depthTest: false
+        transparent: true, depthWrite: false, depthTest: true
       }));
-      this.muzzle.position.set(0, 0.012, -0.96);
+      this.muzzle.position.set(0, 0.036, -0.94);
       this.muzzle.scale.setScalar(0.18);
       this.muzzle.visible = false;
       g.add(this.muzzle);
@@ -543,6 +543,14 @@
       this.dot.getWorldPosition(v);
       v.project(this.camera);
       return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, ndc: [v.x, v.y, v.z] };
+    }
+
+    muzzleNDC() {
+      this.scene.updateMatrixWorld(true);
+      const v = new THREE.Vector3();
+      this.muzzle.getWorldPosition(v);
+      v.project(this.camera);
+      return { x: v.x, y: v.y };
     }
   }
 

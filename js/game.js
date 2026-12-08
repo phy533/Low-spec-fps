@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.6.4';
+      const VER = 'ALPHA v1.6.5';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -1801,9 +1801,11 @@
         }
       }
 
-      const muzzle = origin.clone()
-        .addScaledVector(dir, 0.55)
-        .add(V3(Math.cos(this.P.yaw) * 0.12, -0.10, -Math.sin(this.P.yaw) * 0.12));
+      this.camera.updateMatrixWorld(true);
+      const mndc = this.vm.muzzleNDC();
+      const mdir = new THREE.Vector3(mndc.x, mndc.y, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
+      const hitDist = best ? bestD : (wHits.length ? wDist : 160);
+      const muzzle = origin.clone().addScaledVector(mdir, Math.min(1.15, hitDist * 0.6));
       const endPoint = best ? origin.clone().addScaledVector(dir, bestD) : wPoint;
 
       this.spawnTracer(muzzle, endPoint, 0xffd79a);
