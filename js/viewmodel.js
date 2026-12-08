@@ -424,21 +424,23 @@
           armRy = -0.18;
           if (p >= 0.52 && p < 0.58) { rlY += 0.011 * Math.sin(((p - 0.52) / 0.06) * Math.PI); }
         } else if (p < 0.84) {
-          // Stage 3: continuous smooth glide up to bolt catch (0.58->0.74) then press inward (0.74->0.84)
-          const reach = sstep(Math.min(1, (p - 0.58) / 0.16));
-          const slap = p >= 0.72 ? Math.sin(((p - 0.72) / 0.12) * Math.PI) : 0;
-          armX = U.lerp(-0.016, -0.044, reach) + slap * 0.018;
-          armY = U.lerp(-0.175, 0.004, reach);
+          // Stage 3: brief wind-up (0.58->0.63) -> snappy reach (0.63->0.71) -> crisp slap (0.71->0.81)
+          const snapOut = (t) => 1 - Math.pow(1 - U.clamp(t, 0, 1), 3);
+          const wind = p < 0.63 ? Math.sin(((p - 0.58) / 0.05) * Math.PI) : 0;
+          const reach = p >= 0.63 ? snapOut((p - 0.63) / 0.08) : 0;
+          const slap = p >= 0.71 && p < 0.82 ? Math.sin(((p - 0.71) / 0.11) * Math.PI) : 0;
+          armX = U.lerp(-0.016, -0.048, reach) - wind * 0.010 + slap * 0.024;
+          armY = U.lerp(-0.175, 0.004, reach) - wind * 0.008;
           armZ = U.lerp(-0.27, -0.215, reach);
           armRy = U.lerp(-0.18, -0.12, reach);
           armRz = -0.15 * reach;
           boltIn = slap;
-          rlRz += 0.07 * slap;
-          rlZ += 0.014 * slap;
+          rlRz += 0.085 * slap;
+          rlZ += 0.018 * slap;
         } else {
           // Stage 4: smooth unhurried return to handguard (0.84->1.00)
           const k = sstep((p - 0.84) / 0.16);
-          armX = U.lerp(-0.044, this.handLRest.x, k);
+          armX = U.lerp(-0.048, this.handLRest.x, k);
           armY = U.lerp(0.004, this.handLRest.y, k);
           armZ = U.lerp(-0.215, this.handLRest.z, k);
           armRy = -0.12 * (1 - k);
@@ -483,12 +485,12 @@
         let flat = 0;
         if (this.reloadT >= 0) {
           const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
-          if (p >= 0.58 && p < 0.74) {
-            flat = sstep((p - 0.58) / 0.16);
-          } else if (p >= 0.74 && p < 0.84) {
+          if (p >= 0.62 && p < 0.70) {
+            flat = sstep((p - 0.62) / 0.08);
+          } else if (p >= 0.70 && p < 0.83) {
             flat = 1.0;
-          } else if (p >= 0.84 && p < 1.0) {
-            flat = 1.0 - sstep((p - 0.84) / 0.16);
+          } else if (p >= 0.83 && p < 0.98) {
+            flat = 1.0 - sstep((p - 0.83) / 0.15);
           }
         }
         if (this.handL) {
