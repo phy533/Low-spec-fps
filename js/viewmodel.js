@@ -480,7 +480,7 @@
         this.leftArmGroup.rotation.set(armRx, armRy, armRz);
       }
       if (this.fingersL) {
-        // Extend fingers straight out when pressing the bolt catch (Stage 3: 0.70 → 0.90)
+        // Extend fingers straight out & rotate wrist 180° to slap bolt catch (Stage 3: 0.68 → 0.92)
         let flat = 0;
         if (this.reloadT >= 0) {
           const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
@@ -488,6 +488,7 @@
             flat = Math.sin(Math.PI * ((p - 0.68) / 0.24));
           }
         }
+        if (this.handL) this.handL.rotation.z = Math.PI * flat;
         for (let i = 0; i < this.fingersL.length; i++) {
           const fg = this.fingersL[i];
           if (fg.userData.prox) fg.userData.prox.rotation.z = U.lerp(-0.95, 0.05, flat);
