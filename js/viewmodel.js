@@ -234,18 +234,42 @@
       this._tmpB = new THREE.Vector3();
       this._tmpDir = new THREE.Vector3();
 
+      const palmMat = U.flat(0x1b1f24);
+      const fingerMat = U.flat(0x2a2f36);
+      const knuckleMat = U.flat(0x3a4048);
+
       const handL = new THREE.Group();
       handL.position.copy(this.handLRest);
       g.add(handL);
       this.handL = handL;
-      const palmL = mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.092, 12), glove, 0, 0, 0);
-      palmL.rotation.x = Math.PI / 2; handL.add(palmL);
+
+      // Palm + knuckle guard
+      handL.add(mesh(new THREE.BoxGeometry(0.056, 0.032, 0.072), palmMat, -0.008, -0.004, 0.004));
+      handL.add(mesh(new THREE.BoxGeometry(0.058, 0.012, 0.022), knuckleMat, -0.008, 0.012, -0.022));
+      // 4 articulated fingers (index → pinky) with proximal + distal phalanx
+      this.fingersL = [];
       for (let i = 0; i < 4; i++) {
-        const f = mesh(new THREE.CylinderGeometry(0.009, 0.0085, 0.052, 8), glove, 0.026, 0.018 - i * 0.015, 0.026 - i * 0.017);
-        f.rotation.z = 1.15; handL.add(f);
+        const fg = new THREE.Group();
+        fg.position.set(0.016, 0.004, -0.026 + i * 0.0175);
+        const prox = mesh(new THREE.CylinderGeometry(0.0072, 0.0078, 0.036, 8), fingerMat, 0.014, 0.006, 0);
+        prox.rotation.z = -1.25;
+        fg.add(prox);
+        const dist = mesh(new THREE.CylinderGeometry(0.0062, 0.0070, 0.032, 8), knuckleMat, 0.028, 0.022, 0);
+        dist.rotation.z = -0.35;
+        fg.add(dist);
+        handL.add(fg);
+        this.fingersL.push(fg);
       }
-      const thumbL = mesh(new THREE.CylinderGeometry(0.010, 0.009, 0.052, 8), glove, -0.028, 0.032, -0.01);
-      thumbL.rotation.x = Math.PI / 2; thumbL.rotation.z = -0.35; handL.add(thumbL);
+      // Articulated thumb along left side
+      const thumbL = new THREE.Group();
+      thumbL.position.set(-0.030, 0.008, -0.014);
+      const th1 = mesh(new THREE.CylinderGeometry(0.0085, 0.009, 0.036, 8), fingerMat, -0.004, 0.012, -0.014);
+      th1.rotation.set(0.95, 0, -0.25);
+      thumbL.add(th1);
+      const th2 = mesh(new THREE.CylinderGeometry(0.0072, 0.0082, 0.028, 8), knuckleMat, 0.002, 0.022, -0.038);
+      th2.rotation.set(1.25, 0, -0.45);
+      thumbL.add(th2);
+      handL.add(thumbL);
 
       // Right trigger hand & continuous forearm
       const wristR = [0.018, -0.118, -0.105];
@@ -256,12 +280,21 @@
       const handR = new THREE.Group();
       handR.position.set(0.004, -0.102, -0.114);
       g.add(handR);
-      const palmR = mesh(new THREE.CylinderGeometry(0.035, 0.034, 0.088, 12), glove, 0, 0, 0);
-      palmR.rotation.x = 0.35; handR.add(palmR);
+      const palmR = mesh(new THREE.BoxGeometry(0.048, 0.072, 0.056), palmMat, 0.008, 0.0, 0.004);
+      palmR.rotation.x = 0.32; handR.add(palmR);
+      handR.add(mesh(new THREE.BoxGeometry(0.014, 0.062, 0.022), knuckleMat, 0.030, 0.005, -0.012));
+      // Trigger finger (index) reaching forward to the trigger
+      const trigF = mesh(new THREE.CylinderGeometry(0.007, 0.0075, 0.052, 8), knuckleMat, 0.016, 0.046, -0.036);
+      trigF.rotation.x = 1.35; trigF.rotation.z = 0.25;
+      handR.add(trigF);
+      // 3 fingers wrapping pistol grip
       for (let i = 0; i < 3; i++) {
-        const fr = mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.048, 8), glove, -0.020, 0.020 - i * 0.019, -0.032);
+        const fr = mesh(new THREE.CylinderGeometry(0.0075, 0.008, 0.046, 8), fingerMat, -0.012, 0.016 - i * 0.020, -0.026);
         fr.rotation.z = Math.PI / 2; handR.add(fr);
       }
+      // Right thumb
+      const thR = mesh(new THREE.CylinderGeometry(0.008, 0.0085, 0.042, 8), fingerMat, -0.018, 0.032, 0.006);
+      thR.rotation.set(0.6, 0.3, 0.4); handR.add(thR);
 
       /* ---- muzzle flash ---- */
       this.muzzle = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -437,6 +470,13 @@
       if (this.handL && this.armLSeg) {
         this.handL.position.copy(handTarget);
         this.handL.rotation.set(handRx, handRy, handRz);
+        if (this.fingersL) {
+          // flatten fingers slightly when pressing bolt catch (Stage 3)
+          const flat = (this.reloadT >= 0 && this.reloadT / this.reloadDur >= 0.70 && this.reloadT / this.reloadDur < 0.90) ? 0.45 : 0;
+          for (let i = 0; i < this.fingersL.length; i++) {
+            this.fingersL[i].rotation.z = flat;
+          }
+        }
         const w = this._tmpB.set(handTarget.x + wristOffX, handTarget.y + wristOffY, handTarget.z + wristOffZ);
         const updateSeg = (seg, startVec, endVec) => {
           const dir = this._tmpDir.subVectors(endVec, startVec);
