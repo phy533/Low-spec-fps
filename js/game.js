@@ -1264,7 +1264,7 @@
       $('hurt').style.opacity = 0.92;
       this.showWaveBanner('사망', true);
       if (this.mode === 'solo') {
-        setTimeout(() => { if (this.state === 'playing' || this.state === 'paused') this.gameOver(); }, 1400);
+        setTimeout(() => { if (this.state === 'playing' || this.state === 'paused') this.gameOver(); }, 1800);
       } else {
         this.P.respawnT = 3.0;
         $('respawn').classList.remove('hidden');
@@ -1465,12 +1465,12 @@
       const bob = this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012;
       this.shake = damp(this.shake, 0, 9, dt);
       const sh = this.settings.shake ? this.shake : 0;
-      if (P.dead) P.eye = damp(P.eye, 0.28, 8, dt);
+      if (P.dead) P.eye = damp(P.eye, 0.24, 3.2, dt);
       this.vm.gun.visible = !P.dead;
       this.camera.position.set(P.pos.x, P.pos.y + P.eye + bob * 0.5, P.pos.z);
       this.camera.rotation.y = P.yaw + this.recY + (Math.random() - 0.5) * sh * 0.02;
       this.camera.rotation.x = clamp(P.pitch + this.recP + (Math.random() - 0.5) * sh * 0.02, -1.55, 1.55);
-      this.camera.rotation.z = P.dead ? damp(this.camera.rotation.z, 0.42, 8, dt) : 0;
+      this.camera.rotation.z = P.dead ? damp(this.camera.rotation.z, Math.PI * 0.5, 3.0, dt) : 0;
     }
 
     /* ============================================================
