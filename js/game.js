@@ -1669,7 +1669,7 @@
       }
       if (wantSprint) {
         if (!(this.mode === 'sandbox' && this.devOpts.infStam)) {
-          P.stamina = Math.max(0, P.stamina - 18 * dt);
+          P.stamina = Math.max(0, P.stamina - 10 * dt);
         }
         this.stamDelay = 1.8;
         if (P.stamina <= 0) {
