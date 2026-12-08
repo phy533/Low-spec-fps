@@ -736,6 +736,7 @@
       clearTimeout(this._hurtT);
       $('hurt').style.opacity = 0;
       $('dmgdir').innerHTML = '';
+      $('gl').classList.remove('dead-blur');
       this.camera.rotation.z = 0;
       this.vm.ads = 0; this.vm.adsTarget = 0;
       this.spawnPlayer(true);
@@ -1247,6 +1248,7 @@
         clearTimeout(this._hurtT);
         $('hurt').style.opacity = 0;
         $('dmgdir').innerHTML = '';
+        $('gl').classList.remove('dead-blur');
         this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
         $('respawn').classList.add('hidden');
       }
@@ -1262,9 +1264,10 @@
       this.audio.hurt();
       clearTimeout(this._hurtT);
       $('hurt').style.opacity = 0.92;
+      $('gl').classList.add('dead-blur');
       this.showWaveBanner('사망', true);
       if (this.mode === 'solo') {
-        setTimeout(() => { if (this.state === 'playing' || this.state === 'paused') this.gameOver(); }, 1800);
+        setTimeout(() => { if (this.state === 'playing' || this.state === 'paused') this.gameOver(); }, 2300);
       } else {
         this.P.respawnT = 3.0;
         $('respawn').classList.remove('hidden');
@@ -1274,6 +1277,7 @@
 
     gameOver() {
       this.state = 'over';
+      $('gl').classList.remove('dead-blur');
       $('hud').classList.add('hidden');
       $('touch').classList.add('hidden');
       if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
@@ -1465,12 +1469,12 @@
       const bob = this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012;
       this.shake = damp(this.shake, 0, 9, dt);
       const sh = this.settings.shake ? this.shake : 0;
-      if (P.dead) P.eye = damp(P.eye, 0.24, 3.2, dt);
+      if (P.dead) P.eye = damp(P.eye, 0.22, 1.9, dt);
       this.vm.gun.visible = !P.dead;
       this.camera.position.set(P.pos.x, P.pos.y + P.eye + bob * 0.5, P.pos.z);
       this.camera.rotation.y = P.yaw + this.recY + (Math.random() - 0.5) * sh * 0.02;
       this.camera.rotation.x = clamp(P.pitch + this.recP + (Math.random() - 0.5) * sh * 0.02, -1.55, 1.55);
-      this.camera.rotation.z = P.dead ? damp(this.camera.rotation.z, Math.PI * 0.5, 3.0, dt) : 0;
+      this.camera.rotation.z = P.dead ? damp(this.camera.rotation.z, Math.PI * 0.5, 1.75, dt) : 0;
     }
 
     /* ============================================================
