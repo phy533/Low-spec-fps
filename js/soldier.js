@@ -177,6 +177,25 @@
       this.hpBar.visible = false; hbBg.visible = false;
       this.hpBg = hbBg;
 
+      /* invisible hit volume: closes the chest↔head gap so eye-level shots register */
+      const hitBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.54, 0.80, 0.38),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitBody.position.set(0, 1.27, 0);
+      hitBody.userData.part = 'body';
+      root.add(hitBody);
+      this.hitMeshes.push(hitBody);
+
+      const hitHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.155, 8, 6),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitHead.position.set(0, 1.76, 0);
+      hitHead.userData.part = 'head';
+      root.add(hitHead);
+      this.hitMeshes.push(hitHead);
+
       /* raycast tags */
       chest.userData.part = 'body'; v.userData.part = 'body';
       pelvis.userData.part = 'body';
