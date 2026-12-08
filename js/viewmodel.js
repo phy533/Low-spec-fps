@@ -94,20 +94,20 @@
       g.add(mesh(new THREE.BoxGeometry(0.006, 0.022, 0.012), edgeHi, -0.028, 0.002, -0.215));
       g.add(mesh(new THREE.BoxGeometry(0.044, 0.010, 0.024), receiverDk, 0, 0.056, -0.070));
 
-      /* ---- buffer tube & classic M4 collapsible stock ---- */
-      g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.018, 12), edgeHi, 0, 0.012, -0.072));
-      const tube = mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.21, 10), receiverDk, 0, 0.012, 0.035);
+      /* ---- buffer tube & classic M4 collapsible stock (flush with upper receiver) ---- */
+      g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.018, 12), edgeHi, 0, 0.032, -0.072));
+      const tube = mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.21, 10), receiverDk, 0, 0.032, 0.035);
       tube.rotation.x = Math.PI / 2; g.add(tube);
 
-      // M4 stock body (angled classic profile)
-      g.add(mesh(new THREE.BoxGeometry(0.044, 0.036, 0.165), poly, 0, 0.016, 0.115));
-      const stockLower = mesh(new THREE.BoxGeometry(0.038, 0.055, 0.135), poly, 0, -0.022, 0.132);
+      // M4 stock body (aligned flush with upper receiver top)
+      g.add(mesh(new THREE.BoxGeometry(0.044, 0.036, 0.165), poly, 0, 0.036, 0.115));
+      const stockLower = mesh(new THREE.BoxGeometry(0.038, 0.055, 0.135), poly, 0, -0.002, 0.132);
       stockLower.rotation.x = 0.22; g.add(stockLower);
-      g.add(mesh(new THREE.BoxGeometry(0.046, 0.112, 0.024), polyRib, 0, -0.015, 0.198));
+      g.add(mesh(new THREE.BoxGeometry(0.046, 0.112, 0.024), polyRib, 0, 0.005, 0.198));
       // adjustment latch underneath
-      g.add(mesh(new THREE.BoxGeometry(0.018, 0.022, 0.065), receiverDk, 0, -0.045, 0.105));
+      g.add(mesh(new THREE.BoxGeometry(0.018, 0.022, 0.065), receiverDk, 0, -0.025, 0.105));
       // sling loop at bottom rear
-      g.add(mesh(new THREE.BoxGeometry(0.008, 0.014, 0.016), edgeHi, 0, -0.075, 0.192));
+      g.add(mesh(new THREE.BoxGeometry(0.008, 0.014, 0.016), edgeHi, 0, -0.055, 0.192));
 
       /* ---- A2 pistol grip & trigger ---- */
       const grip = mesh(new THREE.BoxGeometry(0.038, 0.125, 0.052), poly, 0, -0.095, -0.115);
