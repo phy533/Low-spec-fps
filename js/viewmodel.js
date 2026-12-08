@@ -334,7 +334,9 @@
 
       /* ---- 3-stage reload animation (1: pull mag out, 2: insert new mag, 3: slap bolt catch) ---- */
       let rlX = 0, rlY = 0, rlZ = 0, rlRx = 0, rlRy = 0, rlRz = 0;
-      let magY = 0, magZ = 0, magVis = true, boltIn = 0, handRoll = 0;
+      let magY = 0, magZ = 0, magVis = true, boltIn = 0;
+      let handRx = 0, handRy = 0, handRz = 0;
+      let wristOffX = -0.014, wristOffY = -0.006, wristOffZ = 0.01;
       const handTarget = this._tmpA.copy(this.handLRest);
 
       if (this.reloadT >= 0) {
@@ -355,6 +357,8 @@
           const k = sstep(p / 0.35);
           const pull = Math.max(0, (p - 0.14) / 0.21);
           handTarget.set(U.lerp(0, -0.018, k), U.lerp(-0.046, -0.175 - pull * 0.20, k), U.lerp(-0.50, -0.27, k));
+          handRy = -0.35 * k;
+          handRz = -0.25 * k;
           magY = -pull * 0.28;
           magZ = -pull * 0.03;
           magVis = p < 0.32;
@@ -366,26 +370,39 @@
           magY = -seat * 0.28;
           magZ = -seat * 0.03;
           handTarget.set(-0.018, -0.175 - seat * 0.20, -0.27);
+          handRy = -0.35;
+          handRz = -0.25;
           if (p > 0.65) { rlY += 0.012 * Math.sin(((p - 0.65) / 0.05) * Math.PI); }
         } else if (p < 0.90) {
-          // Stage 3: left hand swings up to bolt catch & presses inward with flat palm
+          // Stage 3: left hand swings up inline with forearm & presses bolt catch naturally
           const k = (p - 0.70) / 0.20;
           const reach = sstep(Math.min(1, k * 2.2));
           const slap = k > 0.35 && k < 0.78 ? Math.sin(((k - 0.35) / 0.43) * Math.PI) : 0;
           handTarget.set(
-            U.lerp(-0.018, -0.072, reach) + slap * 0.022,
-            U.lerp(-0.175, 0.002, reach),
-            U.lerp(-0.27, -0.215, reach)
+            U.lerp(-0.018, -0.058, reach) + slap * 0.020,
+            U.lerp(-0.175, -0.008, reach),
+            U.lerp(-0.27, -0.22, reach)
           );
-          handRoll = -0.85 * reach;
+          // align palm along forearm → bolt catch (no bent wrist!)
+          handRx = U.lerp(0.0, 0.52, reach);
+          handRy = U.lerp(-0.35, -0.45, reach);
+          handRz = U.lerp(-0.25, -0.65, reach);
+          wristOffX = U.lerp(-0.014, -0.028, reach);
+          wristOffY = U.lerp(-0.006, -0.034, reach);
+          wristOffZ = U.lerp(0.01, 0.038, reach);
           boltIn = slap;
           rlRz += 0.06 * slap;
           rlZ += 0.012 * slap;
         } else {
           // Return left hand smoothly to handguard
           const k = sstep((p - 0.90) / 0.10);
-          handTarget.set(U.lerp(-0.072, 0, k), U.lerp(0.002, -0.046, k), U.lerp(-0.215, -0.50, k));
-          handRoll = -0.85 * (1 - k);
+          handTarget.set(U.lerp(-0.058, 0, k), U.lerp(-0.008, -0.046, k), U.lerp(-0.22, -0.50, k));
+          handRx = 0.52 * (1 - k);
+          handRy = -0.45 * (1 - k);
+          handRz = -0.65 * (1 - k);
+          wristOffX = U.lerp(-0.028, -0.014, k);
+          wristOffY = U.lerp(-0.034, -0.006, k);
+          wristOffZ = U.lerp(0.038, 0.01, k);
         }
         if (this.reloadT >= this.reloadDur) this.reloadT = -1;
       }
@@ -419,8 +436,8 @@
       if (this.boltCatch) this.boltCatch.position.x = -0.028 + boltIn * 0.0045;
       if (this.handL && this.armLSeg) {
         this.handL.position.copy(handTarget);
-        this.handL.rotation.z = handRoll;
-        const w = this._tmpB.set(handTarget.x - 0.014, handTarget.y - 0.006, handTarget.z + 0.01);
+        this.handL.rotation.set(handRx, handRy, handRz);
+        const w = this._tmpB.set(handTarget.x + wristOffX, handTarget.y + wristOffY, handTarget.z + wristOffZ);
         const updateSeg = (seg, startVec, endVec) => {
           const dir = this._tmpDir.subVectors(endVec, startVec);
           const len = dir.length();
