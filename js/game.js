@@ -1316,7 +1316,7 @@
       if (mag > 1) { ix /= mag; iz /= mag; }
 
       /* ads */
-      const wantAds = this.input.ads && !P.reloading && this.gunCool <= 0;
+      const wantAds = this.input.ads && !P.reloading && !P.dead;
       P.ads = wantAds;
       this.vm.setADS(wantAds && this.mode !== 'paused');
       $('cross').classList.toggle('ads', wantAds);
