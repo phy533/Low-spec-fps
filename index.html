@@ -82,22 +82,67 @@
   <!-- ============ MENU ============ -->
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
-    <button class="icon-btn" id="menuFsBtn" title="전체화면" style="position:absolute;top:calc(12px + var(--safeT));right:calc(14px + var(--safeR));z-index:2;">⛶</button>
-    <div class="menu-head">
-      <div class="logo-mark"><span></span></div>
-      <h1>저사양 <b>FPS</b></h1>
-      <div class="tagline">TWO-STOREY CITY · M4A1 · REAL-TIME MULTIPLAYER</div>
-      <div class="ver" id="verTag">WEB v1.1.0</div>
-      <div class="menu-profile" id="menuProfile">플레이어 · 최고 WAVE 0 · 총 0킬</div>
+    <div class="menu-top-right">
+      <span class="ver" id="verTag">WEB v1.2.0</span>
+      <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
-    <div class="menu-actions">
-      <button class="big" id="btnSolo"><span class="k">01</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
-      <button class="big" id="btnMulti"><span class="k">02</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
-      <button class="big" id="btnSettings"><span class="k">03</span><b>설정</b><small>감도 · 닉네임 · 사운드</small></button>
+    <div class="menu-split">
+      <div class="menu-left">
+        <div class="tagline">WEBGL 3D · M4A1</div>
+        <h1>저사양<br><b>FPS</b></h1>
+        <div class="menu-profile" id="menuProfile">플레이어 · 최고 WAVE 0 · 총 0킬</div>
+      </div>
+      <div class="menu-right">
+        <button class="mbtn primary" id="btnPlay">▶ 시작</button>
+        <button class="mbtn" id="btnLog">▤ 업데이트 로그</button>
+        <button class="mbtn" id="btnSettings">⚙ 설정</button>
+      </div>
     </div>
     <div class="menu-foot">
       <span id="deviceHint">가로 모드 권장</span>
       <span>WebGL · Three.js</span>
+    </div>
+  </section>
+
+  <!-- ============ MODE SELECT ============ -->
+  <section class="screen" id="modeSelect">
+    <div class="panel">
+      <header><h2>모드 선택</h2><button class="x" data-back="menu">✕</button></header>
+      <div class="mode-cards">
+        <button class="big" id="btnSolo"><span class="k">SOLO</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
+        <button class="big" id="btnMulti"><span class="k">ONLINE</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CHANGELOG ============ -->
+  <section class="screen" id="changelog">
+    <div class="panel">
+      <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
+      <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">WEB v1.2.0</div>
+          <ul>
+            <li>메인 화면 좌우 2열 개편 + 배경 3D 맵 회전 애니메이션</li>
+            <li>모드 선택창(싱글 웨이브 / 멀티플레이) &amp; 업데이트 로그 추가</li>
+          </ul>
+        </div>
+        <div class="log-item">
+          <div class="log-ver">WEB v1.1.0</div>
+          <ul>
+            <li>계정 코드 저장·복원(LSFPS1-) 및 최고 WAVE·총 킬 자동 저장</li>
+            <li>전체화면(F11) 자동 진입 및 상단 ⛶ 전환 버튼</li>
+            <li>터치 시점 회전 &amp; 조이스틱 앞뒤 방향 수정</li>
+          </ul>
+        </div>
+        <div class="log-item">
+          <div class="log-ver">WEB v1.0.0</div>
+          <ul>
+            <li>Three.js WebGL 3D 시가전 맵 · 3D M4A1 · 3D SWAT 병사</li>
+            <li>PeerJS 4자리 방 코드 실시간 멀티플레이(협동/데스매치)</li>
+          </ul>
+        </div>
+      </div>
     </div>
   </section>
 

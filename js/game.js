@@ -205,6 +205,8 @@
 
     bindUI() {
       const go = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
+      go('btnPlay', () => { this.enterFullscreen(); this.showScreen('modeSelect'); this.audio.ui(); });
+      go('btnLog', () => { this.enterFullscreen(); this.showScreen('changelog'); this.audio.ui(); });
       go('btnSolo', () => { this.enterFullscreen(); this.startSolo(); });
       go('btnMulti', () => { this.enterFullscreen(); this.showScreen('mp'); this.audio.ui(); });
       go('btnSettings', () => { this.enterFullscreen(); this.openSettings('menu'); });
@@ -1884,7 +1886,7 @@
     }
 
     update(dt) {
-      if (this.state === 'menu' || this.state === 'settings') {
+      if (this.state === 'menu' || this.state === 'settings' || this.state === 'modeSelect' || this.state === 'changelog') {
         this.renderMenuScene(dt);
         return;
       }
@@ -1926,11 +1928,11 @@
     }
 
     renderMenuScene(dt) {
-      /* slow orbit over the map behind the menu */
-      const t = performance.now() * 0.00006;
-      const r = 26;
-      this.camera.position.set(Math.sin(t) * r, 12 + Math.sin(t * 3) * 1.2, 18 + Math.cos(t) * r);
-      this.camera.lookAt(0, 2.2, 2);
+      /* smooth orbit over the 3D city map behind the menu */
+      const t = performance.now() * 0.00018;
+      const r = 22;
+      this.camera.position.set(Math.sin(t) * r, 9.5 + Math.sin(t * 2.3) * 1.4, 8 + Math.cos(t) * r);
+      this.camera.lookAt(0, 2.2, 0);
       this.vm.update(dt, 0, 0, 0);
       this.camera.fov = 60; this.camera.updateProjectionMatrix();
     }
