@@ -148,8 +148,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #hud{position:absolute;inset:0;pointer-events:none;z-index:14;
   font-family:var(--mono);color:var(--txt)}
 #vignette{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,transparent 52%,rgba(0,0,0,.55) 100%)}
-#scan{position:absolute;inset:0;opacity:.16;pointer-events:none;
-  background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px)}
 #hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(90% 70% at 50% 50%,transparent 40%,rgba(200,20,20,.55) 100%);
   transition:opacity .12s}
 #waveBanner{position:absolute;left:50%;top:28%;transform:translate(-50%,-50%) scale(.92);z-index:16;pointer-events:none;
