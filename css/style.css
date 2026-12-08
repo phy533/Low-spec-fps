@@ -163,15 +163,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   text-shadow:0 2px 18px rgba(255,194,71,.5),0 2px 8px rgba(0,0,0,.9)}
 .hud-top{position:absolute;top:calc(8px + var(--safeT));left:calc(12px + var(--safeL));right:calc(12px + var(--safeR));
   display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.hud-left{width:148px}
-.bar-wrap{background:rgba(8,10,13,.55);border:1px solid rgba(255,255,255,.09);padding:4px 6px}
-.bar-lab{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.1em;color:var(--dim);margin-bottom:2px}
-.bar-lab b{font-size:12px;color:var(--txt)}
-.bar{height:4px;background:#20262e;overflow:hidden}
+.hud-left{width:176px}
+.bar-wrap{background:rgba(8,10,13,.55);border:1px solid rgba(255,255,255,.09);padding:5px 7px;display:flex;flex-direction:column;gap:4px}
+.bar-row{display:flex;align-items:center;gap:6px;font-size:10px;line-height:1}
+.bar-row .b-lbl{color:var(--dim);flex-shrink:0;letter-spacing:.04em}
+.bar-row .bar{flex:1;height:5px;background:#20262e;overflow:hidden}
+.bar-row b{width:22px;text-align:right;font-size:10px;color:var(--txt);flex-shrink:0}
 .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#65e08a,#a8f0b8);transition:width .18s,background .2s}
 .bar i.low{background:linear-gradient(90deg,#ff9f1c,#ffc247)}
 .bar i.crit{background:linear-gradient(90deg,#ff3b3b,#ff6b6b)}
-.bar-wrap.stam{margin-top:3px;padding:3px 6px}
 #stamFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#0ea5e9,#38bdf8);transition:width .08s}
 #stamFill.low{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
 .chips{display:flex;gap:6px;margin-top:6px}
@@ -223,7 +223,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   font-family:var(--mono);font-size:13px;color:var(--amber);opacity:0;transition:opacity .25s}
 #killmark.on{opacity:1}
 
-#ammoBox{position:absolute;left:calc(12px + var(--safeL));top:calc(90px + var(--safeT));min-width:148px;text-align:left;
+#ammoBox{position:absolute;left:calc(12px + var(--safeL));top:calc(52px + var(--safeT));min-width:176px;text-align:left;
   background:rgba(7,9,12,.58);border:1px solid rgba(255,255,255,.09);
   padding:4px 10px 5px;backdrop-filter:blur(2px)}
 #ammoBox .wname{font-size:9px;letter-spacing:.14em;color:#b9c4cf;text-shadow:0 1px 2px #000}
