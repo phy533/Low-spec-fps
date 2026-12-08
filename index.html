@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=197">
+<link rel="stylesheet" href="css/style.css?v=198">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -110,7 +110,7 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <span class="menu-acct-pill" id="menuProfile">플레이어 · 최고 웨이브 0 · 총 0킬</span>
+      <button class="menu-acct-pill" id="btnMenuAcct" type="button">플레이어</button>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
@@ -149,7 +149,7 @@
           <div class="log-ver">ALPHA v1.7.4</div>
           <ul>
             <li>메인 화면 제목·버튼 간격을 좁히고 보조 문구 정리</li>
-            <li>계정 정보를 우상단에 배치하고 버전 표기를 우하단으로 이동</li>
+            <li>우상단 닉네임 버튼으로 계정 정보·코드 저장/복원 분리 및 버전 표기 우하단 이동</li>
           </ul>
         </div>
         <div class="log-item">
@@ -434,8 +434,16 @@
         <span>조작 버튼 배치</span>
         <button class="toggle" id="btnEditHud" type="button">위치 편집</button>
       </div>
-      <div class="acct-box">
-        <div class="s-lab"><span>계정 데이터 저장 · 복원</span><b id="acctStats">WAVE 0 · 0킬</b></div>
+      <button class="go" id="settingsDone">저장하고 닫기</button>
+    </div>
+  </section>
+
+  <!-- ============ ACCOUNT MODAL ============ -->
+  <section class="screen" id="acctModal">
+    <div class="panel">
+      <header><h2>내 계정 정보</h2><button class="x" data-back="menu">✕</button></header>
+      <div class="acct-box" style="margin-top:4px">
+        <div class="s-lab"><span>계정 데이터 저장 · 복원</span><b id="acctStats">최고 웨이브 0 · 총 0킬</b></div>
         <div class="acct-row">
           <button class="go alt acct-btn" id="btnExportAcct" type="button">내 계정 코드 복사</button>
         </div>
@@ -445,7 +453,7 @@
           <button class="go acct-btn" id="btnImportAcct" type="button">불러오기</button>
         </div>
       </div>
-      <button class="go" id="settingsDone">저장하고 닫기</button>
+      <button class="go" id="acctDone" type="button" style="margin-top:14px">닫기</button>
     </div>
   </section>
 
@@ -555,12 +563,12 @@
     </div>
   </section>
 
-<script src="js/util.js?v=197"></script>
-<script src="js/world.js?v=197"></script>
-<script src="js/soldier.js?v=197"></script>
-<script src="js/viewmodel.js?v=197"></script>
-<script src="js/net.js?v=197"></script>
-<script src="js/game.js?v=197"></script>
+<script src="js/util.js?v=198"></script>
+<script src="js/world.js?v=198"></script>
+<script src="js/soldier.js?v=198"></script>
+<script src="js/viewmodel.js?v=198"></script>
+<script src="js/net.js?v=198"></script>
+<script src="js/game.js?v=198"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

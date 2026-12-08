@@ -208,8 +208,8 @@
       this.updateMenuProfile();
     }
     updateMenuProfile() {
-      const el = $('menuProfile');
-      if (el) el.textContent = `${this.settings.name} · 최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
+      const btn = $('btnMenuAcct');
+      if (btn) btn.textContent = this.settings.name || '플레이어';
       const st = $('acctStats');
       if (st) st.textContent = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
     }
@@ -285,6 +285,13 @@
         this.showScreen('modeSelect');
         this.audio.ui();
       });
+      go('btnMenuAcct', () => {
+        this.enterFullscreen();
+        this.updateMenuProfile();
+        this.showScreen('acctModal');
+        this.audio.ui();
+      });
+      go('acctDone', () => { this.showScreen('menu'); this.audio.ui(); });
       go('btnLog', () => { this.enterFullscreen(); this.showScreen('changelog'); this.audio.ui(); });
       go('btnSolo', () => { this.enterFullscreen(); this.startSolo(); });
       go('btnMulti', () => { this.enterFullscreen(); this.showScreen('mp'); this.audio.ui(); });
