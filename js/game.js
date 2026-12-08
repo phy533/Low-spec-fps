@@ -107,7 +107,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      $('verTag').textContent = 'WEB v1.2.0';
+      $('verTag').textContent = 'WEB v1.3.0';
 
       this.clock = new THREE.Clock();
       this.snapshotT = 0;
