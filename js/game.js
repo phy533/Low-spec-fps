@@ -112,7 +112,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.5.5';
+      const VER = 'ALPHA v1.5.6';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -184,9 +184,9 @@
     }
     updateMenuProfile() {
       const el = $('menuProfile');
-      if (el) el.textContent = `${this.settings.name} · 최고 WAVE ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
+      if (el) el.textContent = `${this.settings.name} · 최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
       const st = $('acctStats');
-      if (st) st.textContent = `최고 WAVE ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
+      if (st) st.textContent = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
     }
     encodeAccountCode() {
       const payload = {
@@ -338,13 +338,13 @@
       go('soundTog', () => {
         this.settings.sound = !this.settings.sound;
         this.audio.on = this.settings.sound;
-        $('soundTog').textContent = this.settings.sound ? 'ON' : 'OFF';
+        $('soundTog').textContent = this.settings.sound ? '켜짐' : '꺼짐';
         $('soundTog').classList.toggle('on', this.settings.sound);
         this.saveSettings();
       });
       go('shakeTog', () => {
         this.settings.shake = !this.settings.shake;
-        $('shakeTog').textContent = this.settings.shake ? 'ON' : 'OFF';
+        $('shakeTog').textContent = this.settings.shake ? '켜짐' : '꺼짐';
         $('shakeTog').classList.toggle('on', this.settings.shake);
         this.saveSettings();
       });
@@ -388,9 +388,9 @@
       $('setName').value = this.settings.name;
       $('sensVal').textContent = this.settings.sens.toFixed(2);
       $('adsSensVal').textContent = this.settings.adsSens.toFixed(2);
-      $('soundTog').textContent = this.settings.sound ? 'ON' : 'OFF';
+      $('soundTog').textContent = this.settings.sound ? '켜짐' : '꺼짐';
       $('soundTog').classList.toggle('on', this.settings.sound);
-      $('shakeTog').textContent = this.settings.shake ? 'ON' : 'OFF';
+      $('shakeTog').textContent = this.settings.shake ? '켜짐' : '꺼짐';
       $('shakeTog').classList.toggle('on', this.settings.shake);
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
@@ -967,8 +967,8 @@
       for (let i = 0; i < count; i++) this.waveQueue.push({ t: i * 0.55 });
       this.waveBreak = 0;
       this.audio.wave();
-      this.pushFeed('WAVE ' + n + ' 시작', 'wave');
-      this.showWaveBanner('WAVE ' + n + ' 시작');
+      this.pushFeed('웨이브 ' + n + ' 시작', 'wave');
+      this.showWaveBanner('웨이브 ' + n + ' 시작');
       $('waveNum').textContent = n;
     }
 
@@ -977,7 +977,7 @@
       if (!el || !txt) return;
       txt.textContent = text;
       const sm = el.querySelector('small');
-      if (sm) sm.textContent = isDead ? 'ELIMINATED' : 'WAVE START';
+      if (sm) sm.textContent = isDead ? '전투 불능' : '웨이브 안내';
       el.classList.toggle('dead', !!isDead);
       el.classList.remove('hidden', 'on');
       void el.offsetWidth;
@@ -1003,13 +1003,13 @@
         if (!this.waveBreak) {
           this.waveBreak = 10.0;
           if (this.wave > 0) {
-            this.pushFeed('WAVE ' + this.wave + ' 클리어!', 'wave');
-            this.showWaveBanner('WAVE ' + this.wave + ' 클리어!');
+            this.pushFeed('웨이브 ' + this.wave + ' 클리어!', 'wave');
+            this.showWaveBanner('웨이브 ' + this.wave + ' 클리어!');
             this.audio.wave();
           }
         }
         this.waveBreak -= dt;
-        $('enemyLeft').textContent = (this.wave === 0 ? '준비 ' : '다음 WAVE ') + Math.max(1, Math.ceil(this.waveBreak)) + '초';
+        $('enemyLeft').textContent = (this.wave === 0 ? '준비 ' : '다음 웨이브 ') + Math.max(1, Math.ceil(this.waveBreak)) + '초';
         if (this.waveBreak <= 0) this.startWave(this.wave + 1);
         return;
       }
@@ -1770,18 +1770,34 @@
         e.yaw = U.angLerp(e.yaw, wantYaw, Math.min(1, dt * 5));
         e.s.group.rotation.y = e.yaw;
 
-        /* movement */
+        /* movement: natural advance + brief firing pause + diagonal flank (no robotic sine-strafing) */
         const los = this.hasLOS(e.pos.clone().setY(e.pos.y + 1.5), tgt.pos.clone().setY(tgt.pos.y + 1.4));
-        let mvx = 0, mvz = 0;
-        const desired = 7.5;
-        if (dist > desired + 2 || !los) {
-          mvx = (dx / dist) * e.speed; mvz = (dz / dist) * e.speed;
-        } else if (dist < desired - 2.5) {
-          mvx = -(dx / dist) * e.speed * 0.7; mvz = -(dz / dist) * e.speed * 0.7;
+        if (e.aiT === undefined) { e.aiT = U.rand(0.4, 1.8); e.aiMode = 'adv'; e.flank = (Math.random() < 0.5 ? 1 : -1); }
+        e.aiT -= dt;
+        if (e.aiT <= 0) {
+          if (los && dist < 16 && e.aiMode !== 'hold') {
+            e.aiMode = 'hold';
+            e.aiT = U.rand(0.55, 1.25);
+          } else {
+            e.aiMode = (los && dist < 12 && Math.random() < 0.45) ? 'flank' : 'adv';
+            if (Math.random() < 0.35) e.flank *= -1;
+            e.aiT = U.rand(1.1, 2.2);
+          }
         }
-        e.strafe = U.damp(e.strafe, Math.sin(performance.now() * 0.0012 + e.phase) * (los ? 1 : 0), 3, dt);
-        mvx += (-dz / dist) * e.strafe * e.speed * 0.55;
-        mvz += (dx / dist) * e.strafe * e.speed * 0.55;
+        let mvx = 0, mvz = 0;
+        if (!los || dist > 11) {
+          mvx = (dx / dist) * e.speed;
+          mvz = (dz / dist) * e.speed;
+        } else if (dist < 2.6) {
+          mvx = -(dx / dist) * e.speed * 0.55;
+          mvz = -(dz / dist) * e.speed * 0.55;
+        } else if (e.aiMode === 'adv') {
+          mvx = (dx / dist) * e.speed * 0.85 + (-dz / dist) * e.flank * e.speed * 0.22;
+          mvz = (dz / dist) * e.speed * 0.85 + (dx / dist) * e.flank * e.speed * 0.22;
+        } else if (e.aiMode === 'flank') {
+          mvx = (dx / dist) * e.speed * 0.55 + (-dz / dist) * e.flank * e.speed * 0.45;
+          mvz = (dz / dist) * e.speed * 0.55 + (dx / dist) * e.flank * e.speed * 0.45;
+        } /* else 'hold': stand steady to aim & shoot */
 
         /* separation */
         for (const o of this.enemies.values()) {

@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=176">
+<link rel="stylesheet" href="css/style.css?v=177">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -29,12 +29,12 @@
   <div id="hud" class="hidden">
     <div id="vignette"></div>
     <div id="hurt"></div>
-    <div id="waveBanner" class="hidden"><small>WAVE START</small><b id="waveBannerTxt">WAVE 1</b></div>
+    <div id="waveBanner" class="hidden"><small>웨이브 안내</small><b id="waveBannerTxt">웨이브 1</b></div>
 
     <div class="hud-top">
       <div class="hud-left">
         <div class="bar-wrap">
-          <div class="bar-lab"><span>HP</span><b id="hpNum">100</b></div>
+          <div class="bar-lab"><span>체력</span><b id="hpNum">100</b></div>
           <div class="bar"><i id="hpFill"></i></div>
         </div>
         <div class="chips">
@@ -45,11 +45,11 @@
 
       <div class="hud-mid">
         <div class="wavebox" id="waveBox">
-          <small>WAVE</small><b id="waveNum">1</b>
+          <small>웨이브</small><b id="waveNum">1</b>
           <span id="enemyLeft" class="hidden">적 0</span>
         </div>
         <div class="matchbox hidden" id="matchBox">
-          <small id="matchGoal">FIRST TO 25</small>
+          <small id="matchGoal">25킬 선취</small>
           <div class="teams"><span class="b" id="teamB">0</span><i>:</i><span class="r" id="teamR">0</span></div>
         </div>
       </div>
@@ -68,7 +68,7 @@
     <div id="killmark">+1</div>
 
     <div id="ammoBox">
-      <div class="wname">M4A1 <em>· AUTO</em></div>
+      <div class="wname">M4A1 <em>· 연사</em></div>
       <div class="ammo"><b id="ammoNum">30</b><span id="ammoRes">/120</span></div>
       <div class="wsub" id="ammoLab">5.56×45mm · 장전됨</div>
     </div>
@@ -93,10 +93,10 @@
   <!-- ============ TOUCH ============ -->
   <div id="touch" class="hidden">
     <div id="stick" class="hidden"><i id="stickKnob"></i></div>
-    <div class="tbtn fire" id="btnFire"><span>FIRE</span></div>
-    <div class="tbtn ads" id="btnAds"><span>ADS</span></div>
+    <div class="tbtn fire" id="btnFire"><span>발사</span></div>
+    <div class="tbtn ads" id="btnAds"><span>조준</span></div>
     <div class="tbtn reload" id="btnReload"><span>⟳</span></div>
-    <div class="tbtn jump" id="btnJump"><span>JUMP</span></div>
+    <div class="tbtn jump" id="btnJump"><span>점프</span></div>
     <div class="tbtn crouch" id="btnCrouch"><span>▼</span></div>
   </div>
 
@@ -104,14 +104,14 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <span class="ver" id="verTag">ALPHA v1.5.5</span>
+      <span class="ver" id="verTag">ALPHA v1.5.6</span>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-split">
       <div class="menu-left">
         <div class="tagline">WEBGL 3D · M4A1</div>
         <h1>저사양<br><b>FPS</b></h1>
-        <div class="menu-profile" id="menuProfile">플레이어 · 최고 WAVE 0 · 총 0킬</div>
+        <div class="menu-profile" id="menuProfile">플레이어 · 최고 웨이브 0 · 총 0킬</div>
       </div>
       <div class="menu-right">
         <button class="mbtn primary" id="btnPlay">▶ 시작</button>
@@ -130,9 +130,9 @@
     <div class="panel">
       <header><h2>모드 선택</h2><button class="x" data-back="menu">✕</button></header>
       <div class="mode-cards">
-        <button class="big" id="btnSolo"><span class="k">SOLO</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
-        <button class="big" id="btnMulti"><span class="k">ONLINE</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
-        <button class="big dev-card hidden" id="btnSandbox"><span class="k">DEV</span><b>개발자 샌드박스</b><small>무적 · 무한 탄알 · 적/힐 템 자유 스폰</small></button>
+        <button class="big" id="btnSolo"><span class="k">싱글</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
+        <button class="big" id="btnMulti"><span class="k">온라인</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
+        <button class="big dev-card hidden" id="btnSandbox"><span class="k">개발</span><b>개발자 샌드박스</b><small>무적 · 무한 탄알 · 적/힐 템 자유 스폰</small></button>
       </div>
     </div>
   </section>
@@ -142,6 +142,13 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.5.6</div>
+          <ul>
+            <li>총기 이름·게임 제목·버전 외 모든 UI 영어 표기를 한국어로 통일</li>
+            <li>적 AI 이동 개선 (좌우 와리가리 제거 · 조준 사격 후 플레이어 쪽으로 자연스럽게 압박/우회)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.5.5</div>
           <ul>
@@ -262,7 +269,7 @@
     <div class="panel">
       <header><h2>대기실</h2><button class="x" id="lobbyLeave">✕</button></header>
       <div class="code-row">
-        <div class="code-box"><small>ROOM CODE</small><b id="roomCode">0000</b></div>
+        <div class="code-box"><small>방 코드</small><b id="roomCode">0000</b></div>
         <div class="code-btns">
           <button id="btnCopyLink">링크 복사</button>
           <button id="btnShare">공유</button>
@@ -295,7 +302,7 @@
       </div>
       <div class="setting row">
         <span>사운드</span>
-        <button class="toggle on" id="soundTog">ON</button>
+        <button class="toggle on" id="soundTog">켜짐</button>
       </div>
       <div class="setting row">
         <span>화면 흔들림</span>
@@ -335,8 +342,8 @@
     <div class="panel slim">
       <header><h2 id="overTitle">작전 종료</h2></header>
       <div class="stats">
-        <div><small>WAVE</small><b id="ovWave">1</b></div>
-        <div><small>KILLS</small><b id="ovKills">0</b></div>
+        <div><small>웨이브</small><b id="ovWave">1</b></div>
+        <div><small>처치</small><b id="ovKills">0</b></div>
       </div>
       <button class="go" id="btnRestart">다시 시작</button>
       <button class="go ghost" id="btnToMenu">메인 화면</button>
@@ -347,7 +354,7 @@
   <div id="sbWrap" class="hidden">
     <div class="sb">
       <div class="sb-head"><h3>스코어보드</h3><button class="x" id="sbClose" type="button">✕</button></div>
-      <table><thead><tr><th>플레이어</th><th>킬</th><th>데스</th><th>HP</th></tr></thead><tbody id="sbBody"></tbody></table>
+      <table><thead><tr><th>플레이어</th><th>처치</th><th>사망</th><th>체력</th></tr></thead><tbody id="sbBody"></tbody></table>
       <div class="sb-foot" id="sbFoot">협동 웨이브</div>
     </div>
   </div>
@@ -371,12 +378,12 @@
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=176"></script>
-<script src="js/world.js?v=176"></script>
-<script src="js/soldier.js?v=176"></script>
-<script src="js/viewmodel.js?v=176"></script>
-<script src="js/net.js?v=176"></script>
-<script src="js/game.js?v=176"></script>
+<script src="js/util.js?v=177"></script>
+<script src="js/world.js?v=177"></script>
+<script src="js/soldier.js?v=177"></script>
+<script src="js/viewmodel.js?v=177"></script>
+<script src="js/net.js?v=177"></script>
+<script src="js/game.js?v=177"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
