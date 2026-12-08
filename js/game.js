@@ -112,7 +112,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      $('verTag').textContent = 'ALPHA v1.5.0';
+      $('verTag').textContent = 'ALPHA v1.5.1';
       if (this.devUnlocked && $('btnSandbox')) $('btnSandbox').classList.remove('hidden');
       const vt = $('verTag');
       if (vt) {
@@ -280,6 +280,10 @@
         if (e.target && e.target.id === 'menuFsBtn') return;
         this.enterFullscreen();
       }, { passive: true });
+      document.addEventListener('pointerdown', (e) => {
+        if (e.target && (e.target.id === 'menuFsBtn' || e.target.tagName === 'INPUT')) return;
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) this.enterFullscreen();
+      }, { capture: true, passive: true });
       go('btnCreate', () => this.createRoom());
       go('btnJoin', () => { this.enterFullscreen(); this.joinRoom(); });
       go('btnCopyLink', () => this.copyLink());
