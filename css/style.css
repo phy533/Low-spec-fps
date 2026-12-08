@@ -171,6 +171,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#65e08a,#a8f0b8);transition:width .18s,background .2s}
 .bar i.low{background:linear-gradient(90deg,#ff9f1c,#ffc247)}
 .bar i.crit{background:linear-gradient(90deg,#ff3b3b,#ff6b6b)}
+.bar-wrap.stam{margin-top:3px;padding:3px 6px}
+#stamFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#0ea5e9,#38bdf8);transition:width .08s}
+#stamFill.low{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
 .chips{display:flex;gap:6px;margin-top:6px}
 .chip{font-size:9px;letter-spacing:.08em;color:var(--dim);border:1px solid rgba(255,255,255,.12);padding:2px 6px;background:rgba(0,0,0,.35)}
 .chip.net{color:var(--blue);border-color:rgba(95,200,255,.35)}
@@ -220,7 +223,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   font-family:var(--mono);font-size:13px;color:var(--amber);opacity:0;transition:opacity .25s}
 #killmark.on{opacity:1}
 
-#ammoBox{position:absolute;left:calc(12px + var(--safeL));top:calc(62px + var(--safeT));min-width:148px;text-align:left;
+#ammoBox{position:absolute;left:calc(12px + var(--safeL));top:calc(90px + var(--safeT));min-width:148px;text-align:left;
   background:rgba(7,9,12,.58);border:1px solid rgba(255,255,255,.09);
   padding:4px 10px 5px;backdrop-filter:blur(2px)}
 #ammoBox .wname{font-size:9px;letter-spacing:.14em;color:#b9c4cf;text-shadow:0 1px 2px #000}
@@ -323,6 +326,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #devBar.open #devMenu{display:flex}
 .dev-btn{padding:6px 9px;font-family:var(--mono);font-size:11px;color:#cbd5e1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:4px;text-align:left;cursor:pointer}
 .dev-btn.on{color:#0b0e14;background:#fbbf24;border-color:#fbbf24;font-weight:700}
+.tbtn.sprint{right:calc(94px + var(--safeR));bottom:calc(132px + var(--safeB));width:56px;height:40px;border-radius:10px;font-size:11px;font-weight:700}
+.tbtn.sprint.on{border-color:var(--amber);color:var(--amber);background:rgba(245,158,11,.22)}
 #sbWrap{pointer-events:auto!important}
 .sb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .sb-head h3{margin:0!important}

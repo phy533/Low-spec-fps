@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=179">
+<link rel="stylesheet" href="css/style.css?v=180">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -36,6 +36,10 @@
         <div class="bar-wrap">
           <div class="bar-lab"><span>체력</span><b id="hpNum">100</b></div>
           <div class="bar"><i id="hpFill"></i></div>
+        </div>
+        <div class="bar-wrap stam">
+          <div class="bar-lab"><span>기력</span><b id="stamNum">100</b></div>
+          <div class="bar"><i id="stamFill"></i></div>
         </div>
         <div class="chips">
           <span class="chip hidden" id="nickChip">플레이어</span>
@@ -98,13 +102,14 @@
     <div class="tbtn reload" id="btnReload"><span>⟳</span></div>
     <div class="tbtn jump" id="btnJump"><span>점프</span></div>
     <div class="tbtn crouch" id="btnCrouch"><span>▼</span></div>
+    <div class="tbtn sprint" id="btnSprint"><span>달리기</span></div>
   </div>
 
   <!-- ============ MENU ============ -->
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <span class="ver" id="verTag">ALPHA v1.5.8</span>
+      <span class="ver" id="verTag">ALPHA v1.6.0</span>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-split">
@@ -142,6 +147,14 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.6.0</div>
+          <ul>
+            <li>달리기 버튼 &amp; 기력(스태미나) 시스템 추가 (기력 낮을수록 달리기 속도 감소 · 0 시 불가 · 자연 회복)</li>
+            <li>사격 시 기력 소모 및 저기력 시 반동 증가 · 명중률 저하 · 거친 숨소리 효과음 추가</li>
+            <li>맵 곳곳 랜덤 에너지 드링크(+50 기력) 스폰 &amp; 아이템 초록색 테두리 강조 · 20초 미획득 시 소멸</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.5.8</div>
           <ul>
@@ -391,12 +404,12 @@
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=179"></script>
-<script src="js/world.js?v=179"></script>
-<script src="js/soldier.js?v=179"></script>
-<script src="js/viewmodel.js?v=179"></script>
-<script src="js/net.js?v=179"></script>
-<script src="js/game.js?v=179"></script>
+<script src="js/util.js?v=180"></script>
+<script src="js/world.js?v=180"></script>
+<script src="js/soldier.js?v=180"></script>
+<script src="js/viewmodel.js?v=180"></script>
+<script src="js/net.js?v=180"></script>
+<script src="js/game.js?v=180"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

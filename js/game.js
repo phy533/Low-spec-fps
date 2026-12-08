@@ -81,10 +81,12 @@
 
       this.P = {
         pos: V3(0, 0, 20), vel: V3(0, 0, 0), yaw: 0, pitch: 0,
-        crouch: false, onGround: true, hp: 100, ammo: WPN.mag, reserve: WPN.reserve,
+        crouch: false, sprint: false, stamina: 100, onGround: true, hp: 100, ammo: WPN.mag, reserve: WPN.reserve,
         reloadT: 0, reloading: false, dead: false, respawnT: 0, eye: 1.62,
         kills: 0, deaths: 0, name: this.settings.name
       };
+      this.stamDelay = 0;
+      this.pantT = 0;
 
       this.input = { f: 0, b: 0, l: 0, r: 0, fire: false, ads: false, jump: false, crouch: false, sprint: false };
       this.stick = { active: false, id: -1, x: 0, y: 0, cx: 0, cy: 0 };
@@ -112,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.5.8';
+      const VER = 'ALPHA v1.6.0';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -591,6 +593,16 @@
         e.preventDefault(); this.toggleCrouch();
       }, { passive: false });
       $('btnCrouch').addEventListener('click', () => this.toggleCrouch());
+      const togSprint = () => {
+        if (this.P.stamina > 5) {
+          this.P.sprint = !this.P.sprint;
+          if ($('btnSprint')) $('btnSprint').classList.toggle('on', this.P.sprint);
+        }
+      };
+      if ($('btnSprint')) {
+        $('btnSprint').addEventListener('touchstart', (e) => { e.preventDefault(); togSprint(); }, { passive: false });
+        $('btnSprint').addEventListener('click', () => togSprint());
+      }
     }
 
     lockPointer() {
@@ -846,7 +858,10 @@
       if ($('waveNum')) $('waveNum').textContent = '준비';
       this.syncHurtBorder();
       this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
-      this.P.hp = 100; this.P.dead = false; this.P.respawnT = 0;
+      this.P.hp = 100; this.P.stamina = 100; this.P.sprint = false;
+      this.stamDelay = 0; this.pantT = 0;
+      if ($('btnSprint')) $('btnSprint').classList.remove('on');
+      this.P.dead = false; this.P.respawnT = 0;
       this.P.reloading = false; this.P.reloadT = 0;
       this.P.crouch = false; this.P.ads = false; this.P.pitch = 0;
       this.P.eye = 1.65; this.input.ads = false;
@@ -1475,17 +1490,41 @@
       const mag = Math.hypot(ix, iz);
       if (mag > 1) { ix /= mag; iz /= mag; }
 
-      /* ads */
+      /* ads + sprint + stamina */
       const wantAds = this.input.ads && !P.reloading && !P.dead;
       P.ads = wantAds;
+      const wantSprint = (P.sprint || !!keys['ShiftLeft']) && mag > 0.15 && !P.ads && !P.crouch && !P.reloading && P.stamina > 0;
+      if (P.stamina <= 0 && P.sprint) {
+        P.sprint = false;
+        if ($('btnSprint')) $('btnSprint').classList.remove('on');
+      }
+      if (wantSprint) {
+        P.stamina = Math.max(0, P.stamina - 18 * dt);
+        this.stamDelay = 0.75;
+        if (P.stamina <= 0) {
+          P.sprint = false;
+          if ($('btnSprint')) $('btnSprint').classList.remove('on');
+        }
+      } else {
+        if (this.stamDelay > 0) this.stamDelay -= dt;
+        else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 9 : 14) * dt);
+      }
+      if (P.stamina < 30 && !P.dead) {
+        this.pantT -= dt;
+        if (this.pantT <= 0) { this.audio.pant(); this.pantT = 1.05; }
+      } else {
+        this.pantT = 0.15;
+      }
+
       this.vm.setADS(wantAds && this.mode !== 'paused');
       $('cross').classList.toggle('ads', wantAds);
-      const fovTarget = wantAds ? 44 : 63;
+      const fovTarget = wantAds ? 44 : wantSprint ? 68 : 63;
       this.camera.fov = damp(this.camera.fov, fovTarget, 12, dt);
       this.camera.updateProjectionMatrix();
 
       /* speed */
       let speed = 4.7;
+      if (wantSprint) speed = 4.9 + (P.stamina / 100) * 2.8;
       if (P.ads) speed = 2.9;
       if (P.crouch) speed = 2.2;
       const moveX = (ix * Math.cos(P.yaw) + iz * Math.sin(P.yaw));
@@ -1642,14 +1681,19 @@
       this.updateAmmo();
       $('ammoBox').classList.toggle('low', P.ammo <= 6);
 
+      /* stamina drain + fatigue recoil & spread */
+      P.stamina = Math.max(0, P.stamina - 1.8);
+      this.stamDelay = 0.7;
+      const tired = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
+
       /* recoil */
-      const adsK = P.ads ? 0.55 : 1;
-      this.recP += 0.011 * adsK + Math.random() * 0.004;
-      this.recY += (Math.random() - 0.5) * 0.008 * adsK;
-      if (this.settings.shake) this.shake = Math.min(0.3, this.shake + 0.05 * adsK);
+      const adsK = (P.ads ? 0.55 : 1) * (1 + tired * 1.15);
+      this.recP += 0.011 * adsK + Math.random() * 0.004 * (1 + tired);
+      this.recY += (Math.random() - 0.5) * (0.008 + tired * 0.014) * adsK;
+      if (this.settings.shake) this.shake = Math.min(0.35, this.shake + 0.05 * adsK);
 
       /* direction */
-      const spread = (P.ads ? 0.004 : 0.026) + Math.min(0.03, Math.hypot(P.vel.x, P.vel.z) * 0.004);
+      const spread = (P.ads ? 0.004 : 0.026) + Math.min(0.03, Math.hypot(P.vel.x, P.vel.z) * 0.004) + tired * 0.028;
       const yaw = this.camera.rotation.y + (Math.random() - Math.random()) * spread;
       const pitch = clamp(this.camera.rotation.x + (Math.random() - Math.random()) * spread, -1.55, 1.55);
       const dir = V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
@@ -1919,18 +1963,37 @@
        MEDKITS (random map spawns, 20s lifetime, +30 HP)
        ============================================================ */
     spawnMedkit() {
-      this.spawnMedkitAt(this.world.randomSpawn(8, this.P.pos));
+      this.spawnMedkitAt(this.world.randomSpawn(8, this.P.pos), Math.random() < 0.5 ? 'heal' : 'stam');
     }
 
-    spawnMedkitAt(s) {
+    spawnMedkitAt(s, kind = 'heal') {
       const g = new THREE.Group();
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.34), U.flat(0xf1f5f9));
-      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
-      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.20, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
-      g.add(box, crossH, crossV);
+      const greenRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.39, 20),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })
+      );
+      greenRing.rotation.x = -Math.PI / 2;
+      greenRing.position.y = -0.38;
+      g.add(greenRing);
+      const outlineMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, wireframe: true });
+
+      if (kind === 'stam') {
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.44, 12), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }));
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.16, 12), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.142, 0.05, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        top.position.y = 0.23;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.48, 10), outlineMat);
+        g.add(can, band, top, rim);
+      } else {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.34), U.flat(0xf1f5f9));
+        const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
+        const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.20, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.33, 0.39), outlineMat);
+        g.add(box, crossH, crossV, rim);
+      }
       g.position.set(s.x, s.y + 0.48, s.z);
       this.scene.add(g);
-      this.medkits.push({ mesh: g, baseY: s.y + 0.48, life: 20.0, t: Math.random() * 6.28 });
+      this.medkits.push({ mesh: g, kind, baseY: s.y + 0.48, life: 20.0, t: Math.random() * 6.28 });
     }
 
     updateMedkits(dt) {
@@ -1952,13 +2015,20 @@
           m.mesh.scale.setScalar(s);
         }
         // pickup check
-        if (!this.P.dead && this.P.hp < 100) {
+        const needHeal = m.kind === 'heal' && this.P.hp < 100;
+        const needStam = m.kind === 'stam' && this.P.stamina < 100;
+        if (!this.P.dead && (needHeal || needStam)) {
           const dx = this.P.pos.x - m.mesh.position.x, dz = this.P.pos.z - m.mesh.position.z;
           if (dx * dx + dz * dz < 2.25 && Math.abs(this.P.pos.y - (m.baseY - 0.48)) < 1.6) {
-            this.P.hp = Math.min(100, this.P.hp + 30);
-            this.syncHurtBorder();
+            if (m.kind === 'stam') {
+              this.P.stamina = Math.min(100, this.P.stamina + 50);
+              this.pushFeed('에너지 드링크 획득! 기력 +50', 'wave');
+            } else {
+              this.P.hp = Math.min(100, this.P.hp + 30);
+              this.syncHurtBorder();
+              this.pushFeed('힐 템 획득! 체력 +30', 'wave');
+            }
             this.audio.kill();
-            this.pushFeed('힐 템 획득! HP +30', 'wave');
             this.scene.remove(m.mesh);
             this.medkits.splice(i, 1);
             continue;
@@ -2121,6 +2191,12 @@
       f.style.width = Math.max(0, this.P.hp) + '%';
       f.classList.toggle('low', this.P.hp <= 60 && this.P.hp > 30);
       f.classList.toggle('crit', this.P.hp <= 30);
+      if ($('stamNum')) $('stamNum').textContent = Math.max(0, Math.round(this.P.stamina));
+      const sf = $('stamFill');
+      if (sf) {
+        sf.style.width = Math.max(0, this.P.stamina) + '%';
+        sf.classList.toggle('low', this.P.stamina <= 30);
+      }
     }
 
     /* ============================================================

@@ -300,6 +300,10 @@ window.LSF = window.LSF || {};
       setTimeout(() => { this._tone(540, 195, 0.065, 0.24, 'square'); this._noise(0.08, 0.32, 'highpass', 1900, 1.2, 850); }, 2160);
     }
     hurt() { this._noise(0.22, 0.3, 'lowpass', 700, 1, 120); }
+    pant() {
+      this._noise(0.18, 0.14, 'bandpass', 650, 1.8, 0);
+      setTimeout(() => this._noise(0.26, 0.18, 'bandpass', 480, 1.4, 0), 210);
+    }
     empty() { this._tone(900, 500, 0.03, 0.08, 'square'); }
     ui() { this._tone(600, 900, 0.05, 0.06, 'triangle'); }
     wave() { this._tone(300, 700, 0.5, 0.10, 'triangle'); }
