@@ -68,7 +68,11 @@
       this.settings = {
         sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true
       };
+      this.profile = {
+        bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0
+      };
       this.loadSettings();
+      this.updateMenuProfile();
 
       this.P = {
         pos: V3(0, 0, 20), vel: V3(0, 0, 0), yaw: 0, pitch: 0,
@@ -121,9 +125,66 @@
         const s = JSON.parse(localStorage.getItem('lsfps_web_settings') || '{}');
         Object.assign(this.settings, s);
       } catch (e) {}
+      try {
+        const p = JSON.parse(localStorage.getItem('lsfps_web_profile') || '{}');
+        Object.assign(this.profile, p);
+      } catch (e) {}
     }
     saveSettings() {
       try { localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings)); } catch (e) {}
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
+      this.updateMenuProfile();
+    }
+    updateMenuProfile() {
+      const el = $('menuProfile');
+      if (el) el.textContent = `${this.settings.name} · 최고 WAVE ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
+      const st = $('acctStats');
+      if (st) st.textContent = `최고 WAVE ${this.profile.bestWave} · 최고 ${this.profile.bestScore}점 · 총 ${this.profile.totalKills}킬`;
+    }
+    encodeAccountCode() {
+      const payload = {
+        v: 1,
+        s: this.settings,
+        p: this.profile
+      };
+      const json = JSON.stringify(payload);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return 'LSFPS1-' + btoa(bin);
+    }
+    importAccountCode(raw) {
+      const code = (raw || '').trim();
+      if (!code.startsWith('LSFPS1-')) {
+        this.toast('올바른 계정 코드(LSFPS1-...)가 아니야', 2600);
+        return false;
+      }
+      try {
+        const bin = atob(code.slice(7));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const data = JSON.parse(new TextDecoder().decode(bytes));
+        if (!data || data.v !== 1 || !data.s || !data.p) throw new Error('invalid');
+        this.settings.sens = clamp(Number(data.s.sens) || 1.0, 0.1, 3.0);
+        this.settings.adsSens = clamp(Number(data.s.adsSens) || 0.7, 0.1, 3.0);
+        this.settings.name = String(data.s.name || '플레이어').slice(0, 12) || '플레이어';
+        this.settings.sound = data.s.sound !== false;
+        this.settings.shake = data.s.shake !== false;
+        this.profile.bestWave = Math.max(0, Math.floor(Number(data.p.bestWave) || 0));
+        this.profile.bestScore = Math.max(0, Math.floor(Number(data.p.bestScore) || 0));
+        this.profile.totalKills = Math.max(0, Math.floor(Number(data.p.totalKills) || 0));
+        this.profile.gamesPlayed = Math.max(0, Math.floor(Number(data.p.gamesPlayed) || 0));
+        this.P.name = this.settings.name;
+        this.audio.on = this.settings.sound;
+        this.saveSettings();
+        this.openSettings(this._settingsBack || 'menu');
+        $('acctCodeIn').value = '';
+        this.toast('계정 데이터를 불러왔어!', 2600);
+        return true;
+      } catch (e) {
+        this.toast('계정 코드가 손상되었거나 잘못됐어', 2600);
+        return false;
+      }
     }
 
     /* ============================================================
@@ -168,6 +229,19 @@
       go('sbBtn', () => this.toggleScoreboard(true));
       go('muteBtn', () => this.toggleSound());
       go('settingsDone', () => this.closeSettings());
+      go('btnExportAcct', () => {
+        const code = this.encodeAccountCode();
+        $('acctCodeOut').value = code;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(
+            () => this.toast('계정 코드를 복사했어! 메모장에 저장해 둬', 2600),
+            () => this.toast('아래 칸의 코드를 길게 눌러 복사해 줘', 2600)
+          );
+        } else {
+          this.toast('아래 칸의 코드를 길게 눌러 복사해 줘', 2600);
+        }
+      });
+      go('btnImportAcct', () => this.importAccountCode($('acctCodeIn').value));
       go('rotDismiss', () => $('rotate').classList.remove('on'));
       document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
         this.showScreen(b.getAttribute('data-back'));
@@ -221,6 +295,7 @@
       $('soundTog').classList.toggle('on', this.settings.sound);
       $('shakeTog').textContent = this.settings.shake ? 'ON' : 'OFF';
       $('shakeTog').classList.toggle('on', this.settings.shake);
+      this.updateMenuProfile();
       this.showScreen('settings');
     }
     closeSettings() {
@@ -616,6 +691,8 @@
 
     beginMatch(authority) {
       this.isAuthority = authority;
+      this.profile.gamesPlayed++;
+      this.saveSettings();
       this.clearActors();
       this.score = 0; this.wave = 0; this.killsMe = 0; this.deathsMe = 0;
       this.waveQueue = []; this.waveBreak = 0;
@@ -715,6 +792,10 @@
     /* ---------- waves ---------- */
     startWave(n) {
       this.wave = n;
+      if (n > this.profile.bestWave) {
+        this.profile.bestWave = n;
+        this.saveSettings();
+      }
       const count = Math.min(3 + Math.floor((n - 1) * 1.2), 9);
       this.waveQueue = [];
       for (let i = 0; i < count; i++) this.waveQueue.push({ t: i * 0.55 });
@@ -1033,10 +1114,13 @@
         const killerId = byId || this.myId;
         this.score += 100 + (this.wave * 10);
         $('scoreNum').textContent = this.score;
+        if (this.score > this.profile.bestScore) this.profile.bestScore = this.score;
         if (killerId === this.myId) {
           this.P.kills++;
           const meRec = this.players.get(this.myId); if (meRec) meRec.kills = this.P.kills;
           this.killsMe++;
+          this.profile.totalKills++;
+          this.saveSettings();
           this.showKillMark();
           this.audio.kill();
           this.pushFeed('적 처치' + (part === 'head' ? ' · 헤드샷' : ''), 'kill');

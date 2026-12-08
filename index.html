@@ -87,7 +87,8 @@
       <div class="logo-mark"><span></span></div>
       <h1>저사양 <b>FPS</b></h1>
       <div class="tagline">TWO-STOREY CITY · M4A1 · REAL-TIME MULTIPLAYER</div>
-      <div class="ver" id="verTag">WEB v1.0.0</div>
+      <div class="ver" id="verTag">WEB v1.1.0</div>
+      <div class="menu-profile" id="menuProfile">플레이어 · 최고 WAVE 0 · 총 0킬</div>
     </div>
     <div class="menu-actions">
       <button class="big" id="btnSolo"><span class="k">01</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
@@ -173,6 +174,17 @@
       <div class="setting row">
         <span>화면 흔들림</span>
         <button class="toggle on" id="shakeTog">ON</button>
+      </div>
+      <div class="acct-box">
+        <div class="s-lab"><span>계정 데이터 저장 · 복원</span><b id="acctStats">WAVE 0 · 0킬</b></div>
+        <div class="acct-row">
+          <button class="go alt acct-btn" id="btnExportAcct" type="button">내 계정 코드 복사</button>
+        </div>
+        <input type="text" id="acctCodeOut" readonly placeholder="복사 버튼을 누르면 코드가 표시돼" class="acct-code">
+        <div class="acct-row" style="margin-top:8px">
+          <input type="text" id="acctCodeIn" placeholder="LSFPS1-... 계정 코드 붙여넣기" class="acct-code">
+          <button class="go acct-btn" id="btnImportAcct" type="button">불러오기</button>
+        </div>
       </div>
       <button class="go" id="settingsDone">저장하고 닫기</button>
     </div>

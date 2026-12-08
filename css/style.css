@@ -221,6 +221,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #pickHint{position:absolute;left:50%;top:62%;transform:translateX(-50%);font-size:11px;color:var(--amber);opacity:0;transition:opacity .2s}
 
 /* ---------- touch ---------- */
+.menu-profile{margin-top:8px;font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.04em}
+.acct-box{margin:12px 0 6px;padding:10px 12px;background:rgba(10,12,16,.8);border:1px solid var(--line)}
+.acct-row{display:flex;gap:8px;align-items:center}
+.acct-btn{width:auto;padding:8px 12px;margin-top:0;font-size:12px;white-space:nowrap}
+.acct-code{width:100%;background:#080a0d;border:1px solid var(--line2);color:var(--amber);font-family:var(--mono);font-size:11px;padding:7px 9px;border-radius:2px}
 #touch{position:absolute;inset:0;z-index:12;pointer-events:auto;touch-action:none}
 #stick{position:absolute;width:112px;height:112px;border-radius:50%;border:1px solid rgba(255,255,255,.16);
   background:rgba(255,255,255,.03);transform:translate(-50%,-50%);pointer-events:none}
