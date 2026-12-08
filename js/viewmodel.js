@@ -28,7 +28,7 @@
       this.swayX = 0; this.swayY = 0;
       this.bobT = 0;
       this.reloadT = -1;
-      this.reloadDur = 2.05;
+      this.reloadDur = 2.95;
       this.flashT = 0;
       this.shells = [];
       this.moving = 0;
@@ -400,35 +400,43 @@
         rlRy = 0.24 * tilt;
         rlRz = -0.36 * tilt;
 
-        if (p < 0.30) {
-          // Stage 1: rigid left arm reaches mag, pulls old mag down & out
-          const k = sstep(p / 0.30);
-          const pull = sstep(Math.max(0, (p - 0.11) / 0.19));
+        if (p < 0.27) {
+          // Stage 1: rigid left arm reaches mag, pulls old mag down & out (0.80s)
+          const k = sstep(p / 0.27);
+          const pull = sstep(Math.max(0, (p - 0.10) / 0.17));
           armX = U.lerp(this.handLRest.x, -0.016, k);
           armY = U.lerp(this.handLRest.y, -0.175 - pull * 0.20, k);
           armZ = U.lerp(this.handLRest.z, -0.27, k);
           armRy = -0.18 * k;
           magY = -pull * 0.28;
           magZ = -pull * 0.03;
-          magVis = p < 0.28;
-        } else if (p < 0.64) {
-          // Stage 2: bring fresh mag up & seat by p=0.50, then smooth natural beat (0.50->0.64) before bolt catch
-          const k = sstep(Math.min(1, (p - 0.30) / 0.20));
-          magVis = p > 0.34;
+          magVis = p < 0.25;
+        } else if (p < 0.37) {
+          // Stage 1.5: +0.30s beat reaching down for a fresh mag
+          const f = Math.sin(((p - 0.27) / 0.10) * Math.PI);
+          magVis = false;
+          armX = -0.016 - f * 0.012;
+          armY = -0.375 - f * 0.025;
+          armZ = -0.27 + f * 0.015;
+          armRy = -0.18;
+        } else if (p < 0.68) {
+          // Stage 2: bring fresh mag up & seat by p=0.55, then smooth natural beat (0.55->0.68) before bolt catch
+          const k = sstep(Math.min(1, (p - 0.37) / 0.18));
+          magVis = p > 0.39;
           const seat = 1 - k;
-          const breath = p >= 0.50 ? Math.sin(((p - 0.50) / 0.14) * Math.PI) : 0;
+          const breath = p >= 0.55 ? Math.sin(((p - 0.55) / 0.13) * Math.PI) : 0;
           magY = -seat * 0.28;
           magZ = -seat * 0.03;
           armX = -0.016 - breath * 0.010;
           armY = -0.175 - seat * 0.20 - breath * 0.014;
           armZ = -0.27 + breath * 0.010;
           armRy = -0.18;
-          if (p >= 0.47 && p < 0.54) { rlY += 0.012 * Math.sin(((p - 0.47) / 0.07) * Math.PI); }
-        } else if (p < 0.84) {
-          // Stage 3: snappy reach up to bolt catch (0.64->0.72) -> crisp slap (0.72->0.82)
+          if (p >= 0.52 && p < 0.59) { rlY += 0.012 * Math.sin(((p - 0.52) / 0.07) * Math.PI); }
+        } else if (p < 0.85) {
+          // Stage 3: snappy reach up to bolt catch (0.68->0.75) -> crisp slap (0.75->0.84)
           const snapOut = (t) => 1 - Math.pow(1 - U.clamp(t, 0, 1), 3);
-          const reach = snapOut((p - 0.64) / 0.08);
-          const slap = p >= 0.72 && p < 0.82 ? Math.sin(((p - 0.72) / 0.10) * Math.PI) : 0;
+          const reach = snapOut((p - 0.68) / 0.07);
+          const slap = p >= 0.75 && p < 0.84 ? Math.sin(((p - 0.75) / 0.09) * Math.PI) : 0;
           armX = U.lerp(-0.016, -0.048, reach) + slap * 0.024;
           armY = U.lerp(-0.175, 0.004, reach);
           armZ = U.lerp(-0.27, -0.215, reach);
@@ -438,8 +446,8 @@
           rlRz += 0.085 * slap;
           rlZ += 0.018 * slap;
         } else {
-          // Stage 4: smooth unhurried return to handguard (0.84->1.00)
-          const k = sstep((p - 0.84) / 0.16);
+          // Stage 4: smooth unhurried return to handguard (0.85->1.00)
+          const k = sstep((p - 0.85) / 0.15);
           armX = U.lerp(-0.048, this.handLRest.x, k);
           armY = U.lerp(0.004, this.handLRest.y, k);
           armZ = U.lerp(-0.215, this.handLRest.z, k);
@@ -485,12 +493,12 @@
         let flat = 0;
         if (this.reloadT >= 0) {
           const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
-          if (p >= 0.64 && p < 0.72) {
-            flat = sstep((p - 0.64) / 0.08);
-          } else if (p >= 0.72 && p < 0.84) {
+          if (p >= 0.68 && p < 0.75) {
+            flat = sstep((p - 0.68) / 0.07);
+          } else if (p >= 0.75 && p < 0.85) {
             flat = 1.0;
-          } else if (p >= 0.84 && p < 0.98) {
-            flat = 1.0 - sstep((p - 0.84) / 0.14);
+          } else if (p >= 0.85 && p < 0.98) {
+            flat = 1.0 - sstep((p - 0.85) / 0.13);
           }
         }
         if (this.handL) {
