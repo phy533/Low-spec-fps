@@ -255,7 +255,7 @@
        ============================================================ */
     bindInput() {
       const canvas = this.canvas;
-      const unlock = () => this.audio.init();
+      const unlock = () => { this.audio.init(); this.audio.resume(); };
 
       window.addEventListener('keydown', (e) => {
         unlock();
