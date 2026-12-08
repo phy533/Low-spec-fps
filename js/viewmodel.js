@@ -209,33 +209,45 @@
         g.add(mesh(new THREE.BoxGeometry(0.031, 0.004, 0.022), edgeHi, 0, 0.012, -0.922).rotateZ(i * Math.PI / 4));
       }
 
-      /* ---- hands / arms ---- */
-      const handL = new THREE.Group();
-      handL.position.set(0.0, -0.048, -0.50);
-      g.add(handL);
-      handL.add(mesh(new THREE.BoxGeometry(0.082, 0.082, 0.13), glove, 0, 0, 0));
-      for (let i = 0; i < 4; i++) {
-        handL.add(mesh(new THREE.BoxGeometry(0.082, 0.016, 0.02), glove, 0, 0.036 - i * 0.023, 0.060));
-      }
-      handL.add(mesh(new THREE.BoxGeometry(0.028, 0.068, 0.048), glove, -0.046, 0.02, 0.01));
-      handL.add(mesh(new THREE.BoxGeometry(0.026, 0.028, 0.056), glove, 0.038, 0.042, -0.01));
-      const armL = mesh(new THREE.BoxGeometry(0.098, 0.098, 0.34), sleeve, 0.015, -0.092, -0.30);
-      armL.rotation.set(0.32, 0.06, 0.13);
-      g.add(armL);
-      g.add(mesh(new THREE.BoxGeometry(0.104, 0.058, 0.05), U.flat(0x1f2823), 0.005, -0.072, -0.40));
+      /* ---- hands / arms (natural angled cylindrical sleeves & rounded gloves) ---- */
+      const cuffMat = U.flat(0x1f2823);
+      const makeLimb = (rTop, rBot, len, mat) => new THREE.CylinderGeometry(rTop, rBot, len, 14);
 
-      const handR = new THREE.Group();
-      handR.position.set(0.005, -0.115, -0.105);
-      g.add(handR);
-      handR.add(mesh(new THREE.BoxGeometry(0.072, 0.096, 0.096), glove, 0, 0, 0));
-      handR.add(mesh(new THREE.BoxGeometry(0.02, 0.052, 0.072), glove, -0.042, 0.02, 0.01));
-      for (let i = 0; i < 3; i++) {
-        handR.add(mesh(new THREE.BoxGeometry(0.068, 0.017, 0.02), glove, 0.0, 0.033 - i * 0.025, -0.050));
+      // Left support hand & angled forearm (swung out to the left, not hugging receiver)
+      const handL = new THREE.Group();
+      handL.position.set(-0.006, -0.052, -0.50);
+      g.add(handL);
+      handL.add(mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.095, 12), glove, 0, 0, 0)).rotation.x = Math.PI / 2;
+      for (let i = 0; i < 4; i++) {
+        const f = mesh(new THREE.CylinderGeometry(0.009, 0.0085, 0.052, 8), glove, 0.028, 0.018 - i * 0.016, 0.026 - i * 0.018);
+        f.rotation.z = 1.15; handL.add(f);
       }
-      const armR = mesh(new THREE.BoxGeometry(0.098, 0.098, 0.32), sleeve, 0.075, -0.192, 0.015);
-      armR.rotation.set(-0.45, -0.18, -0.22);
+      const thumbL = mesh(new THREE.CylinderGeometry(0.010, 0.009, 0.052, 8), glove, -0.030, 0.032, -0.01);
+      thumbL.rotation.x = Math.PI / 2; thumbL.rotation.z = -0.35; handL.add(thumbL);
+
+      const armL = mesh(makeLimb(0.042, 0.056, 0.36, sleeve), sleeve, -0.115, -0.155, -0.28);
+      armL.rotation.set(1.18, 0.0, -0.46);
+      g.add(armL);
+      const cuffL = mesh(makeLimb(0.045, 0.047, 0.045, cuffMat), cuffMat, -0.042, -0.088, -0.42);
+      cuffL.rotation.set(1.18, 0.0, -0.46);
+      g.add(cuffL);
+
+      // Right trigger hand & angled forearm
+      const handR = new THREE.Group();
+      handR.position.set(0.004, -0.108, -0.112);
+      g.add(handR);
+      const palmR = mesh(new THREE.CylinderGeometry(0.035, 0.033, 0.088, 12), glove, 0, 0, 0);
+      palmR.rotation.x = 0.35; handR.add(palmR);
+      for (let i = 0; i < 3; i++) {
+        const fr = mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.048, 8), glove, -0.022, 0.022 - i * 0.020, -0.032);
+        fr.rotation.z = Math.PI / 2; handR.add(fr);
+      }
+      const armR = mesh(makeLimb(0.042, 0.058, 0.34, sleeve), sleeve, 0.105, -0.215, 0.025);
+      armR.rotation.set(1.12, 0.0, 0.44);
       g.add(armR);
-      g.add(mesh(new THREE.BoxGeometry(0.106, 0.058, 0.058), U.flat(0x1f2823), 0.05, -0.158, -0.045));
+      const cuffR = mesh(makeLimb(0.045, 0.048, 0.045, cuffMat), cuffMat, 0.046, -0.155, -0.055);
+      cuffR.rotation.set(1.12, 0.0, 0.44);
+      g.add(cuffR);
 
       /* ---- muzzle flash ---- */
       this.muzzle = new THREE.Sprite(new THREE.SpriteMaterial({
