@@ -293,7 +293,9 @@
       go('btnToMenu', () => { $('over').classList.remove('on'); this.quitMatch(); });
       go('pauseBtn', () => this.pause());
       go('fsBtn', () => this.toggleFullscreen());
-      go('sbBtn', () => this.toggleScoreboard(true));
+      go('sbBtn', () => this.toggleScoreboard());
+      go('sbClose', () => this.toggleScoreboard(false));
+      $('sbWrap').addEventListener('click', (e) => { if (e.target === $('sbWrap')) this.toggleScoreboard(false); });
       go('muteBtn', () => this.toggleSound());
       go('settingsDone', () => this.closeSettings());
       go('settingsCloseX', () => this.closeSettings());

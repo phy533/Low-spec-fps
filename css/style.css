@@ -323,3 +323,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #devBar.open #devMenu{display:flex}
 .dev-btn{padding:6px 9px;font-family:var(--mono);font-size:11px;color:#cbd5e1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:4px;text-align:left;cursor:pointer}
 .dev-btn.on{color:#0b0e14;background:#fbbf24;border-color:#fbbf24;font-weight:700}
+#sbWrap{pointer-events:auto!important}
+.sb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.sb-head h3{margin:0!important}
+.sb-head .x{width:28px;height:28px;font-size:15px;color:#cbd5e1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:4px;cursor:pointer}
