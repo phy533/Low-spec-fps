@@ -1148,7 +1148,7 @@
         this.profile.bestWave = n;
         this.saveSettings();
       }
-      const count = Math.min(3 + Math.floor((n - 1) * 1.2), 9);
+      const count = n;
       this.waveQueue = [];
       for (let i = 0; i < count; i++) this.waveQueue.push({ t: i * 0.55 });
       this.waveBreak = 0;
