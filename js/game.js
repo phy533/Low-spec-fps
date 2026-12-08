@@ -130,7 +130,12 @@
       };
       setInterval(checkUpdate, 20000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
-      if (this.devUnlocked && $('btnSandbox')) $('btnSandbox').classList.remove('hidden');
+      const openDevModeSelect = () => {
+        if ($('btnSolo')) $('btnSolo').classList.add('hidden');
+        if ($('btnMulti')) $('btnMulti').classList.add('hidden');
+        if ($('btnSandbox')) $('btnSandbox').classList.remove('hidden');
+        this.showScreen('modeSelect');
+      };
       const vt = $('verTag');
       if (vt) {
         vt.style.cursor = 'pointer';
@@ -143,7 +148,7 @@
           if (this._devTapN >= 5) {
             this._devTapN = 0;
             if (this.devUnlocked) {
-              this.showScreen('modeSelect');
+              openDevModeSelect();
               return;
             }
             const m = $('devPinModal');
@@ -163,10 +168,9 @@
         if (inp.value.trim() === '5968') {
           this.devUnlocked = true;
           localStorage.setItem('lsfps_dev', '1');
-          if ($('btnSandbox')) $('btnSandbox').classList.remove('hidden');
           this.audio.kill();
           closeDevPin();
-          this.showScreen('modeSelect');
+          openDevModeSelect();
         } else {
           inp.value = '';
           inp.placeholder = '틀림';
@@ -273,7 +277,14 @@
 
     bindUI() {
       const go = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
-      go('btnPlay', () => { this.enterFullscreen(); this.showScreen('modeSelect'); this.audio.ui(); });
+      go('btnPlay', () => {
+        this.enterFullscreen();
+        if ($('btnSolo')) $('btnSolo').classList.remove('hidden');
+        if ($('btnMulti')) $('btnMulti').classList.remove('hidden');
+        if ($('btnSandbox')) $('btnSandbox').classList.add('hidden');
+        this.showScreen('modeSelect');
+        this.audio.ui();
+      });
       go('btnLog', () => { this.enterFullscreen(); this.showScreen('changelog'); this.audio.ui(); });
       go('btnSolo', () => { this.enterFullscreen(); this.startSolo(); });
       go('btnMulti', () => { this.enterFullscreen(); this.showScreen('mp'); this.audio.ui(); });
