@@ -7,9 +7,12 @@
   const ICE_CONFIG = {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
       { urls: 'stun:stun.cloudflare.com:3478' },
-      { urls: 'stun:stun.relay.metered.ca:80' }
+      { urls: 'stun:stun.relay.metered.ca:80' },
+      { urls: 'turn:global.relay.metered.ca:80', username: 'e854a0b4031689883bda9107', credential: '0ZnEghBcZeijKk/w' },
+      { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: 'e854a0b4031689883bda9107', credential: '0ZnEghBcZeijKk/w' },
+      { urls: 'turn:global.relay.metered.ca:443', username: 'e854a0b4031689883bda9107', credential: '0ZnEghBcZeijKk/w' },
+      { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: 'e854a0b4031689883bda9107', credential: '0ZnEghBcZeijKk/w' }
     ]
   };
 
