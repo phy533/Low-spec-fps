@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=180">
+<link rel="stylesheet" href="css/style.css?v=181">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -86,9 +86,11 @@
       <div id="devMenu">
         <button class="dev-btn on" id="devGod" type="button">무적 ON</button>
         <button class="dev-btn on" id="devInf" type="button">무한탄 ON</button>
+        <button class="dev-btn" id="devInfStam" type="button">기력무한 OFF</button>
         <button class="dev-btn" id="devFreeze" type="button">AI정지 OFF</button>
         <button class="dev-btn" id="devSpawnEnemy" type="button">+적 1명</button>
         <button class="dev-btn" id="devSpawnMed" type="button">+힐 템</button>
+        <button class="dev-btn" id="devSpawnStam" type="button">+드링크</button>
         <button class="dev-btn" id="devClearEnemies" type="button">적 정리</button>
       </div>
     </div>
@@ -109,7 +111,7 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <span class="ver" id="verTag">ALPHA v1.6.0</span>
+      <span class="ver" id="verTag">ALPHA v1.6.1</span>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-split">
@@ -147,6 +149,13 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.6.1</div>
+          <ul>
+            <li>설정 내 조작 버튼 배치(드래그 위치 편집 · 초기화) 기능 추가</li>
+            <li>달리기 시 총기 내리기 모션 &amp; 부드러운 숨소리 효과음 개선</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.6.0</div>
           <ul>
@@ -353,6 +362,26 @@
     </div>
   </section>
 
+  <!-- ============ HUD LAYOUT EDITOR ============ -->
+  <section class="screen" id="hudEditor">
+    <div class="ed-bar">
+      <span>버튼을 손가락으로 드래그하세요</span>
+      <div class="ed-actions">
+        <button class="ed-act" id="edReset" type="button">초기화</button>
+        <button class="ed-act" id="edCancel" type="button">취소</button>
+        <button class="ed-act save" id="edSave" type="button">저장</button>
+      </div>
+    </div>
+    <div class="ed-stage" id="edStage">
+      <div class="tbtn fire ed-btn" data-id="btnFire"><span>발사</span></div>
+      <div class="tbtn ads ed-btn" data-id="btnAds"><span>조준</span></div>
+      <div class="tbtn reload ed-btn" data-id="btnReload"><span>⟳</span></div>
+      <div class="tbtn jump ed-btn" data-id="btnJump"><span>점프</span></div>
+      <div class="tbtn crouch ed-btn" data-id="btnCrouch"><span>▼</span></div>
+      <div class="tbtn sprint ed-btn" data-id="btnSprint"><span>달리기</span></div>
+    </div>
+  </section>
+
   <!-- ============ PAUSE ============ -->
   <section class="screen" id="pause">
     <div class="panel slim">
@@ -404,12 +433,12 @@
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=180"></script>
-<script src="js/world.js?v=180"></script>
-<script src="js/soldier.js?v=180"></script>
-<script src="js/viewmodel.js?v=180"></script>
-<script src="js/net.js?v=180"></script>
-<script src="js/game.js?v=180"></script>
+<script src="js/util.js?v=181"></script>
+<script src="js/world.js?v=181"></script>
+<script src="js/soldier.js?v=181"></script>
+<script src="js/viewmodel.js?v=181"></script>
+<script src="js/net.js?v=181"></script>
+<script src="js/game.js?v=181"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

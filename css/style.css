@@ -328,6 +328,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .dev-btn.on{color:#0b0e14;background:#fbbf24;border-color:#fbbf24;font-weight:700}
 .tbtn.sprint{right:calc(94px + var(--safeR));bottom:calc(132px + var(--safeB));width:56px;height:40px;border-radius:10px;font-size:11px;font-weight:700}
 .tbtn.sprint.on{border-color:var(--amber);color:var(--amber);background:rgba(245,158,11,.22)}
+#hudEditor{z-index:45;background:rgba(6,8,12,.88);backdrop-filter:blur(4px)}
+.ed-bar{position:absolute;top:calc(12px + var(--safeT));left:calc(14px + var(--safeL));right:calc(14px + var(--safeR));
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;
+  background:rgba(15,19,26,.92);border:1px solid rgba(255,255,255,.14);border-radius:6px;font-size:12px;color:var(--dim)}
+.ed-actions{display:flex;gap:6px}
+.ed-act{padding:6px 12px;font-size:12px;font-weight:700;color:#cbd5e1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:4px;cursor:pointer}
+.ed-act.save{color:#0b0e14;background:var(--amber);border-color:var(--amber)}
+.ed-stage{position:absolute;inset:0;pointer-events:none}
+.ed-btn{pointer-events:auto!important;touch-action:none;border-style:dashed!important;border-color:var(--amber)!important;cursor:move}
 #sbWrap{pointer-events:auto!important}
 .sb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .sb-head h3{margin:0!important}

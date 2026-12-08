@@ -301,8 +301,26 @@ window.LSF = window.LSF || {};
     }
     hurt() { this._noise(0.22, 0.3, 'lowpass', 700, 1, 120); }
     pant() {
-      this._noise(0.18, 0.14, 'bandpass', 650, 1.8, 0);
-      setTimeout(() => this._noise(0.26, 0.18, 'bandpass', 480, 1.4, 0), 210);
+      if (!this.on) return;
+      this.init();
+      const ctx = this.ctx;
+      if (!ctx || !this.noiseBuf) return;
+      const breath = (delay, dur, freq, peak) => {
+        const t = ctx.currentTime + delay;
+        const s = ctx.createBufferSource();
+        s.buffer = this.noiseBuf;
+        s.loop = true;
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); f.Q.setValueAtTime(0.85, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0005, t);
+        g.gain.linearRampToValueAtTime(peak, t + dur * 0.35);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+        s.connect(f); f.connect(g); g.connect(this.master);
+        s.start(t); s.stop(t + dur + 0.02);
+      };
+      breath(0, 0.34, 920, 0.14);
+      breath(0.36, 0.42, 640, 0.16);
     }
     empty() { this._tone(900, 500, 0.03, 0.08, 'square'); }
     ui() { this._tone(600, 900, 0.05, 0.06, 'triangle'); }

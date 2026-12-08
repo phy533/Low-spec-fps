@@ -46,7 +46,7 @@
       this.medkitSpawnT = 6.0;
       this.feedTimers = [];
       this.devUnlocked = localStorage.getItem('lsfps_dev') === '1' || new URLSearchParams(location.search).get('dev') === '5968';
-      this.devOpts = { god: true, infAmmo: true, freezeAi: false };
+      this.devOpts = { god: true, infAmmo: true, infStam: false, freezeAi: false };
       this._devTapN = 0; this._devTapT = 0;
       this.enemySeq = 1;
       this.score = 0;
@@ -71,7 +71,7 @@
       this.lastShotT = 0;
 
       this.settings = {
-        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold'
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', btnPos: {}
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0
@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.6.0';
+      const VER = 'ALPHA v1.6.1';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -270,6 +270,11 @@
         this.syncDevUI();
         this.updateAmmo();
       });
+      go('devInfStam', () => {
+        this.devOpts.infStam = !this.devOpts.infStam;
+        if (this.devOpts.infStam) this.P.stamina = 100;
+        this.syncDevUI();
+      });
       go('devFreeze', () => {
         this.devOpts.freezeAi = !this.devOpts.freezeAi;
         this.freezeAI = this.devOpts.freezeAi;
@@ -283,8 +288,14 @@
       go('devSpawnMed', () => {
         const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
         const p = this.P.pos.clone().addScaledVector(fwd, 3.2);
-        this.spawnMedkitAt(p);
+        this.spawnMedkitAt(p, 'heal');
         this.pushFeed('힐 템 스폰', 'wave');
+      });
+      go('devSpawnStam', () => {
+        const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
+        const p = this.P.pos.clone().addScaledVector(fwd, 3.2);
+        this.spawnMedkitAt(p, 'stam');
+        this.pushFeed('에너지 드링크 스폰', 'wave');
       });
       go('devClearEnemies', () => {
         for (const e of this.enemies.values()) this.scene.remove(e.s.group);
@@ -320,6 +331,44 @@
       go('muteBtn', () => this.toggleSound());
       go('settingsDone', () => this.closeSettings());
       go('settingsCloseX', () => this.closeSettings());
+      go('btnEditHud', () => this.openHudEditor());
+      go('edReset', () => {
+        this._edDraft = {};
+        document.querySelectorAll('#edStage .ed-btn').forEach((el) => { el.style.transform = ''; });
+      });
+      go('edCancel', () => {
+        $('hudEditor').classList.remove('on');
+        $('settings').classList.add('on');
+      });
+      go('edSave', () => {
+        this.settings.btnPos = Object.assign({}, this._edDraft || {});
+        this.saveSettings();
+        this.applyBtnPos();
+        $('hudEditor').classList.remove('on');
+        $('settings').classList.add('on');
+        this.toast('버튼 위치가 저장되었습니다.');
+      });
+      document.querySelectorAll('#edStage .ed-btn').forEach((el) => {
+        let drag = null;
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const id = el.dataset.id;
+          const cur = (this._edDraft && this._edDraft[id]) || { x: 0, y: 0 };
+          drag = { id, sx: e.clientX, sy: e.clientY, bx: cur.x, by: cur.y };
+          try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+        el.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          const nx = Math.round(drag.bx + (e.clientX - drag.sx));
+          const ny = Math.round(drag.by + (e.clientY - drag.sy));
+          this._edDraft[drag.id] = { x: nx, y: ny };
+          el.style.transform = `translate(${nx}px, ${ny}px)`;
+        });
+        const endDrag = () => { drag = null; };
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+      });
+      this.applyBtnPos();
       go('btnExportAcct', () => {
         const code = this.encodeAccountCode();
         $('acctCodeOut').value = code;
@@ -438,6 +487,24 @@
       this.audio.on = this.settings.sound;
       $('muteBtn').textContent = this.settings.sound ? '🔊' : '🔇';
       this.saveSettings();
+    }
+    applyBtnPos() {
+      const bp = this.settings.btnPos || {};
+      ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnSprint'].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        const p = bp[id];
+        el.style.transform = p ? `translate(${p.x || 0}px, ${p.y || 0}px)` : '';
+      });
+    }
+    openHudEditor() {
+      this._edDraft = JSON.parse(JSON.stringify(this.settings.btnPos || {}));
+      document.querySelectorAll('#edStage .ed-btn').forEach((el) => {
+        const p = this._edDraft[el.dataset.id];
+        el.style.transform = p ? `translate(${p.x || 0}px, ${p.y || 0}px)` : '';
+      });
+      $('settings').classList.remove('on');
+      $('hudEditor').classList.add('on');
     }
     toggleScoreboard(force) {
       const el = $('sbWrap');
@@ -813,7 +880,7 @@
       this.mode = 'sandbox';
       this.netRole = null;
       this.myId = 'H';
-      this.devOpts = { god: true, infAmmo: true, freezeAi: false };
+      this.devOpts = { god: true, infAmmo: true, infStam: false, freezeAi: false };
       this.freezeAI = false;
       this.beginMatch();
       this.wave = 0;
@@ -829,9 +896,10 @@
     }
 
     syncDevUI() {
-      const g = $('devGod'), inf = $('devInf'), frz = $('devFreeze');
+      const g = $('devGod'), inf = $('devInf'), ist = $('devInfStam'), frz = $('devFreeze');
       if (g) { g.textContent = '무적 ' + (this.devOpts.god ? 'ON' : 'OFF'); g.classList.toggle('on', this.devOpts.god); }
       if (inf) { inf.textContent = '무한탄 ' + (this.devOpts.infAmmo ? 'ON' : 'OFF'); inf.classList.toggle('on', this.devOpts.infAmmo); }
+      if (ist) { ist.textContent = '기력무한 ' + (this.devOpts.infStam ? 'ON' : 'OFF'); ist.classList.toggle('on', this.devOpts.infStam); }
       if (frz) { frz.textContent = 'AI정지 ' + (this.devOpts.freezeAi ? 'ON' : 'OFF'); frz.classList.toggle('on', this.devOpts.freezeAi); }
     }
 
@@ -1499,7 +1567,9 @@
         if ($('btnSprint')) $('btnSprint').classList.remove('on');
       }
       if (wantSprint) {
-        P.stamina = Math.max(0, P.stamina - 18 * dt);
+        if (!(this.mode === 'sandbox' && this.devOpts.infStam)) {
+          P.stamina = Math.max(0, P.stamina - 18 * dt);
+        }
         this.stamDelay = 0.75;
         if (P.stamina <= 0) {
           P.sprint = false;
@@ -1517,6 +1587,7 @@
       }
 
       this.vm.setADS(wantAds && this.mode !== 'paused');
+      this.vm.sprinting = wantSprint;
       $('cross').classList.toggle('ads', wantAds);
       const fovTarget = wantAds ? 44 : wantSprint ? 68 : 63;
       this.camera.fov = damp(this.camera.fov, fovTarget, 12, dt);
@@ -1682,7 +1753,9 @@
       $('ammoBox').classList.toggle('low', P.ammo <= 6);
 
       /* stamina drain + fatigue recoil & spread */
-      P.stamina = Math.max(0, P.stamina - 1.8);
+      if (!(this.mode === 'sandbox' && this.devOpts.infStam)) {
+        P.stamina = Math.max(0, P.stamina - 1.8);
+      }
       this.stamDelay = 0.7;
       const tired = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
 

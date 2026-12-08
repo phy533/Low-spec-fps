@@ -21,6 +21,8 @@
 
       this.ads = 0;       // 0 hip → 1 aimed
       this.adsTarget = 0;
+      this.sprinting = false;
+      this.sprintT = 0;
       this.lock = null;
       this.kick = 0;
       this.kickRot = 0;
@@ -457,21 +459,23 @@
         if (this.reloadT >= this.reloadDur) this.reloadT = -1;
       }
 
-      /* bob */
+      /* bob + sprint pose */
+      this.sprintT = U.damp(this.sprintT, (this.sprinting && this.reloadT < 0 && a < 0.1) ? 1 : 0, 10, dt);
+      const sp = this.sprintT;
       const bobAmp = (1 - a * 0.82) * this.moving;
       const bx = Math.sin(this.bobT) * 0.0085 * bobAmp;
       const by = Math.abs(Math.cos(this.bobT)) * 0.0075 * bobAmp;
 
       const p = this.poseHip;
-      const x = U.lerp(p.x, this.adsPos.x, a) + bx + this.swayX * (1 - a * 0.7) + rlX;
-      const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) + rlY;
-      const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.032 * (1 - a * 0.45) + rlZ;
+      const x = U.lerp(p.x, this.adsPos.x, a) + bx + this.swayX * (1 - a * 0.7) + rlX - sp * 0.032;
+      const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) + rlY - sp * 0.042;
+      const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.032 * (1 - a * 0.45) + rlZ + sp * 0.018;
 
       this.gun.position.set(x, y, z);
       this.gun.rotation.set(
-        U.lerp(p.rx, 0, a) - this.kickRot * 0.075 * (1 - a * 0.35) + this.swayY * 0.5 + rlRx,
-        U.lerp(p.ry, 0, a) + this.swayX * 0.6 + rlRy,
-        U.lerp(p.rz, 0, a) + this.kickRoll * 0.012 + rlRz
+        U.lerp(p.rx, 0, a) - this.kickRot * 0.075 * (1 - a * 0.35) + this.swayY * 0.5 + rlRx - sp * 0.14,
+        U.lerp(p.ry, 0, a) + this.swayX * 0.6 + rlRy + sp * 0.36,
+        U.lerp(p.rz, 0, a) + this.kickRoll * 0.012 + rlRz + sp * 0.16
       );
       if (a === 1 && this.reloadT < 0) {
         this.gun.position.set(this.adsPos.x, this.adsPos.y, this.adsPos.z);
