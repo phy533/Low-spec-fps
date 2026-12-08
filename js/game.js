@@ -42,6 +42,8 @@
       this.remotes = new Map();     // id -> {s, pos, target, yaw, tyaw, pitch, name, dead, hp}
       this.enemies = new Map();
       this.effects = [];
+      this.medkits = [];
+      this.medkitSpawnT = 6.0;
       this.feedTimers = [];
       this.enemySeq = 1;
       this.score = 0;
@@ -107,7 +109,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      $('verTag').textContent = 'WEB v1.3.0';
+      $('verTag').textContent = 'ALPHA v1.4.0';
 
       this.clock = new THREE.Clock();
       this.snapshotT = 0;
@@ -787,6 +789,9 @@
       this.remotes.clear();
       for (const f of this.effects) this.scene.remove(f.obj);
       this.effects.length = 0;
+      for (const m of this.medkits) this.scene.remove(m.mesh);
+      this.medkits.length = 0;
+      this.medkitSpawnT = 6.0;
     }
 
     quitMatch() {
@@ -1672,7 +1677,8 @@
           if (tgt.isLocal) {
             const chance = clamp(1.15 - dist / 45, 0.2, 0.85);
             if (Math.random() < chance) {
-              const dmg = U.randInt(4, 6);
+              const hs = Math.random() < 0.20;
+              const dmg = hs ? 7 : U.randInt(4, 5);
               this.hurtLocal(dmg, e.pos);
               if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: 'H', h: this.P.hp });
             }
@@ -1681,7 +1687,8 @@
             if (p && !p.dead) {
               const chance = clamp(1.1 - dist / 45, 0.15, 0.8);
               if (Math.random() < chance) {
-                p.hp = Math.max(0, p.hp - U.randInt(4, 6));
+                const hs = Math.random() < 0.20;
+                p.hp = Math.max(0, p.hp - (hs ? 7 : U.randInt(4, 5)));
                 this.net.broadcast({ t: 'hp', i: tgt.id, h: p.hp });
                 if (p.hp <= 0) this.playerDied(tgt.id, 'H');
               }
@@ -1757,6 +1764,58 @@
           if (r.crouch) r.s.group.position.y = r.pos.y - 0.02;
         } else {
           r.s.animate(dt, 0, false);
+        }
+      }
+    }
+
+    /* ============================================================
+       MEDKITS (random map spawns, 20s lifetime, +30 HP)
+       ============================================================ */
+    spawnMedkit() {
+      const s = this.world.randomSpawn(8, this.P.pos);
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.34), U.flat(0xf1f5f9));
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.20, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
+      g.add(box, crossH, crossV);
+      g.position.set(s.x, s.y + 0.48, s.z);
+      this.scene.add(g);
+      this.medkits.push({ mesh: g, baseY: s.y + 0.48, life: 20.0, t: Math.random() * 6.28 });
+    }
+
+    updateMedkits(dt) {
+      if (this.wave > 0) {
+        this.medkitSpawnT -= dt;
+        if (this.medkitSpawnT <= 0) {
+          this.medkitSpawnT = U.rand(9.0, 14.0);
+          if (this.medkits.length < 3) this.spawnMedkit();
+        }
+      }
+      for (let i = this.medkits.length - 1; i >= 0; i--) {
+        const m = this.medkits[i];
+        m.life -= dt;
+        m.t += dt;
+        m.mesh.rotation.y += dt * 1.8;
+        m.mesh.position.y = m.baseY + Math.sin(m.t * 3.0) * 0.09;
+        if (m.life < 3.0) {
+          const s = Math.max(0.1, (Math.sin(m.t * 16) > 0 ? 1.0 : 0.65) * (m.life / 3.0));
+          m.mesh.scale.setScalar(s);
+        }
+        // pickup check
+        if (!this.P.dead && this.P.hp < 100) {
+          const dx = this.P.pos.x - m.mesh.position.x, dz = this.P.pos.z - m.mesh.position.z;
+          if (dx * dx + dz * dz < 2.25 && Math.abs(this.P.pos.y - (m.baseY - 0.48)) < 1.6) {
+            this.P.hp = Math.min(100, this.P.hp + 30);
+            this.audio.kill();
+            this.pushFeed('힐 템 획득! HP +30', 'wave');
+            this.scene.remove(m.mesh);
+            this.medkits.splice(i, 1);
+            continue;
+          }
+        }
+        if (m.life <= 0) {
+          this.scene.remove(m.mesh);
+          this.medkits.splice(i, 1);
         }
       }
     }
@@ -1989,6 +2048,7 @@
       this.updateEnemies(dt);
       this.updateRemotes(dt);
       this.updateWaves(dt);
+      this.updateMedkits(dt);
       this.updateEffects(dt);
       this.onSnapshotTick(dt);
       this.vm.update(dt, Math.min(1, Math.hypot(this.P.vel.x, this.P.vel.z) / 4.0), this.mouseDX || 0, this.mouseDY || 0);
