@@ -220,12 +220,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   font-family:var(--mono);font-size:13px;color:var(--amber);opacity:0;transition:opacity .25s}
 #killmark.on{opacity:1}
 
-#ammoBox{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(6px + var(--safeB));text-align:center;
-  background:rgba(7,9,12,.58);border:1px solid rgba(255,255,255,.09);border-bottom:0;
-  padding:3px 22px 5px;backdrop-filter:blur(2px)}
+#ammoBox{position:absolute;left:calc(12px + var(--safeL));top:calc(74px + var(--safeT));text-align:left;
+  background:rgba(7,9,12,.58);border:1px solid rgba(255,255,255,.09);
+  padding:5px 14px 6px;backdrop-filter:blur(2px)}
 #ammoBox .wname{font-size:9px;letter-spacing:.16em;color:#b9c4cf;text-shadow:0 1px 2px #000}
 #ammoBox .wname em{font-style:normal;color:var(--dim2)}
-#ammoBox .ammo{display:flex;align-items:baseline;justify-content:center;gap:3px;line-height:1}
+#ammoBox .ammo{display:flex;align-items:baseline;justify-content:flex-start;gap:3px;line-height:1}
 #ammoBox .ammo b{font-size:26px;color:#fff;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.9)}
 #ammoBox .ammo span{font-size:12px;color:var(--dim)}
 #ammoBox.low .ammo b{color:var(--red)}
