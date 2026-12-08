@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=196">
+<link rel="stylesheet" href="css/style.css?v=197">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -110,8 +110,11 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <span class="ver" id="verTag">ALPHA v1.7.4</span>
+      <span class="menu-acct-pill" id="menuProfile">플레이어 · 최고 웨이브 0 · 총 0킬</span>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
+    </div>
+    <div class="menu-bottom-right">
+      <span class="ver" id="verTag">ALPHA v1.7.4</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -145,7 +148,8 @@
         <div class="log-item">
           <div class="log-ver">ALPHA v1.7.4</div>
           <ul>
-            <li>메인 화면 제목·버튼 간격을 좁히고 보조 문구를 정리해 깔끔하게 개편</li>
+            <li>메인 화면 제목·버튼 간격을 좁히고 보조 문구 정리</li>
+            <li>계정 정보를 우상단에 배치하고 버전 표기를 우하단으로 이동</li>
           </ul>
         </div>
         <div class="log-item">
@@ -551,12 +555,12 @@
     </div>
   </section>
 
-<script src="js/util.js?v=196"></script>
-<script src="js/world.js?v=196"></script>
-<script src="js/soldier.js?v=196"></script>
-<script src="js/viewmodel.js?v=196"></script>
-<script src="js/net.js?v=196"></script>
-<script src="js/game.js?v=196"></script>
+<script src="js/util.js?v=197"></script>
+<script src="js/world.js?v=197"></script>
+<script src="js/soldier.js?v=197"></script>
+<script src="js/viewmodel.js?v=197"></script>
+<script src="js/net.js?v=197"></script>
+<script src="js/game.js?v=197"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
