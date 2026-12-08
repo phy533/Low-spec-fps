@@ -112,7 +112,22 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      $('verTag').textContent = 'ALPHA v1.5.4';
+      const VER = 'ALPHA v1.5.5';
+      $('verTag').textContent = VER;
+      const checkUpdate = () => {
+        if (this.state !== 'menu') return;
+        fetch('./index.html?t=' + Date.now(), { cache: 'no-store' })
+          .then((r) => r.ok ? r.text() : '')
+          .then((html) => {
+            const m = html.match(/id="verTag">([^<]+)</);
+            if (m && m[1] && m[1] !== VER) {
+              this.toast('새 버전(' + m[1] + ') 자동 적용 중…', 1500);
+              setTimeout(() => location.reload(), 500);
+            }
+          }).catch(() => {});
+      };
+      setInterval(checkUpdate, 20000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
       if (this.devUnlocked && $('btnSandbox')) $('btnSandbox').classList.remove('hidden');
       const vt = $('verTag');
       if (vt) {
@@ -1921,6 +1936,7 @@
           const dx = this.P.pos.x - m.mesh.position.x, dz = this.P.pos.z - m.mesh.position.z;
           if (dx * dx + dz * dz < 2.25 && Math.abs(this.P.pos.y - (m.baseY - 0.48)) < 1.6) {
             this.P.hp = Math.min(100, this.P.hp + 30);
+            this.syncHurtBorder();
             this.audio.kill();
             this.pushFeed('힐 템 획득! HP +30', 'wave');
             this.scene.remove(m.mesh);
@@ -2039,14 +2055,24 @@
       while ($('feed').children.length > 6) $('feed').lastChild.remove();
     }
 
+    hurtBase() {
+      if (this.P.dead) return 0.72;
+      return this.P.hp < 75 ? clamp((75 - this.P.hp) / 75, 0, 1) * 0.68 : 0;
+    }
+
+    syncHurtBorder() {
+      $('hurt').style.opacity = this.hurtBase();
+    }
+
     hurtLocal(dmg, fromPos) {
       if (this.P.dead) return;
       if (this.mode === 'sandbox' && this.devOpts.god) return;
       this.P.hp = Math.max(0, this.P.hp - dmg);
       this.audio.hurt();
-      $('hurt').style.opacity = Math.min(0.85, 0.25 + dmg / 40);
+      const base = this.hurtBase();
+      $('hurt').style.opacity = Math.min(0.92, base + 0.28 + dmg / 40);
       clearTimeout(this._hurtT);
-      this._hurtT = setTimeout(() => { $('hurt').style.opacity = 0; }, 180);
+      this._hurtT = setTimeout(() => { $('hurt').style.opacity = this.hurtBase(); }, 200);
       if (this.settings.shake) this.shake = Math.min(0.4, this.shake + 0.16);
       this.updateHP();
       if (fromPos) {
