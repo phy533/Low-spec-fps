@@ -112,7 +112,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      $('verTag').textContent = 'ALPHA v1.5.2';
+      $('verTag').textContent = 'ALPHA v1.5.3';
       if (this.devUnlocked && $('btnSandbox')) $('btnSandbox').classList.remove('hidden');
       const vt = $('verTag');
       if (vt) {
@@ -171,7 +171,7 @@
       const el = $('menuProfile');
       if (el) el.textContent = `${this.settings.name} · 최고 WAVE ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
       const st = $('acctStats');
-      if (st) st.textContent = `최고 WAVE ${this.profile.bestWave} · 최고 ${this.profile.bestScore}점 · 총 ${this.profile.totalKills}킬`;
+      if (st) st.textContent = `최고 WAVE ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
     }
     encodeAccountCode() {
       const payload = {
@@ -853,7 +853,7 @@
         : (this.netRole === 'host' ? 'HOST' : 'GUEST');
       $('nickChip').textContent = this.P.name;
       $('muteBtn').textContent = this.settings.sound ? '🔊' : '🔇';
-      $('scoreNum').textContent = '0';
+      if ($('scoreNum')) $('scoreNum').textContent = '0';
       $('feed').innerHTML = '';
       this.startTime = performance.now();
       this.audio.wave();
@@ -1194,7 +1194,7 @@
         this.score = msg.s || 0;
         $('waveNum').textContent = msg.w;
         $('enemyLeft').textContent = '적 ' + (msg.l || 0);
-        $('scoreNum').textContent = msg.s || 0;
+        if ($('scoreNum')) $('scoreNum').textContent = msg.s || 0;
         if (this.mode === 'dm') {
           const mine = this.P.kills || 0;
           let best = 0;
@@ -1291,7 +1291,7 @@
         e.s.die();
         const killerId = byId || this.myId;
         this.score += 100 + (this.wave * 10);
-        $('scoreNum').textContent = this.score;
+        if ($('scoreNum')) $('scoreNum').textContent = this.score;
         if (this.score > this.profile.bestScore) this.profile.bestScore = this.score;
         if (killerId === this.myId) {
           this.P.kills++;
@@ -1402,7 +1402,7 @@
       $('touch').classList.add('hidden');
       if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
       $('ovWave').textContent = this.wave;
-      $('ovScore').textContent = this.score;
+      if ($('ovScore')) $('ovScore').textContent = this.score;
       $('ovKills').textContent = this.killsMe;
       $('overTitle').textContent = '작전 종료';
       $('btnRestart').classList.remove('hidden');
@@ -1413,7 +1413,7 @@
       this.state = 'over';
       $('hud').classList.add('hidden');
       $('ovWave').textContent = this.wave;
-      $('ovScore').textContent = msg.s || this.score;
+      if ($('ovScore')) $('ovScore').textContent = msg.s || this.score;
       $('ovKills').textContent = this.P.kills;
       $('overTitle').textContent = '매치 종료';
       $('btnRestart').classList.add('hidden');
