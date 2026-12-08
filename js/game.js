@@ -145,8 +145,13 @@
     bindUI() {
       const go = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
       go('btnSolo', () => { this.enterFullscreen(); this.startSolo(); });
-      go('btnMulti', () => { this.showScreen('mp'); this.audio.ui(); });
-      go('btnSettings', () => this.openSettings('menu'));
+      go('btnMulti', () => { this.enterFullscreen(); this.showScreen('mp'); this.audio.ui(); });
+      go('btnSettings', () => { this.enterFullscreen(); this.openSettings('menu'); });
+      go('menuFsBtn', () => this.toggleFullscreen());
+      $('menu').addEventListener('pointerdown', (e) => {
+        if (e.target && e.target.id === 'menuFsBtn') return;
+        this.enterFullscreen();
+      }, { passive: true });
       go('btnCreate', () => this.createRoom());
       go('btnJoin', () => { this.enterFullscreen(); this.joinRoom(); });
       go('btnCopyLink', () => this.copyLink());
