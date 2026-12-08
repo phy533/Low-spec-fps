@@ -321,7 +321,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .dev-card{border-color:rgba(245,158,11,.45)!important;background:linear-gradient(135deg,rgba(245,158,11,.14),rgba(16,19,26,.92))!important}
 .dev-card .k{color:#fbbf24!important}
 #devBar{position:absolute;top:calc(52px + var(--safeT));right:calc(12px + var(--safeR));z-index:16;display:flex;flex-direction:column;align-items:flex-end;gap:5px;pointer-events:auto}
-#devToggle{padding:5px 10px;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.06em;color:#fbbf24;background:rgba(12,15,20,.82);border:1px solid rgba(251,191,36,.45);border-radius:4px;cursor:pointer}
+.dev-top-row{display:flex;gap:5px;align-items:center}
+#devToggle,#devCmdBtn{padding:5px 10px;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.06em;color:#fbbf24;background:rgba(12,15,20,.82);border:1px solid rgba(251,191,36,.45);border-radius:4px;cursor:pointer}
+#devCmdBtn{color:#7dd3fc;border-color:rgba(125,211,252,.45)}
 #devMenu{display:none;flex-direction:column;gap:4px;padding:6px;background:rgba(10,13,18,.88);border:1px solid rgba(255,255,255,.14);border-radius:6px;min-width:104px}
 #devBar.open #devMenu{display:flex}
 .dev-btn{padding:6px 9px;font-family:var(--mono);font-size:11px;color:#cbd5e1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:4px;text-align:left;cursor:pointer}
