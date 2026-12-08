@@ -411,21 +411,21 @@
           magY = -pull * 0.28;
           magZ = -pull * 0.03;
           magVis = p < 0.32;
-        } else if (p < 0.70) {
-          // Stage 2: bring fresh mag up & seat into magwell
-          const k = sstep((p - 0.35) / 0.35);
-          magVis = p > 0.40;
-          const seat = Math.max(0, 1 - k * 1.08);
+        } else if (p < 0.68) {
+          // Stage 2: bring fresh mag up, seat by p=0.56, then pause/hold before bolt catch
+          const k = sstep(Math.min(1, (p - 0.35) / 0.21));
+          magVis = p > 0.39;
+          const seat = Math.max(0, 1 - k);
           magY = -seat * 0.28;
           magZ = -seat * 0.03;
           armX = -0.016;
           armY = -0.175 - seat * 0.20;
           armZ = -0.27;
           armRy = -0.18;
-          if (p > 0.65) { rlY += 0.012 * Math.sin(((p - 0.65) / 0.05) * Math.PI); }
+          if (p >= 0.54 && p < 0.60) { rlY += 0.012 * Math.sin(((p - 0.54) / 0.06) * Math.PI); }
         } else if (p < 0.90) {
           // Stage 3: rigid left arm moves to bolt catch & presses inward (zero wrist bend!)
-          const k = (p - 0.70) / 0.20;
+          const k = (p - 0.68) / 0.22;
           const reach = sstep(Math.min(1, k * 2.2));
           const slap = k > 0.35 && k < 0.78 ? Math.sin(((k - 0.35) / 0.43) * Math.PI) : 0;
           armX = U.lerp(-0.016, -0.044, reach) + slap * 0.018;
