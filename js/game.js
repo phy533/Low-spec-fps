@@ -2205,8 +2205,8 @@
           const dx = this.P.pos.x - m.mesh.position.x, dz = this.P.pos.z - m.mesh.position.z;
           if (dx * dx + dz * dz < 2.25 && Math.abs(this.P.pos.y - (m.baseY - 0.48)) < 1.6) {
             if (m.kind === 'stam') {
-              this.P.stamina = Math.min(100, this.P.stamina + 50);
-              this.pushFeed('에너지 드링크 획득! 기력 +50', 'wave');
+              this.P.stamina = Math.min(100, this.P.stamina + 35);
+              this.pushFeed('에너지 드링크 획득! 기력 +35', 'wave');
             } else {
               this.P.hp = Math.min(100, this.P.hp + 30);
               this.syncHurtBorder();
