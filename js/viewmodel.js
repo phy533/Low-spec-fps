@@ -480,12 +480,16 @@
         this.leftArmGroup.rotation.set(armRx, armRy, armRz);
       }
       if (this.fingersL) {
-        // Extend fingers straight out & rotate wrist 180° to slap bolt catch (Stage 3: 0.68 → 0.92)
+        // Extend fingers straight out & rotate wrist 180° with a clear hold on the bolt catch
         let flat = 0;
         if (this.reloadT >= 0) {
           const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
-          if (p >= 0.68 && p < 0.92) {
-            flat = Math.sin(Math.PI * ((p - 0.68) / 0.24));
+          if (p >= 0.66 && p < 0.75) {
+            flat = U.smooth((p - 0.66) / 0.09);
+          } else if (p >= 0.75 && p < 0.87) {
+            flat = 1.0; // hold palm/fingers on bolt catch
+          } else if (p >= 0.87 && p < 0.97) {
+            flat = 1.0 - U.smooth((p - 0.87) / 0.10);
           }
         }
         if (this.handL) {
