@@ -382,6 +382,7 @@
       this.swayY = U.damp(this.swayY, U.clamp(swayDY, -1, 1) * 0.014, 7, dt);
 
       /* ---- 3-stage reload animation (1: pull mag out, 2: insert new mag, 3: slap bolt catch) ---- */
+      const sstep = (t) => { t = U.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
       let rlX = 0, rlY = 0, rlZ = 0, rlRx = 0, rlRy = 0, rlRz = 0;
       let magY = 0, magZ = 0, magVis = true, boltIn = 0;
       let armX = this.handLRest.x, armY = this.handLRest.y, armZ = this.handLRest.z;
@@ -390,7 +391,6 @@
       if (this.reloadT >= 0) {
         this.reloadT += dt;
         const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
-        const sstep = (t) => t * t * (3 - 2 * t);
 
         // tilt gun so left receiver & bolt catch face the camera cleanly
         const tilt = Math.sin(Math.PI * Math.min(1, p / 0.94));
@@ -484,11 +484,11 @@
         if (this.reloadT >= 0) {
           const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
           if (p >= 0.58 && p < 0.74) {
-            flat = U.smooth((p - 0.58) / 0.16);
+            flat = sstep((p - 0.58) / 0.16);
           } else if (p >= 0.74 && p < 0.84) {
             flat = 1.0;
           } else if (p >= 0.84 && p < 1.0) {
-            flat = 1.0 - U.smooth((p - 0.84) / 0.16);
+            flat = 1.0 - sstep((p - 0.84) / 0.16);
           }
         }
         if (this.handL) {
