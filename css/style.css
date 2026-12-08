@@ -155,6 +155,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   border-top:1px solid rgba(255,194,71,.55);border-bottom:1px solid rgba(255,194,71,.55);
   opacity:0;transition:opacity .25s ease,transform .25s ease}
 #waveBanner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#waveBanner.dead{border-top-color:rgba(255,60,60,.8);border-bottom-color:rgba(255,60,60,.8);background:linear-gradient(90deg,transparent,rgba(80,8,8,.88) 22%,rgba(80,8,8,.88) 78%,transparent)}
+#waveBanner.dead small{color:#ff8a8a}
+#waveBanner.dead b{color:#ff3b3b;text-shadow:0 2px 20px rgba(255,40,40,.7)}
 #waveBanner small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.28em;color:var(--amber)}
 #waveBanner b{display:block;font-size:clamp(24px,5vw,38px);font-weight:900;letter-spacing:.08em;color:#fff;
   text-shadow:0 2px 16px rgba(255,194,71,.45)}

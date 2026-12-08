@@ -837,10 +837,13 @@
       $('waveNum').textContent = n;
     }
 
-    showWaveBanner(text) {
+    showWaveBanner(text, isDead) {
       const el = $('waveBanner'), txt = $('waveBannerTxt');
       if (!el || !txt) return;
       txt.textContent = text;
+      const sm = el.querySelector('small');
+      if (sm) sm.textContent = isDead ? 'ELIMINATED' : 'WAVE START';
+      el.classList.toggle('dead', !!isDead);
       el.classList.remove('hidden', 'on');
       void el.offsetWidth;
       el.classList.add('on');
@@ -848,7 +851,7 @@
       this._wbTimer = setTimeout(() => {
         el.classList.remove('on');
         setTimeout(() => el.classList.add('hidden'), 260);
-      }, 2100);
+      }, isDead ? 1400 : 2100);
     }
 
     updateWaves(dt) {
@@ -1244,8 +1247,12 @@
       if (this.P.dead) return;
       this.P.dead = true;
       this.P.hp = 0;
+      this.input.ads = false;
+      $('btnAds').classList.remove('on');
       this.audio.hurt();
-      $('hurt').style.opacity = 0.9;
+      clearTimeout(this._hurtT);
+      $('hurt').style.opacity = 0.92;
+      this.showWaveBanner('사망', true);
       if (this.mode === 'solo') {
         setTimeout(() => { if (this.state === 'playing' || this.state === 'paused') this.gameOver(); }, 1400);
       } else {
@@ -1448,10 +1455,12 @@
       const bob = this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012;
       this.shake = damp(this.shake, 0, 9, dt);
       const sh = this.settings.shake ? this.shake : 0;
+      if (P.dead) P.eye = damp(P.eye, 0.28, 8, dt);
+      this.vm.gun.visible = !P.dead;
       this.camera.position.set(P.pos.x, P.pos.y + P.eye + bob * 0.5, P.pos.z);
       this.camera.rotation.y = P.yaw + this.recY + (Math.random() - 0.5) * sh * 0.02;
       this.camera.rotation.x = clamp(P.pitch + this.recP + (Math.random() - 0.5) * sh * 0.02, -1.55, 1.55);
-      this.camera.rotation.z = 0;
+      this.camera.rotation.z = P.dead ? damp(this.camera.rotation.z, 0.42, 8, dt) : 0;
     }
 
     /* ============================================================
@@ -1840,12 +1849,17 @@
       this.updateHP();
       if (fromPos) {
         const dx = fromPos.x - this.P.pos.x, dz = fromPos.z - this.P.pos.z;
-        const ang = Math.atan2(dx, -dz) - this.P.yaw;
+        const sy = Math.sin(this.P.yaw), cy = Math.cos(this.P.yaw);
+        const fwd = dx * (-sy) + dz * (-cy);
+        const right = dx * cy + dz * (-sy);
+        const deg = Math.atan2(right, fwd) * (180 / Math.PI);
         const dir = $('dmgdir');
-        dir.style.transform = '';
-        dir.innerHTML = '<div style="position:absolute;inset:0;display:grid;place-items:center;transform:rotate(' +
-          (-ang) + 'rad);"><div style="width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:18px solid rgba(255,70,70,.9);margin-top:-140px"></div></div>';
-        setTimeout(() => { dir.innerHTML = ''; }, 550);
+        const ind = document.createElement('div');
+        ind.style.cssText = `position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;transform:rotate(${deg.toFixed(1)}deg);transition:opacity .45s ease;opacity:1;`;
+        ind.innerHTML = `<div style="width:52px;height:14px;margin-top:-175px;background:linear-gradient(180deg,#ff2a2a,rgba(255,42,42,.35));clip-path:polygon(50% 0%,100% 100%,76% 100%,50% 42%,24% 100%,0% 100%);filter:drop-shadow(0 0 10px rgba(255,35,35,.95));"></div>`;
+        dir.appendChild(ind);
+        setTimeout(() => { ind.style.opacity = '0'; }, 550);
+        setTimeout(() => { ind.remove(); }, 1050);
       }
       if (this.P.hp <= 0) {
         this.localDied();
