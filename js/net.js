@@ -4,6 +4,14 @@
 (function () {
   const PREFIX = 'lsfps-w1-';
   const BC_MODE = /(?:\?|&)net=bc(?:&|$)/.test(location.search);
+  const ICE_CONFIG = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      { urls: 'stun:stun.relay.metered.ca:80' }
+    ]
+  };
 
   /* local test transport (two tabs, same browser) — only with ?net=bc */
   class FakeConn {
@@ -50,7 +58,7 @@
       }
       let peer;
       try {
-        peer = new Peer(PREFIX + code, { debug: window.__LSF_PEER_DEBUG || 0 });
+        peer = new Peer(PREFIX + code, { debug: window.__LSF_PEER_DEBUG || 0, config: ICE_CONFIG });
       } catch (e) { this._err({ type: 'init', message: String(e) }); return; }
       this.peer = peer;
       peer.on('open', () => { this.ready = true; this.h.onHostReady && this.h.onHostReady(code); });
@@ -96,7 +104,7 @@
       }
       let peer;
       try {
-        peer = new Peer(undefined, { debug: window.__LSF_PEER_DEBUG || 0 });
+        peer = new Peer(undefined, { debug: window.__LSF_PEER_DEBUG || 0, config: ICE_CONFIG });
       } catch (e) { this._err({ type: 'init', message: String(e) }); return; }
       this.peer = peer;
       let opened = false;
