@@ -112,7 +112,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      $('verTag').textContent = 'ALPHA v1.5.1';
+      $('verTag').textContent = 'ALPHA v1.5.2';
       if (this.devUnlocked && $('btnSandbox')) $('btnSandbox').classList.remove('hidden');
       const vt = $('verTag');
       if (vt) {
