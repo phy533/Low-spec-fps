@@ -488,7 +488,10 @@
             flat = Math.sin(Math.PI * ((p - 0.68) / 0.24));
           }
         }
-        if (this.handL) this.handL.rotation.z = Math.PI * flat;
+        if (this.handL) {
+          this.handL.rotation.z = 0;
+          this.handL.rotation.y = Math.PI * flat;
+        }
         for (let i = 0; i < this.fingersL.length; i++) {
           const fg = this.fingersL[i];
           if (fg.userData.prox) fg.userData.prox.rotation.z = U.lerp(-0.95, 0.05, flat);
