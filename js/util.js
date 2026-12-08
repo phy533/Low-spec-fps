@@ -200,6 +200,13 @@ window.LSF = window.LSF || {};
       gr.addColorStop(1, 'rgba(160,160,160,0)');
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
     }),
+    shadow: () => canvasTex('shadow', 64, (g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, 'rgba(0,0,0,.78)');
+      gr.addColorStop(.55, 'rgba(0,0,0,.42)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }),
     hole: () => canvasTex('hole', 64, (g, s) => {
       const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
       gr.addColorStop(0, 'rgba(8,8,8,.95)'); gr.addColorStop(.42, 'rgba(18,18,18,.8)');

@@ -157,6 +157,13 @@
       this.flash.visible = false;
       this.rifle.add(this.flash);
 
+      /* soft ground shadow */
+      this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05),
+        new THREE.MeshBasicMaterial({ map: U.tex.shadow(), transparent: true, depthWrite: false, opacity: 0.55 }));
+      this.shadow.rotation.x = -Math.PI / 2;
+      this.shadow.position.y = 0.015;
+      root.add(this.shadow);
+
       /* name tag + hp bar */
       this.tag = nameSprite('PLAYER');
       this.tag.position.set(0, 2.12, 0);
@@ -243,12 +250,14 @@
 
     die() {
       this.dead = true;
+      if (this.shadow) this.shadow.visible = false;
       this.flash.visible = false;
       this.hpBar.visible = false; this.hpBg.visible = false;
     }
 
     respawn() {
       this.dead = false;
+      if (this.shadow) this.shadow.visible = true;
       this.group.rotation.x = 0;
       this.group.position.y = this.baseY;
     }

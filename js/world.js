@@ -132,6 +132,16 @@
       this.collideBox(cx, h / 2, cz, w * cs + d * sn, h, w * sn + d * cs);
     }
 
+    groundShadow(x, z, w, d, op, ry) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
+        new THREE.MeshBasicMaterial({ map: U.tex.shadow(), transparent: true, depthWrite: false, opacity: op || 0.5 }));
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = ry || 0;
+      m.position.set(x, 0.012, z);
+      this.scene.add(m);
+      return m;
+    }
+
     crate(x, z, s, y, ry) {
       s = s || 1.0;
       const mat = this.texMat('wood', s / 1.2, s / 1.2);
@@ -157,6 +167,7 @@
       this.scene.add(g); g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
       this.collideBox(x, 0.55, z, 2.0 * cs + 0.45 * sn, 1.1, 2.0 * sn + 0.45 * cs);
+      this.groundShadow(x, z, 2.6 * cs + 1.1 * sn, 2.6 * sn + 1.1 * cs, 0.4, ry);
       return g;
     }
 
@@ -184,6 +195,7 @@
       this.scene.add(g); g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
       this.collideBox(x, 0.8, z, 1.9 * cs + 4.3 * sn, 1.6, 1.9 * sn + 4.3 * cs);
+      this.groundShadow(x, z, 2.4 * cs + 4.8 * sn, 2.4 * sn + 4.8 * cs, 0.5, ry);
       return g;
     }
 
@@ -224,6 +236,7 @@
       this.scene.add(g); g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
       this.collideBox(x, 1.3, z, 2.5 * cs + 6.1 * sn, 2.6, 2.5 * sn + 6.1 * cs);
+      this.groundShadow(x, z, 3.2 * cs + 6.8 * sn, 3.2 * sn + 6.8 * cs, 0.5, ry);
       return g;
     }
 
