@@ -878,7 +878,14 @@
       let alive = 0;
       for (const e of this.enemies.values()) if (e.alive) alive++;
       if (!this.waveQueue.length && alive === 0) {
-        if (!this.waveBreak) this.waveBreak = 10.0;
+        if (!this.waveBreak) {
+          this.waveBreak = 10.0;
+          if (this.wave > 0) {
+            this.pushFeed('WAVE ' + this.wave + ' 클리어!', 'wave');
+            this.showWaveBanner('WAVE ' + this.wave + ' 클리어!');
+            this.audio.wave();
+          }
+        }
         this.waveBreak -= dt;
         $('enemyLeft').textContent = (this.wave === 0 ? '준비 ' : '다음 WAVE ') + Math.max(1, Math.ceil(this.waveBreak)) + '초';
         if (this.waveBreak <= 0) this.startWave(this.wave + 1);
