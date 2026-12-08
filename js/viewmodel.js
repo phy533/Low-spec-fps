@@ -16,7 +16,7 @@
   class ViewModel {
     constructor() {
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(58, 1, 0.14, 6);
+      this.camera = new THREE.PerspectiveCamera(58, 1, 0.05, 6);
       this.scene.add(this.camera);
 
       this.ads = 0;       // 0 hip → 1 aimed
@@ -209,45 +209,52 @@
         g.add(mesh(new THREE.BoxGeometry(0.031, 0.004, 0.022), edgeHi, 0, 0.012, -0.922).rotateZ(i * Math.PI / 4));
       }
 
-      /* ---- hands / arms (natural angled cylindrical sleeves & rounded gloves) ---- */
+      /* ---- hands / arms (continuous elbow → wrist → glove, zero gap/clip) ---- */
       const cuffMat = U.flat(0x1f2823);
-      const makeLimb = (rTop, rBot, len, mat) => new THREE.CylinderGeometry(rTop, rBot, len, 14);
+      const addSegment = (pA, pB, rA, rB, mat) => {
+        const a = new THREE.Vector3(...pA), b = new THREE.Vector3(...pB);
+        const dir = new THREE.Vector3().subVectors(b, a);
+        const len = dir.length();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 14), mat);
+        m.position.copy(a).addScaledVector(dir, 0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        g.add(m);
+        return m;
+      };
 
-      // Left support hand & angled forearm (swung out to the left, not hugging receiver)
+      // Left support hand & continuous forearm
+      const wristL = [-0.014, -0.052, -0.49];
+      const elbowL = [-0.21, -0.25, -0.15];
+      addSegment(elbowL, wristL, 0.054, 0.040, sleeve);
+      addSegment([-0.055, -0.094, -0.418], wristL, 0.044, 0.042, cuffMat);
+
       const handL = new THREE.Group();
-      handL.position.set(-0.006, -0.052, -0.50);
+      handL.position.set(0.0, -0.046, -0.50);
       g.add(handL);
-      handL.add(mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.095, 12), glove, 0, 0, 0)).rotation.x = Math.PI / 2;
+      const palmL = mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.092, 12), glove, 0, 0, 0);
+      palmL.rotation.x = Math.PI / 2; handL.add(palmL);
       for (let i = 0; i < 4; i++) {
-        const f = mesh(new THREE.CylinderGeometry(0.009, 0.0085, 0.052, 8), glove, 0.028, 0.018 - i * 0.016, 0.026 - i * 0.018);
+        const f = mesh(new THREE.CylinderGeometry(0.009, 0.0085, 0.052, 8), glove, 0.026, 0.018 - i * 0.015, 0.026 - i * 0.017);
         f.rotation.z = 1.15; handL.add(f);
       }
-      const thumbL = mesh(new THREE.CylinderGeometry(0.010, 0.009, 0.052, 8), glove, -0.030, 0.032, -0.01);
+      const thumbL = mesh(new THREE.CylinderGeometry(0.010, 0.009, 0.052, 8), glove, -0.028, 0.032, -0.01);
       thumbL.rotation.x = Math.PI / 2; thumbL.rotation.z = -0.35; handL.add(thumbL);
 
-      const armL = mesh(makeLimb(0.042, 0.056, 0.36, sleeve), sleeve, -0.115, -0.155, -0.28);
-      armL.rotation.set(1.18, 0.0, -0.46);
-      g.add(armL);
-      const cuffL = mesh(makeLimb(0.045, 0.047, 0.045, cuffMat), cuffMat, -0.042, -0.088, -0.42);
-      cuffL.rotation.set(1.18, 0.0, -0.46);
-      g.add(cuffL);
+      // Right trigger hand & continuous forearm
+      const wristR = [0.018, -0.118, -0.105];
+      const elbowR = [0.155, -0.255, 0.075];
+      addSegment(elbowR, wristR, 0.056, 0.041, sleeve);
+      addSegment([0.052, -0.152, -0.060], wristR, 0.045, 0.042, cuffMat);
 
-      // Right trigger hand & angled forearm
       const handR = new THREE.Group();
-      handR.position.set(0.004, -0.108, -0.112);
+      handR.position.set(0.004, -0.102, -0.114);
       g.add(handR);
-      const palmR = mesh(new THREE.CylinderGeometry(0.035, 0.033, 0.088, 12), glove, 0, 0, 0);
+      const palmR = mesh(new THREE.CylinderGeometry(0.035, 0.034, 0.088, 12), glove, 0, 0, 0);
       palmR.rotation.x = 0.35; handR.add(palmR);
       for (let i = 0; i < 3; i++) {
-        const fr = mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.048, 8), glove, -0.022, 0.022 - i * 0.020, -0.032);
+        const fr = mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.048, 8), glove, -0.020, 0.020 - i * 0.019, -0.032);
         fr.rotation.z = Math.PI / 2; handR.add(fr);
       }
-      const armR = mesh(makeLimb(0.042, 0.058, 0.34, sleeve), sleeve, 0.105, -0.215, 0.025);
-      armR.rotation.set(1.12, 0.0, 0.44);
-      g.add(armR);
-      const cuffR = mesh(makeLimb(0.045, 0.048, 0.045, cuffMat), cuffMat, 0.046, -0.155, -0.055);
-      cuffR.rotation.set(1.12, 0.0, 0.44);
-      g.add(cuffR);
 
       /* ---- muzzle flash ---- */
       this.muzzle = new THREE.Sprite(new THREE.SpriteMaterial({
