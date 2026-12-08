@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.7.0';
+      const VER = 'ALPHA v1.7.1';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -919,8 +919,7 @@
       this.freezeAI = false;
       this.beginMatch();
       this.wave = 0;
-      $('modePill').textContent = 'SANDBOX · DEV';
-      $('waveText').textContent = '∞';
+      if ($('waveNum')) $('waveNum').textContent = 'DEV';
       $('devBar').classList.remove('hidden');
       $('devBar').classList.add('open');
       this.syncDevUI();
