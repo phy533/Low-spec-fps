@@ -292,12 +292,12 @@ window.LSF = window.LSF || {};
     headshot() { this._tone(2200, 1500, 0.09, 0.16, 'sawtooth'); }
     kill() { this._tone(700, 1400, 0.12, 0.13, 'triangle'); }
     reload() {
-      // 1) 380ms: mag release click & pull out
-      setTimeout(() => { this._tone(480, 220, 0.045, 0.14, 'triangle'); this._noise(0.11, 0.16, 'bandpass', 1400, 1.4, 700); }, 380);
-      // 2) 1650ms: insert & seat new mag
-      setTimeout(() => { this._tone(180, 85, 0.08, 0.22, 'triangle'); this._noise(0.06, 0.22, 'bandpass', 2100, 1.6, 1100); }, 1650);
-      // 3) 2120ms: bolt catch slap + bolt slam forward
-      setTimeout(() => { this._tone(520, 190, 0.06, 0.20, 'square'); this._noise(0.075, 0.28, 'highpass', 1900, 1.2, 850); }, 2120);
+      // 1) 320ms (p=0.12): mag release click & pull out
+      setTimeout(() => { this._tone(480, 220, 0.05, 0.18, 'triangle'); this._noise(0.11, 0.18, 'bandpass', 1400, 1.4, 700); }, 320);
+      // 2) 1280ms (p=0.48): insert & lock fresh mag (solid clack-thump)
+      setTimeout(() => { this._tone(210, 90, 0.09, 0.34, 'triangle'); this._noise(0.07, 0.34, 'bandpass', 2200, 1.5, 1150); }, 1280);
+      // 3) 2020ms (p=0.76): bolt catch slap + bolt slam forward
+      setTimeout(() => { this._tone(540, 195, 0.065, 0.24, 'square'); this._noise(0.08, 0.32, 'highpass', 1900, 1.2, 850); }, 2020);
     }
     hurt() { this._noise(0.22, 0.3, 'lowpass', 700, 1, 120); }
     empty() { this._tone(900, 500, 0.03, 0.08, 'square'); }
