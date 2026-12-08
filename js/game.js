@@ -827,7 +827,22 @@
       this.waveBreak = 0;
       this.audio.wave();
       this.pushFeed('WAVE ' + n + ' 시작', 'wave');
+      this.showWaveBanner('WAVE ' + n + ' 시작');
       $('waveNum').textContent = n;
+    }
+
+    showWaveBanner(text) {
+      const el = $('waveBanner'), txt = $('waveBannerTxt');
+      if (!el || !txt) return;
+      txt.textContent = text;
+      el.classList.remove('hidden', 'on');
+      void el.offsetWidth;
+      el.classList.add('on');
+      clearTimeout(this._wbTimer);
+      this._wbTimer = setTimeout(() => {
+        el.classList.remove('on');
+        setTimeout(() => el.classList.add('hidden'), 260);
+      }, 2100);
     }
 
     updateWaves(dt) {
@@ -841,9 +856,11 @@
       let alive = 0;
       for (const e of this.enemies.values()) if (e.alive) alive++;
       if (!this.waveQueue.length && alive === 0) {
-        if (!this.waveBreak) this.waveBreak = 4.0;
+        if (!this.waveBreak) this.waveBreak = 10.0;
         this.waveBreak -= dt;
+        $('enemyLeft').textContent = '다음 WAVE ' + Math.max(1, Math.ceil(this.waveBreak)) + '초';
         if (this.waveBreak <= 0) this.startWave(this.wave + 1);
+        return;
       }
       $('enemyLeft').textContent = '적 ' + (this.enemies.size + this.waveQueue.length);
     }
