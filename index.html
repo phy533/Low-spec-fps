@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#08090b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>저사양 FPS · WEB</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <div id="vignette"></div>
+    <div id="hurt"></div>
+    <div id="scan"></div>
+
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="bar-wrap">
+          <div class="bar-lab"><span>HP</span><b id="hpNum">100</b></div>
+          <div class="bar"><i id="hpFill"></i></div>
+        </div>
+        <div class="chips">
+          <span class="chip" id="nickChip">플레이어</span>
+          <span class="chip net" id="netChip">싱글</span>
+        </div>
+      </div>
+
+      <div class="hud-mid">
+        <div class="wavebox" id="waveBox">
+          <small>WAVE</small><b id="waveNum">1</b>
+          <span id="enemyLeft">적 0</span>
+        </div>
+        <div class="scorebox"><small>SCORE</small><b id="scoreNum">0</b></div>
+        <div class="matchbox hidden" id="matchBox">
+          <small id="matchGoal">FIRST TO 25</small>
+          <div class="teams"><span class="b" id="teamB">0</span><i>:</i><span class="r" id="teamR">0</span></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button class="icon-btn" id="sbBtn" title="스코어보드">≣</button>
+        <button class="icon-btn" id="muteBtn" title="소리">🔊</button>
+        <button class="icon-btn" id="pauseBtn" title="일시정지">❚❚</button>
+      </div>
+    </div>
+
+    <div id="feed"></div>
+
+    <div id="cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
+    <div id="hitmark"><i></i><i></i><i></i><i></i></div>
+    <div id="killmark">+1</div>
+
+    <div id="ammoBox">
+      <div class="wname">M4A1 <em>· AUTO</em></div>
+      <div class="ammo"><b id="ammoNum">30</b><span id="ammoRes">/120</span></div>
+      <div class="wsub" id="ammoLab">5.56×45mm · 장전됨</div>
+    </div>
+
+    <div id="dmgdir"></div>
+    <div id="respawn" class="hidden"><b>사망</b><span id="respawnT">3.0</span><small>재배치까지</small></div>
+    <div id="pickHint"></div>
+  </div>
+
+  <!-- ============ TOUCH ============ -->
+  <div id="touch" class="hidden">
+    <div id="stick" class="hidden"><i id="stickKnob"></i></div>
+    <div class="tbtn fire" id="btnFire"><span>FIRE</span></div>
+    <div class="tbtn ads" id="btnAds"><span>ADS</span></div>
+    <div class="tbtn reload" id="btnReload"><span>⟳</span></div>
+    <div class="tbtn jump" id="btnJump"><span>JUMP</span></div>
+    <div class="tbtn crouch" id="btnCrouch"><span>▼</span></div>
+  </div>
+
+  <!-- ============ MENU ============ -->
+  <section class="screen on" id="menu">
+    <div class="bg-grid"></div>
+    <div class="menu-head">
+      <div class="logo-mark"><span></span></div>
+      <h1>저사양 <b>FPS</b></h1>
+      <div class="tagline">TWO-STOREY CITY · M4A1 · REAL-TIME MULTIPLAYER</div>
+      <div class="ver" id="verTag">WEB v1.0.0</div>
+    </div>
+    <div class="menu-actions">
+      <button class="big" id="btnSolo"><span class="k">01</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
+      <button class="big" id="btnMulti"><span class="k">02</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
+      <button class="big" id="btnSettings"><span class="k">03</span><b>설정</b><small>감도 · 닉네임 · 사운드</small></button>
+    </div>
+    <div class="menu-foot">
+      <span id="deviceHint">가로 모드 권장</span>
+      <span>WebGL · Three.js</span>
+    </div>
+  </section>
+
+  <!-- ============ MULTIPLAYER ============ -->
+  <section class="screen" id="mp">
+    <div class="panel wide">
+      <header><h2>멀티플레이</h2><button class="x" data-back="menu">✕</button></header>
+      <div class="mp-grid">
+        <div class="mp-col">
+          <h3>방 만들기</h3>
+          <label class="field"><span>닉네임</span><input id="hostName" maxlength="12" placeholder="플레이어"></label>
+          <label class="field"><span>모드</span>
+            <select id="hostMode">
+              <option value="coop">협동 웨이브 (같이 방어)</option>
+              <option value="dm">데스매치 (서로 사격)</option>
+            </select>
+          </label>
+          <button class="go" id="btnCreate">방 만들기</button>
+          <p class="hint">4자리 방 코드가 만들어지고, 링크를 복사해 친구에게 보내면 돼.</p>
+        </div>
+        <div class="divider"></div>
+        <div class="mp-col">
+          <h3>방 참가</h3>
+          <label class="field"><span>닉네임</span><input id="joinName" maxlength="12" placeholder="플레이어"></label>
+          <label class="field"><span>방 코드</span><input id="joinCode" inputmode="numeric" maxlength="4" placeholder="0000" class="code"></label>
+          <button class="go alt" id="btnJoin">참가</button>
+          <p class="hint">친구가 보낸 링크를 열면 코드가 자동으로 들어가.</p>
+        </div>
+      </div>
+      <div class="netstatus" id="mpStatus"></div>
+    </div>
+  </section>
+
+  <!-- ============ LOBBY ============ -->
+  <section class="screen" id="lobby">
+    <div class="panel">
+      <header><h2>대기실</h2><button class="x" id="lobbyLeave">✕</button></header>
+      <div class="code-row">
+        <div class="code-box"><small>ROOM CODE</small><b id="roomCode">0000</b></div>
+        <div class="code-btns">
+          <button id="btnCopyLink">링크 복사</button>
+          <button id="btnShare">공유</button>
+        </div>
+      </div>
+      <div class="lobby-mode" id="lobbyMode">협동 웨이브</div>
+      <ul class="plist" id="playerList"></ul>
+      <div class="lobby-foot">
+        <span id="lobbyNote">친구를 기다리는 중…</span>
+        <button class="go" id="btnStart">시작</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="screen" id="settings">
+    <div class="panel">
+      <header><h2>설정</h2><button class="x" data-back="menu">✕</button></header>
+      <div class="setting">
+        <div class="s-lab"><span>일반 감도</span><b id="sensVal">1.00</b></div>
+        <input type="range" id="sens" min="0.1" max="3" step="0.05" value="1">
+      </div>
+      <div class="setting">
+        <div class="s-lab"><span>조준 감도</span><b id="adsSensVal">0.70</b></div>
+        <input type="range" id="adsSens" min="0.1" max="3" step="0.05" value="0.7">
+      </div>
+      <div class="setting">
+        <div class="s-lab"><span>닉네임</span></div>
+        <input type="text" id="setName" maxlength="12" placeholder="플레이어">
+      </div>
+      <div class="setting row">
+        <span>사운드</span>
+        <button class="toggle on" id="soundTog">ON</button>
+      </div>
+      <div class="setting row">
+        <span>화면 흔들림</span>
+        <button class="toggle on" id="shakeTog">ON</button>
+      </div>
+      <button class="go" id="settingsDone">저장하고 닫기</button>
+    </div>
+  </section>
+
+  <!-- ============ PAUSE ============ -->
+  <section class="screen" id="pause">
+    <div class="panel slim">
+      <header><h2>일시정지</h2></header>
+      <button class="go" id="btnResume">계속하기</button>
+      <button class="go alt" id="btnPauseSettings">설정</button>
+      <button class="go ghost" id="btnQuit">나가기</button>
+    </div>
+  </section>
+
+  <!-- ============ GAME OVER ============ -->
+  <section class="screen" id="over">
+    <div class="panel slim">
+      <header><h2 id="overTitle">작전 종료</h2></header>
+      <div class="stats">
+        <div><small>WAVE</small><b id="ovWave">1</b></div>
+        <div><small>SCORE</small><b id="ovScore">0</b></div>
+        <div><small>KILLS</small><b id="ovKills">0</b></div>
+      </div>
+      <button class="go" id="btnRestart">다시 시작</button>
+      <button class="go ghost" id="btnToMenu">메인 메뉴</button>
+    </div>
+  </section>
+
+  <!-- ============ SCOREBOARD ============ -->
+  <div id="sbWrap" class="hidden">
+    <div class="sb">
+      <h3>스코어보드</h3>
+      <table><thead><tr><th>플레이어</th><th>킬</th><th>데스</th><th>HP</th></tr></thead><tbody id="sbBody"></tbody></table>
+      <div class="sb-foot" id="sbFoot">협동 웨이브</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="rotate">
+    <div class="rot-icon">▭</div>
+    <b>가로로 돌려줘</b>
+    <span>폰을 옆으로 눕히면 화면이 넓어져.</span>
+    <button id="rotDismiss">그냥 할게</button>
+  </div>
+
+  <div id="boot">
+    <div class="boot-in">
+      <div class="boot-bar"><i id="bootFill"></i></div>
+      <span id="bootTxt">불러오는 중…</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/world.js"></script>
+<script src="js/soldier.js"></script>
+<script src="js/viewmodel.js"></script>
+<script src="js/net.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

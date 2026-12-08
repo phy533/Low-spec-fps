@@ -1,0 +1,1863 @@
+/* ============================================================
+   game.js — 저사양 FPS WEB (Three.js + PeerJS)
+   ============================================================ */
+(function () {
+  const U = LSF.U;
+  const $ = (id) => document.getElementById(id);
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const clamp = U.clamp, lerp = U.lerp, damp = U.damp;
+
+  const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.05, body: 34, head: 100, limb: 18 };
+  const ROOM_CHARS = '0123456789';
+
+  class Game {
+    constructor() {
+      this.canvas = $('gl');
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas, antialias: false, alpha: false, powerPreference: 'high-performance',
+        stencil: false
+      });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.setClearColor(0x07090b, 1);
+      this.renderer.autoClear = false;
+
+      this.scene = new THREE.Scene();
+      this.world = new LSF.World(this.scene);
+      this.camera = new THREE.PerspectiveCamera(63, 1, 0.06, 300);
+      this.camera.rotation.order = 'YXZ';
+      this.scene.add(this.camera);
+      this.vm = new LSF.ViewModel();
+      this.audio = new U.Audio();
+
+      this.ray = new THREE.Raycaster();
+      this.ray.far = 170;
+
+      this.state = 'menu';
+      this.mode = 'solo';
+      this.netRole = null;
+      this.myId = 'H';
+      this.players = new Map();     // id -> {name, hp, kills, deaths, dead}
+      this.remoteState = {};        // host: last state packet per guest
+      this.remotes = new Map();     // id -> {s, pos, target, yaw, tyaw, pitch, name, dead, hp}
+      this.enemies = new Map();
+      this.effects = [];
+      this.feedTimers = [];
+      this.enemySeq = 1;
+      this.score = 0;
+      this.wave = 0;
+      this.waveQueue = [];
+      this.waveBreak = 0;
+      this.killsMe = 0;
+      this.deathsMe = 0;
+      this.startTime = 0;
+      this.lastFps = 60;
+      this.frameCount = 0;
+      this.fpsT = 0;
+      this.lowQualityT = 0;
+      this.qualityStep = 0;
+
+      this.recP = 0; this.recY = 0;
+      this.shake = 0;
+      this.hurtT = 0;
+      this.hitT = 0;
+      this.killT = 0;
+      this.gunCool = 0;
+      this.lastShotT = 0;
+
+      this.settings = {
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true
+      };
+      this.loadSettings();
+
+      this.P = {
+        pos: V3(0, 0, 20), vel: V3(0, 0, 0), yaw: 0, pitch: 0,
+        crouch: false, onGround: true, hp: 100, ammo: WPN.mag, reserve: WPN.reserve,
+        reloadT: 0, reloading: false, dead: false, respawnT: 0, eye: 1.62,
+        kills: 0, deaths: 0, name: this.settings.name
+      };
+
+      this.input = { f: 0, b: 0, l: 0, r: 0, fire: false, ads: false, jump: false, crouch: false, sprint: false };
+      this.stick = { active: false, id: -1, x: 0, y: 0, cx: 0, cy: 0 };
+      this.look = { id: -1, lx: 0, ly: 0, active: false };
+      this.keys = {};
+
+      this.net = new LSF.Net({
+        onHostReady: (code) => this.onHostReady(code),
+        onJoined: (code) => this.onJoined(code),
+        onPeerOpen: (id) => this.onPeerOpen(id),
+        onPeerClose: (id) => this.onPeerClose(id),
+        onData: (id, msg) => this.onNetData(id, msg),
+        onError: (err) => this.onNetError(err)
+      });
+
+      this.bindUI();
+      this.bindInput();
+      this.bindNetworkHash();
+      this.resize();
+      window.addEventListener('resize', () => this.resize());
+      window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.state === 'playing') this.pause();
+      });
+
+      $('bootFill').style.width = '100%';
+      setTimeout(() => $('boot').classList.add('done'), 220);
+      $('verTag').textContent = 'WEB v1.0.0';
+
+      this.clock = new THREE.Clock();
+      this.snapshotT = 0;
+      this.stateT = 0;
+      this.lastHud = 0;
+      this.loop = this.loop.bind(this);
+      requestAnimationFrame(this.loop);
+    }
+
+    /* ============================================================
+       SETTINGS
+       ============================================================ */
+    loadSettings() {
+      try {
+        const s = JSON.parse(localStorage.getItem('lsfps_web_settings') || '{}');
+        Object.assign(this.settings, s);
+      } catch (e) {}
+    }
+    saveSettings() {
+      try { localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings)); } catch (e) {}
+    }
+
+    /* ============================================================
+       UI
+       ============================================================ */
+    showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+    }
+    hideScreens() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); }
+
+    toast(txt, ms) {
+      const t = $('toast');
+      t.textContent = txt;
+      t.classList.add('on');
+      clearTimeout(this._toastT);
+      this._toastT = setTimeout(() => t.classList.remove('on'), ms || 2400);
+    }
+
+    bindUI() {
+      const go = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
+      go('btnSolo', () => this.startSolo());
+      go('btnMulti', () => { this.showScreen('mp'); this.audio.ui(); });
+      go('btnSettings', () => this.openSettings('menu'));
+      go('btnCreate', () => this.createRoom());
+      go('btnJoin', () => this.joinRoom());
+      go('btnCopyLink', () => this.copyLink());
+      go('btnShare', () => this.shareLink());
+      go('btnStart', () => this.hostStart());
+      go('lobbyLeave', () => this.leaveRoom());
+      go('btnResume', () => this.resume());
+      go('btnPauseSettings', () => { $('pause').classList.remove('on'); this.openSettings('pause'); });
+      go('btnQuit', () => this.quitMatch());
+      go('btnRestart', () => { $('over').classList.remove('on'); this.startSolo(); });
+      go('btnToMenu', () => { $('over').classList.remove('on'); this.quitMatch(); });
+      go('pauseBtn', () => this.pause());
+      go('sbBtn', () => this.toggleScoreboard(true));
+      go('muteBtn', () => this.toggleSound());
+      go('settingsDone', () => this.closeSettings());
+      go('rotDismiss', () => $('rotate').classList.remove('on'));
+      document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
+        this.showScreen(b.getAttribute('data-back'));
+      }));
+      go('soundTog', () => {
+        this.settings.sound = !this.settings.sound;
+        this.audio.on = this.settings.sound;
+        $('soundTog').textContent = this.settings.sound ? 'ON' : 'OFF';
+        $('soundTog').classList.toggle('on', this.settings.sound);
+        this.saveSettings();
+      });
+      go('shakeTog', () => {
+        this.settings.shake = !this.settings.shake;
+        $('shakeTog').textContent = this.settings.shake ? 'ON' : 'OFF';
+        $('shakeTog').classList.toggle('on', this.settings.shake);
+        this.saveSettings();
+      });
+      const sens = $('sens'), asens = $('adsSens');
+      const sync = () => {
+        $('sensVal').textContent = Number(sens.value).toFixed(2);
+        $('adsSensVal').textContent = Number(asens.value).toFixed(2);
+      };
+      sens.addEventListener('input', () => {
+        this.settings.sens = parseFloat(sens.value); sync(); this.saveSettings();
+      });
+      asens.addEventListener('input', () => {
+        this.settings.adsSens = parseFloat(asens.value); sync(); this.saveSettings();
+      });
+      $('setName').addEventListener('input', (e) => {
+        this.settings.name = (e.target.value || '플레이어').slice(0, 12);
+        this.P.name = this.settings.name;
+        $('nickChip').textContent = this.settings.name;
+        this.saveSettings();
+      });
+      $('hostName').addEventListener('input', (e) => { $('joinName').value = e.target.value; });
+      $('joinName').addEventListener('input', (e) => { $('hostName').value = e.target.value; });
+      $('joinCode').addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 4);
+      });
+      $('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.joinRoom(); });
+    }
+
+    openSettings(back) {
+      this._settingsBack = back || 'menu';
+      $('sens').value = this.settings.sens;
+      $('adsSens').value = this.settings.adsSens;
+      $('setName').value = this.settings.name;
+      $('sensVal').textContent = this.settings.sens.toFixed(2);
+      $('adsSensVal').textContent = this.settings.adsSens.toFixed(2);
+      $('soundTog').textContent = this.settings.sound ? 'ON' : 'OFF';
+      $('soundTog').classList.toggle('on', this.settings.sound);
+      $('shakeTog').textContent = this.settings.shake ? 'ON' : 'OFF';
+      $('shakeTog').classList.toggle('on', this.settings.shake);
+      this.showScreen('settings');
+    }
+    closeSettings() {
+      const back = this._settingsBack || 'menu';
+      if (back === 'pause') { this.pause(); }
+      else this.showScreen(back);
+    }
+
+    toggleSound() {
+      this.settings.sound = !this.settings.sound;
+      this.audio.on = this.settings.sound;
+      $('muteBtn').textContent = this.settings.sound ? '🔊' : '🔇';
+      this.saveSettings();
+    }
+    toggleScoreboard(force) {
+      const el = $('sbWrap');
+      const on = force === undefined ? el.classList.contains('hidden') : force;
+      el.classList.toggle('hidden', !on);
+      if (on) this.renderScoreboard();
+    }
+
+    bindNetworkHash() {
+      const grab = () => {
+        const m = (location.hash || '').match(/room=(\d{4})/);
+        if (!m) return;
+        $('joinCode').value = m[1];
+        if (this.state === 'menu') {
+          this.showScreen('mp');
+          this.toast('방 코드 ' + m[1] + ' 가 들어갔어 · 참가를 눌러', 3200);
+        }
+      };
+      grab();
+      window.addEventListener('hashchange', grab);
+    }
+
+    /* ============================================================
+       INPUT
+       ============================================================ */
+    bindInput() {
+      const canvas = this.canvas;
+      const unlock = () => this.audio.init();
+
+      window.addEventListener('keydown', (e) => {
+        unlock();
+        this.keys[e.code] = true;
+        if (e.code === 'Escape') {
+          if (this.state === 'playing') this.pause();
+          else if (this.state === 'paused') this.resume();
+        }
+        if (e.code === 'KeyR' && this.state === 'playing') this.reload();
+        if (e.code === 'Tab') { e.preventDefault(); this.toggleScoreboard(); }
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      });
+      window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+
+      canvas.addEventListener('mousedown', (e) => {
+        unlock();
+        if (this.state !== 'playing' || U.isTouch()) return;
+        if (e.button === 0) { this.input.fire = true; this.fire(); if (!U.isTouch()) this.lockPointer(); }
+        if (e.button === 2) this.input.ads = true;
+      });
+      window.addEventListener('mouseup', (e) => {
+        if (e.button === 0) this.input.fire = false;
+        if (e.button === 2) this.input.ads = false;
+      });
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      canvas.addEventListener('mousemove', (e) => {
+        if (this.state !== 'playing') return;
+        if (document.pointerLockElement === canvas || this.mouseDown) {
+          const s = this.lookSpeed();
+          this.P.yaw -= (e.movementX || 0) * s;
+          this.P.pitch -= (e.movementY || 0) * s;
+          this.P.pitch = clamp(this.P.pitch, -1.45, 1.45);
+        }
+      });
+      canvas.addEventListener('mousedown', () => { this.mouseDown = true; });
+      window.addEventListener('mouseup', () => { this.mouseDown = false; });
+
+      /* ---- touch ---- */
+      const touchWrap = $('touch');
+      const onStart = (e) => {
+        unlock();
+        if (this.state !== 'playing') return;
+        for (const t of e.changedTouches) {
+          const x = t.clientX, y = t.clientY;
+          const w = window.innerWidth;
+          if (x < w * 0.42 && !this.stick.active) {
+            this.stick.active = true; this.stick.id = t.identifier;
+            this.stick.cx = x; this.stick.cy = y; this.stick.x = 0; this.stick.y = 0;
+            const el = $('stick');
+            el.classList.remove('hidden');
+            el.style.left = x + 'px'; el.style.top = y + 'px';
+            $('stickKnob').style.transform = 'translate(0,0)';
+          } else if (x >= w * 0.42 && !this.look.active) {
+            this.look.active = true; this.look.id = t.identifier;
+            this.look.lx = x; this.look.ly = y;
+          }
+        }
+        e.preventDefault();
+      };
+      const onMove = (e) => {
+        if (this.state !== 'playing') return;
+        for (const t of e.changedTouches) {
+          if (t.identifier === this.stick.id) {
+            const dx = t.clientX - this.stick.cx, dy = t.clientY - this.stick.cy;
+            const max = 52, len = Math.hypot(dx, dy) || 1;
+            const k = Math.min(1, len / max);
+            this.stick.x = (dx / len) * k; this.stick.y = (dy / len) * k;
+            $('stickKnob').style.transform = `translate(${this.stick.x * 40}px,${this.stick.y * 40}px)`;
+          } else if (t.identifier === this.look.id) {
+            const dx = t.clientX - this.look.lx, dy = t.clientY - this.look.ly;
+            this.look.lx = t.clientX; this.look.ly = t.clientY;
+            const s = this.lookSpeed() * 1.25;
+            this.P.yaw -= dx * s;
+            this.P.pitch = clamp(this.P.pitch - dy * s, -1.45, 1.45);
+          }
+        }
+        e.preventDefault();
+      };
+      const onEnd = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === this.stick.id) {
+            this.stick.active = false; this.stick.id = -1; this.stick.x = 0; this.stick.y = 0;
+            $('stick').classList.add('hidden');
+          }
+          if (t.identifier === this.look.id) { this.look.active = false; this.look.id = -1; }
+        }
+      };
+      touchWrap.addEventListener('touchstart', onStart, { passive: false });
+      touchWrap.addEventListener('touchmove', onMove, { passive: false });
+      touchWrap.addEventListener('touchend', onEnd);
+      touchWrap.addEventListener('touchcancel', onEnd);
+
+      const holdBtn = (id, on, off) => {
+        const el = $(id);
+        const start = (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); on(); };
+        const end = (e) => { e.preventDefault(); e.stopPropagation(); el.classList.remove('on'); off && off(); };
+        el.addEventListener('touchstart', start, { passive: false });
+        el.addEventListener('touchend', end);
+        el.addEventListener('touchcancel', end);
+        el.addEventListener('mousedown', start);
+        el.addEventListener('mouseup', end);
+        el.addEventListener('mouseleave', (e) => { if (el.classList.contains('on')) end(e); });
+      };
+      holdBtn('btnFire', () => { this.input.fire = true; this.fire(); }, () => { this.input.fire = false; });
+      holdBtn('btnAds', () => { this.input.ads = true; }, () => { this.input.ads = false; });
+      $('btnReload').addEventListener('touchstart', (e) => { e.preventDefault(); this.reload(); }, { passive: false });
+      $('btnReload').addEventListener('click', () => this.reload());
+      $('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); this.tryJump(); }, { passive: false });
+      $('btnJump').addEventListener('click', () => this.tryJump());
+      $('btnCrouch').addEventListener('touchstart', (e) => {
+        e.preventDefault(); this.toggleCrouch();
+      }, { passive: false });
+      $('btnCrouch').addEventListener('click', () => this.toggleCrouch());
+    }
+
+    lockPointer() {
+      if (U.isTouch()) return;
+      if (document.pointerLockElement !== this.canvas) {
+        try { this.canvas.requestPointerLock(); } catch (e) {}
+      }
+    }
+    lookSpeed() {
+      const base = 0.0023;
+      const adsMul = this.P.ads ? (this.settings.adsSens / Math.max(0.1, this.settings.sens)) : 1;
+      return base * this.settings.sens * adsMul;
+    }
+    tryJump() {
+      if (this.state !== 'playing' || this.P.dead) return;
+      if (this.P.onGround) { this.P.vel.y = 5.4; this.P.onGround = false; }
+    }
+    toggleCrouch() {
+      this.P.crouch = !this.P.crouch;
+      $('btnCrouch').classList.toggle('on', this.P.crouch);
+    }
+
+    /* ============================================================
+       ROOM / MATCH FLOW
+       ============================================================ */
+    randomCode() {
+      let c = '';
+      for (let i = 0; i < 4; i++) c += U.pick(ROOM_CHARS.split(''));
+      return c;
+    }
+
+    setNicknameFromInputs() {
+      const n = ($('hostName').value || $('joinName').value || this.settings.name || '플레이어').trim().slice(0, 12) || '플레이어';
+      this.settings.name = n;
+      this.P.name = n;
+      $('nickChip').textContent = n;
+      this.saveSettings();
+      return n;
+    }
+
+    createRoom() {
+      this.audio.init(); this.audio.ui();
+      this.setNicknameFromInputs();
+      this.mode = $('hostMode').value;
+      this.netRole = 'host';
+      $('mpStatus').classList.remove('err');
+      $('mpStatus').textContent = '방을 만드는 중…';
+      this.hostTries = 0;
+      this.net.host(this.randomCode());
+    }
+
+    onHostReady(code) {
+      this.myId = 'H';
+      this.players.clear();
+      this.players.set('H', { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
+      $('roomCode').textContent = code;
+      $('lobbyMode').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격' : '협동 웨이브 · 같이 방어';
+      $('btnStart').classList.remove('hidden');
+      $('lobbyNote').textContent = '친구를 기다리는 중… (혼자서도 시작 가능)';
+      this.updateLobbyList();
+      this.showScreen('lobby');
+      this.broadcastLobby();
+      this.startHash(code);
+    }
+
+    joinRoom() {
+      this.audio.init(); this.audio.ui();
+      this.setNicknameFromInputs();
+      const code = ($('joinCode').value || '').trim();
+      if (!/^\d{4}$/.test(code)) { this.toast('4자리 방 코드를 입력해 줘'); return; }
+      this.netRole = 'client';
+      $('mpStatus').classList.remove('err');
+      $('mpStatus').textContent = '방 ' + code + '에 접속하는 중…';
+      this.net.join(code);
+    }
+
+    onJoined(code) {
+      this.myId = this.net.peerId || 'C';
+      this.net.send({ t: 'hello', n: this.P.name });
+      $('roomCode').textContent = code;
+      $('lobbyMode').textContent = '참가 중…';
+      $('btnStart').classList.add('hidden');
+      $('lobbyNote').textContent = '방장이 시작하기를 기다리는 중…';
+      this.updateLobbyList();
+      this.showScreen('lobby');
+      this.startHash(code);
+    }
+
+    startHash(code) {
+      try { history.replaceState(null, '', location.pathname + location.search + '#room=' + code); } catch (e) {}
+    }
+
+    broadcastLobby() {
+      if (this.netRole !== 'host' || !this.net.ready) return;
+      const list = [...this.players.entries()].map(([i, p]) => ({ i, n: p.name }));
+      this.net.broadcast({ t: 'lobby', p: list, m: this.mode });
+    }
+
+    updateLobbyList() {
+      const ul = $('playerList');
+      ul.innerHTML = '';
+      let i = 0;
+      for (const [id, p] of this.players) {
+        const li = document.createElement('li');
+        if (id === 'H') li.classList.add('host');
+        if (id === this.myId) li.classList.add('host');
+        li.innerHTML = '<span class="dot"></span><span>' + escapeHtml(p.name) + '</span>' +
+          '<span class="tag">' + (id === 'H' ? 'HOST' : (id === this.myId ? 'YOU' : 'GUEST')) + '</span>';
+        ul.appendChild(li);
+        i++;
+      }
+      if (!i) ul.innerHTML = '<li><span class="dot"></span><span>…</span></li>';
+      $('btnStart').disabled = this.netRole !== 'host';
+      if (this.netRole === 'host') {
+        $('lobbyNote').textContent = this.players.size > 1
+          ? this.players.size + '명 준비 완료 · 시작을 눌러!'
+          : '친구를 기다리는 중… (혼자서도 시작 가능)';
+      }
+    }
+
+    copyLink() {
+      const code = $('roomCode').textContent;
+      const link = location.origin + location.pathname + '#room=' + code;
+      const done = () => this.toast('링크 복사됨! 친구에게 붙여넣기 해 줘');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(done).catch(() => this._fallbackCopy(link, done));
+      } else this._fallbackCopy(link, done);
+    }
+    _fallbackCopy(text, done) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { this.toast('복사가 안 됐어 · 코드 ' + $('roomCode').textContent); }
+      document.body.removeChild(ta);
+    }
+    shareLink() {
+      const code = $('roomCode').textContent;
+      const link = location.origin + location.pathname + '#room=' + code;
+      if (navigator.share) {
+        navigator.share({ title: '저사양 FPS', text: '방 코드 ' + code + ' 로 같이 하자!', url: link }).catch(() => {});
+      } else this.copyLink();
+    }
+
+    hostStart() {
+      if (this.netRole !== 'host') return;
+      this.audio.ui();
+      this.net.broadcast({ t: 'go', m: this.mode });
+      this.beginMatch(true);
+    }
+
+    leaveRoom() {
+      this.net.close();
+      this.netRole = null;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      this.showScreen('menu');
+    }
+
+    onPeerOpen(id) {
+      // host: wait for hello
+    }
+    onPeerClose(id) {
+      if (this.netRole === 'host') {
+        this.players.delete(id);
+        const r = this.remotes.get(id);
+        if (r) { this.scene.remove(r.s.group); this.remotes.delete(id); }
+        this.updateLobbyList();
+        this.broadcastLobby();
+        this.pushFeed('플레이어가 나갔어', '');
+        if (this.state === 'playing') this.net.broadcast({ t: 'left', i: id });
+      } else {
+        if (this.state === 'playing' || this.state === 'lobby') {
+          this.toast('방 연결이 끊어졌어');
+          this.quitMatch();
+        }
+      }
+    }
+
+    onNetError(err) {
+      const type = err && err.type;
+      if (this.netRole === 'host' && type === 'unavailable-id' && (this.hostTries || 0) < 4) {
+        this.hostTries = (this.hostTries || 0) + 1;
+        this.net.host(this.randomCode());
+        return;
+      }
+      let msg = '연결 실패';
+      if (type === 'peer-unavailable') msg = '방을 찾을 수 없어 · 코드를 확인해 줘';
+      else if (type === 'unavailable-id') msg = '방 코드가 겹쳤어 · 다시 시도해 줘';
+      else if (type === 'network' || type === 'server-error') msg = '네트워크 오류 · 잠시 후 다시 시도해 줘';
+      else if (type === 'timeout') msg = '응답이 없어 · 방장이 아직 켜져 있는지 확인해 줘';
+      else if (type === 'browser-incompatible') msg = '이 브라우저는 실시간 연결을 지원하지 않아';
+      const st = $('mpStatus');
+      if (st) { st.classList.add('err'); st.textContent = msg; }
+      this.toast(msg, 3200);
+      if (this.state === 'lobby' && this.netRole === 'client' && !this.net.ready) this.showScreen('mp');
+    }
+
+    /* ============================================================
+       MATCH
+       ============================================================ */
+    startSolo() {
+      this.audio.init();
+      this.mode = 'solo';
+      this.netRole = null;
+      this.myId = 'H';
+      this.players.clear();
+      this.players.set('H', { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
+      this.beginMatch(true);
+    }
+
+    beginMatch(authority) {
+      this.isAuthority = authority;
+      this.clearActors();
+      this.score = 0; this.wave = 0; this.killsMe = 0; this.deathsMe = 0;
+      this.waveQueue = []; this.waveBreak = 0;
+      this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+      this.P.hp = 100; this.P.dead = false; this.P.respawnT = 0;
+      this.P.reloading = false; this.P.reloadT = 0;
+      this.P.crouch = false; this.P.ads = false; this.P.pitch = 0;
+      this.vm.ads = 0; this.vm.adsTarget = 0;
+      this.spawnPlayer(true);
+      this.state = 'playing';
+      this.hideScreens();
+      $('hud').classList.remove('hidden');
+      $('touch').classList.toggle('hidden', !U.isTouch());
+      $('cross').classList.remove('ads');
+      $('respawn').classList.add('hidden');
+      $('matchBox').classList.toggle('hidden', this.mode !== 'dm');
+      $('waveBox').classList.toggle('hidden', this.mode === 'dm');
+      $('netChip').textContent = this.mode === 'solo' ? '싱글'
+        : (this.netRole === 'host' ? 'HOST' : 'GUEST');
+      $('nickChip').textContent = this.P.name;
+      $('muteBtn').textContent = this.settings.sound ? '🔊' : '🔇';
+      $('scoreNum').textContent = '0';
+      $('feed').innerHTML = '';
+      this.startTime = performance.now();
+      this.audio.wave();
+      if (U.isTouch()) $('rotate').classList.remove('on');
+      if (!U.isTouch()) this.lockPointer();
+      this.snapshotT = 0; this.stateT = 0;
+
+      if (this.mode === 'coop' || this.mode === 'solo') {
+        if (this.isAuthority) this.startWave(1);
+      }
+      if (this.mode === 'coop' && this.netRole === 'client') {
+        // wait for host waves/snapshots
+      }
+    }
+
+    clearActors() {
+      for (const e of this.enemies.values()) this.scene.remove(e.s.group);
+      this.enemies.clear();
+      for (const r of this.remotes.values()) this.scene.remove(r.s.group);
+      this.remotes.clear();
+      for (const f of this.effects) this.scene.remove(f.obj);
+      this.effects.length = 0;
+    }
+
+    quitMatch() {
+      this.state = 'menu';
+      this.hideScreens();
+      $('hud').classList.add('hidden');
+      $('touch').classList.add('hidden');
+      $('sbWrap').classList.add('hidden');
+      $('respawn').classList.add('hidden');
+      this.clearActors();
+      this.players.clear();
+      if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
+      this.net.close();
+      this.netRole = null;
+      this.mode = 'solo';
+      this.showScreen('menu');
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    }
+
+    pause() {
+      if (this.state !== 'playing') return;
+      this.state = 'paused';
+      this.input.fire = false; this.input.ads = false;
+      if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
+      this.showScreen('pause');
+    }
+    resume() {
+      if (this.state !== 'paused') return;
+      this.state = 'playing';
+      this.hideScreens();
+      if (!U.isTouch()) this.lockPointer();
+    }
+
+    spawnPlayer(initial) {
+      const from = this.P.pos;
+      const s = initial ? { x: 0, y: 0, z: 20 } : this.world.randomSpawn(6, from);
+      this.P.pos.set(s.x, s.y + 0.02, s.z);
+      this.P.vel.set(0, 0, 0);
+      const dx = 0 - s.x, dz = 0 - s.z;
+      this.P.yaw = Math.atan2(-dx, -dz);
+      this.P.pitch = 0;
+      this.P.onGround = true;
+      this.recP = 0; this.recY = 0;
+    }
+
+    /* ---------- waves ---------- */
+    startWave(n) {
+      this.wave = n;
+      const count = Math.min(3 + Math.floor((n - 1) * 1.2), 9);
+      this.waveQueue = [];
+      for (let i = 0; i < count; i++) this.waveQueue.push({ t: i * 0.55 });
+      this.waveBreak = 0;
+      this.audio.wave();
+      this.pushFeed('WAVE ' + n + ' 시작', 'wave');
+      $('waveNum').textContent = n;
+    }
+
+    updateWaves(dt) {
+      if (this.mode === 'dm') return;
+      if (!this.isAuthority) return;
+      for (let i = this.waveQueue.length - 1; i >= 0; i--) {
+        const q = this.waveQueue[i];
+        q.t -= dt;
+        if (q.t <= 0) { this.spawnEnemy(); this.waveQueue.splice(i, 1); }
+      }
+      let alive = 0;
+      for (const e of this.enemies.values()) if (e.alive) alive++;
+      if (!this.waveQueue.length && alive === 0) {
+        if (!this.waveBreak) this.waveBreak = 4.0;
+        this.waveBreak -= dt;
+        if (this.waveBreak <= 0) this.startWave(this.wave + 1);
+      }
+      $('enemyLeft').textContent = '적 ' + (this.enemies.size + this.waveQueue.length);
+    }
+
+    spawnEnemy() {
+      const s = this.world.randomSpawn(16, this.P.pos);
+      const pos = V3(s.x + U.rand(-1.5, 1.5), s.y + 0.02, s.z + U.rand(-1.5, 1.5));
+      this.makeEnemy(pos);
+    }
+
+    makeEnemy(pos) {
+      const id = 'e' + (this.enemySeq++);
+      const sol = new LSF.Soldier('red');
+      sol.baseY = pos.y;
+      sol.group.position.copy(pos);
+      this.scene.add(sol.group);
+      const e = {
+        id, s: sol, pos: pos.clone(), yaw: 0, hp: 100, alive: true,
+        fireT: U.rand(0.7, 1.8), strafe: U.rand(-1, 1), phase: U.rand(0, 9),
+        deadT: 0, speed: U.rand(2.6, 3.5), lastSeen: 0
+      };
+      this.enemies.set(id, e);
+      return e;
+    }
+
+    /* ============================================================
+       NETWORK EVENTS
+       ============================================================ */
+    onNetData(from, msg) {
+      if (!msg || !msg.t) return;
+      if (this.netRole === 'host') this.hostData(from, msg);
+      else this.clientData(from, msg);
+    }
+
+    hostData(from, msg) {
+      switch (msg.t) {
+        case 'hello': {
+          const name = (msg.n || '플레이어').toString().slice(0, 12);
+          this.players.set(from, { name, hp: 100, kills: 0, deaths: 0, dead: false });
+          this.net.sendTo(from, {
+            t: 'welcome', i: from, m: this.mode,
+            p: [...this.players.entries()].map(([i, p]) => ({ i, n: p.name }))
+          });
+          this.updateLobbyList();
+          this.broadcastLobby();
+          break;
+        }
+        case 'p': {
+          const p = this.players.get(from);
+          if (!p) return;
+          this.remoteState[from] = msg;
+          if (this.state === 'playing') {
+            this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp);
+          }
+          break;
+        }
+        case 'ehit': {
+          if (this.mode === 'dm' || !this.isAuthority) break;
+          const e = this.enemies.get(msg.i);
+          if (!e || !e.alive) break;
+          this.damageEnemy(e, msg.part, from);
+          break;
+        }
+        case 'dmg': {
+          if (this.mode !== 'dm') break;
+          this.damagePlayer(msg.i, clamp(Number(msg.d) || 0, 0, 100), from);
+          break;
+        }
+        case 'respawn': {
+          this.respawnPlayer(from);
+          break;
+        }
+        case 'chat': break;
+      }
+    }
+
+    clientData(from, msg) {
+      switch (msg.t) {
+        case 'welcome':
+          this.myId = msg.i;
+          this.mode = msg.m || 'coop';
+          this.players.clear();
+          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: 100, kills: 0, deaths: 0, dead: false }));
+          if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
+          $('lobbyMode').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격' : '협동 웨이브 · 같이 방어';
+          this.updateLobbyList();
+          break;
+        case 'lobby':
+          this.mode = msg.m || this.mode;
+          this.players.clear();
+          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: 100, kills: 0, deaths: 0, dead: false }));
+          this.updateLobbyList();
+          break;
+        case 'go':
+          this.mode = msg.m || this.mode;
+          this.hideScreens();
+          this.beginMatch(false);
+          break;
+        case 'snap':
+          this.applySnapshot(msg);
+          break;
+        case 'hp': {
+          const p = this.players.get(msg.i);
+          if (p) p.hp = msg.h;
+          if (msg.i === this.myId) {
+            const wasAlive = !this.P.dead;
+            this.P.hp = msg.h;
+            if (msg.h <= 0 && wasAlive) this.localDied();
+            else if (msg.h > 0) this.P.hp = msg.h;
+          }
+          break;
+        }
+        case 'dead':
+          if (msg.i === this.myId) this.localDied();
+          else {
+            const r = this.remotes.get(msg.i);
+            if (r) { r.dead = true; r.s.die(); }
+            const p = this.players.get(msg.i); if (p) { p.dead = true; p.hp = 0; }
+          }
+          break;
+        case 'spawn':
+          if (msg.i === this.myId) {
+            this.P.pos.set(msg.x, msg.y, msg.z);
+            this.P.vel.set(0, 0, 0);
+            this.P.dead = false; this.P.hp = 100;
+            this.P.yaw = msg.a !== undefined ? msg.a : this.P.yaw;
+            this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+            $('respawn').classList.add('hidden');
+          } else {
+            const r = this.remotes.get(msg.i);
+            if (r) {
+              r.pos.set(msg.x, msg.y, msg.z); r.target.copy(r.pos);
+              r.dead = false; r.s.group.position.copy(r.pos); r.s.respawn(); r.s.setHP(100);
+            }
+          }
+          break;
+        case 'feed': this.pushFeed(msg.x || '', msg.k || ''); break;
+        case 'score': this.updateScoreboard(msg.p || []); break;
+        case 'left': {
+          const r = this.remotes.get(msg.i);
+          if (r) { this.scene.remove(r.s.group); this.remotes.delete(msg.i); }
+          this.players.delete(msg.i);
+          break;
+        }
+        case 'end': this.showOver(msg); break;
+        case 'tracer': this.spawnTracer(V3(msg.a[0], msg.a[1], msg.a[2]), V3(msg.b[0], msg.b[1], msg.b[2]), msg.c); break;
+      }
+    }
+
+    ensureRemote(id, name) {
+      let r = this.remotes.get(id);
+      if (r) return r;
+      const sol = new LSF.Soldier('blue');
+      const p = this.players.get(id);
+      sol.setName(name || (p && p.name) || '플레이어', '#5fc8ff');
+      this.scene.add(sol.group);
+      r = {
+        s: sol, pos: V3(0, 0, 0), target: V3(0, 0, 0), yaw: 0, tyaw: 0, pitch: 0,
+        name: name || (p && p.name) || '플레이어', dead: false, crouch: false, inited: false
+      };
+      this.remotes.set(id, r);
+      return r;
+    }
+
+    applyRemoteState(id, x, y, z, a, p, c, dead, hp) {
+      const r = this.ensureRemote(id);
+      r.target.set(x, y, z);
+      if (!r.inited) { r.pos.set(x, y, z); r.s.group.position.copy(r.pos); r.inited = true; }
+      r.tyaw = a; r.pitch = p || 0; r.crouch = !!c;
+      if (dead && !r.dead) { r.dead = true; r.s.die(); }
+      if (!dead && r.dead) { r.dead = false; r.pos.copy(r.target); r.s.group.position.copy(r.pos); r.s.respawn(); }
+      if (hp !== undefined) r.s.setHP(hp);
+    }
+
+    applySnapshot(msg) {
+      if (msg.w !== undefined) {
+        this.wave = msg.w;
+        this.score = msg.s || 0;
+        $('waveNum').textContent = msg.w;
+        $('enemyLeft').textContent = '적 ' + (msg.l || 0);
+        $('scoreNum').textContent = msg.s || 0;
+        if (this.mode === 'dm') {
+          const mine = this.P.kills || 0;
+          let best = 0;
+          for (const [id, p] of this.players) if (id !== this.myId) best = Math.max(best, p.kills || 0);
+          $('teamB').textContent = mine; $('teamR').textContent = best;
+        }
+      }
+      (msg.p || []).forEach(p => {
+        let rec = this.players.get(p.i);
+        if (!rec) { rec = { name: p.n || '플레이어', hp: 100, kills: 0, deaths: 0, dead: false }; this.players.set(p.i, rec); }
+        rec.name = p.n || rec.name;
+        rec.kills = p.k ?? rec.kills;
+        rec.deaths = p.d ?? rec.deaths;
+        rec.hp = p.h ?? rec.hp;
+        rec.dead = !!p.dd;
+        if (p.i === this.myId) {
+          this.P.kills = rec.kills; this.P.deaths = rec.deaths;
+          return;
+        }
+        this.applyRemoteState(p.i, p.x, p.y, p.z, p.a, p.p, p.c, !!p.dd, p.h ?? 100);
+      });
+      if (msg.e) {
+        const seen = new Set();
+        msg.e.forEach(e => {
+          seen.add(e.i);
+          let en = this.enemies.get(e.i);
+          if (!en) {
+            const sol = new LSF.Soldier('red');
+            sol.group.position.set(e.x, e.y, e.z);
+            this.scene.add(sol.group);
+            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
+            this.enemies.set(e.i, en);
+          }
+          en.target.set(e.x, e.y, e.z);
+          en.yaw = e.a;
+          en.hp = e.h;
+          if (e.d && en.alive) { en.alive = false; en.s.die(); en.deadT = 0; }
+          en.s.setHP(e.h);
+        });
+        for (const [id, en] of this.enemies) {
+          if (!seen.has(id)) { this.scene.remove(en.s.group); this.enemies.delete(id); }
+        }
+      }
+      // remove remotes no longer present
+      const ids = new Set((msg.p || []).map(p => p.i));
+      for (const [id, r] of this.remotes) {
+        if (!ids.has(id)) { this.scene.remove(r.s.group); this.remotes.delete(id); }
+      }
+    }
+
+    onSnapshotTick(dt) {
+      this.snapshotT -= dt;
+      if (this.snapshotT > 0) return;
+      this.snapshotT = 0.08;
+      if (this.netRole === 'host' && this.net.ready) {
+        const ps = [];
+        const me = this.players.get('H');
+        if (me) { me.hp = this.P.hp; me.kills = this.P.kills; me.deaths = this.P.deaths; me.dead = this.P.dead; }
+        for (const [id, p] of this.players) {
+          if (id === 'H') {
+            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.P.crouch ? 1 : 0, h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead });
+          } else {
+            const st = (this.remoteState || {})[id];
+            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? 1 : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead });
+          }
+        }
+        const es = [];
+        for (const e of this.enemies.values()) {
+          es.push({ i: e.id, x: r2(e.pos.x), y: r2(e.pos.y), z: r2(e.pos.z), a: r2(e.yaw), h: e.hp, d: e.alive ? 0 : 1 });
+        }
+        this.net.broadcast({
+          t: 'snap', p: ps, e: es, w: this.wave, l: this.enemies.size + this.waveQueue.length,
+          s: this.score
+        });
+      } else if (this.netRole === 'client') {
+        this.net.send({
+          t: 'p', x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z),
+          a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.P.crouch ? 1 : 0, dd: this.P.dead
+        });
+      }
+    }
+
+    /* ============================================================
+       DAMAGE / DEATH
+       ============================================================ */
+    damageEnemy(e, part, byId) {
+      if (!e.alive) return;
+      const dmg = part === 'head' ? WPN.head : part === 'limb' ? WPN.limb : WPN.body;
+      e.hp -= dmg;
+      e.s.setHP(Math.max(0, e.hp));
+      e.s.muzzleFlash = 0;
+      if (e.hp <= 0) {
+        e.alive = false; e.deadT = 0;
+        e.s.die();
+        const killerId = byId || this.myId;
+        this.score += 100 + (this.wave * 10);
+        $('scoreNum').textContent = this.score;
+        if (killerId === this.myId) {
+          this.P.kills++;
+          const meRec = this.players.get(this.myId); if (meRec) meRec.kills = this.P.kills;
+          this.killsMe++;
+          this.showKillMark();
+          this.audio.kill();
+          this.pushFeed('적 처치' + (part === 'head' ? ' · 헤드샷' : ''), 'kill');
+        } else {
+          const p = this.players.get(killerId);
+          if (p) p.kills++;
+          const who = this.players.get(killerId);
+          if (this.netRole === 'host') this.pushFeed((who ? who.name : '플레이어') + ' ⟶ 적', 'kill');
+        }
+        if (this.netRole === 'host') {
+          const who = this.players.get(killerId);
+          this.net.broadcast({ t: 'feed', x: (who ? who.name : '플레이어') + ' ⟶ 적', k: 'kill' });
+        }
+        this.addEffect(this.bloodBurst(e.pos.clone().setY(e.pos.y + 1.2), 8));
+      }
+    }
+
+    damagePlayer(tid, dmg, byId) {
+      const tgt = this.players.get(tid);
+      if (!tgt || tgt.dead) return;
+      tgt.hp = Math.max(0, tgt.hp - dmg);
+      if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: tid, h: tgt.hp });
+      if (tid === this.myId) {
+        this.P.hp = tgt.hp;
+        this.updateHP();
+        $('hurt').style.opacity = Math.min(0.85, 0.25 + dmg / 40);
+        clearTimeout(this._hurtT);
+        this._hurtT = setTimeout(() => { $('hurt').style.opacity = 0; }, 180);
+        if (this.settings.shake) this.shake = Math.min(0.4, this.shake + 0.14);
+        if (tgt.hp <= 0) this.localDied();
+      }
+      if (tgt.hp <= 0) this.playerDied(tid, byId);
+    }
+
+    playerDied(victimId, killerId) {
+      const v = this.players.get(victimId);
+      if (!v || v.dead) return;
+      v.dead = true; v.hp = 0; v.deaths++;
+      if (killerId && killerId !== victimId) {
+        const k = this.players.get(killerId);
+        if (k) k.kills++;
+      }
+      this.net.broadcast({ t: 'dead', i: victimId });
+      const kn = killerId === 'H' ? this.P.name : (this.players.get(killerId) || {}).name || '?';
+      const vn = victimId === 'H' ? this.P.name : (v.name || '?');
+      this.net.broadcast({ t: 'feed', x: kn + ' ⟶ ' + vn, k: 'kill' });
+      if (this.netRole === 'host') this.pushFeed(kn + ' ⟶ ' + vn, 'kill');
+      if (killerId === 'H') {
+        this.P.kills++;
+        const kr = this.players.get('H'); if (kr) kr.kills = this.P.kills;
+        this.audio.kill();
+      }
+      if (victimId === 'H') this.localDied();
+    }
+
+    respawnPlayer(id) {
+      const p = this.players.get(id);
+      if (!p) return;
+      const s = this.world.randomSpawn(4, this.P.pos);
+      p.dead = false; p.hp = 100;
+      const yaw = Math.atan2(-(0 - s.x), -(0 - s.z));
+      this.net.broadcast({ t: 'spawn', i: id, x: s.x, y: s.y + 0.02, z: s.z, a: yaw });
+      if (id === 'H') {
+        this.P.pos.set(s.x, s.y + 0.02, s.z); this.P.vel.set(0, 0, 0);
+        this.P.dead = false; this.P.hp = 100; this.P.yaw = yaw;
+        this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+        $('respawn').classList.add('hidden');
+      }
+      this.net.broadcast({ t: 'hp', i: id, h: 100 });
+    }
+
+    localDied() {
+      if (this.P.dead) return;
+      this.P.dead = true;
+      this.P.hp = 0;
+      this.audio.hurt();
+      $('hurt').style.opacity = 0.9;
+      if (this.mode === 'solo') {
+        setTimeout(() => { if (this.state === 'playing' || this.state === 'paused') this.gameOver(); }, 1400);
+      } else {
+        this.P.respawnT = 3.0;
+        $('respawn').classList.remove('hidden');
+        $('respawnT').textContent = '3.0';
+      }
+    }
+
+    gameOver() {
+      this.state = 'over';
+      $('hud').classList.add('hidden');
+      $('touch').classList.add('hidden');
+      if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
+      $('ovWave').textContent = this.wave;
+      $('ovScore').textContent = this.score;
+      $('ovKills').textContent = this.killsMe;
+      $('overTitle').textContent = '작전 종료';
+      $('btnRestart').classList.remove('hidden');
+      this.showScreen('over');
+    }
+
+    showOver(msg) {
+      this.state = 'over';
+      $('hud').classList.add('hidden');
+      $('ovWave').textContent = this.wave;
+      $('ovScore').textContent = msg.s || this.score;
+      $('ovKills').textContent = this.P.kills;
+      $('overTitle').textContent = '매치 종료';
+      $('btnRestart').classList.add('hidden');
+      this.showScreen('over');
+    }
+
+    /* ============================================================
+       PLAYER UPDATE
+       ============================================================ */
+    updatePlayer(dt) {
+      const P = this.P;
+      if (P.dead) {
+        if (this.mode !== 'solo' && P.respawnT > 0) {
+          P.respawnT -= dt;
+          $('respawnT').textContent = Math.max(0, P.respawnT).toFixed(1);
+          if (P.respawnT <= 0) {
+            if (this.netRole === 'client') this.net.send({ t: 'respawn' });
+            else if (this.isAuthority) this.respawnPlayer(this.myId);
+          }
+        }
+        P.vel.y -= 20 * dt;
+        P.pos.y += P.vel.y * dt;
+        this.resolveGround(dt);
+        this.applyCamera(dt);
+        return;
+      }
+
+      /* look from keyboard (desktop alt) */
+      const keys = this.keys;
+      if (keys['ArrowLeft']) P.yaw += 1.9 * dt;
+      if (keys['ArrowRight']) P.yaw -= 1.9 * dt;
+
+      /* input axes */
+      let ix = 0, iz = 0;
+      if (this.stick.active) { ix += this.stick.x; iz += this.stick.y; }
+      if (keys['KeyW'] || keys['ArrowUp']) iz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) iz += 1;
+      if (keys['KeyA']) ix -= 1;
+      if (keys['KeyD']) ix += 1;
+      const mag = Math.hypot(ix, iz);
+      if (mag > 1) { ix /= mag; iz /= mag; }
+
+      /* ads */
+      const wantAds = this.input.ads && !P.reloading && this.gunCool <= 0;
+      P.ads = wantAds;
+      this.vm.setADS(wantAds && this.mode !== 'paused');
+      $('cross').classList.toggle('ads', wantAds);
+      const fovTarget = wantAds ? 44 : 63;
+      this.camera.fov = damp(this.camera.fov, fovTarget, 12, dt);
+      this.camera.updateProjectionMatrix();
+
+      /* speed */
+      let speed = 4.7;
+      if (P.ads) speed = 2.9;
+      if (P.crouch) speed = 2.2;
+      const moveX = (ix * Math.cos(P.yaw) - iz * Math.sin(P.yaw));
+      const moveZ = (-ix * Math.sin(P.yaw) - iz * Math.cos(P.yaw));
+      // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw)
+      const tx = (ix * Math.cos(P.yaw) - iz * Math.sin(P.yaw)) * speed;
+      const tz = (-ix * Math.sin(P.yaw) - iz * Math.cos(P.yaw)) * speed;
+
+      P.vel.x = damp(P.vel.x, tx, P.onGround ? 14 : 3.5, dt);
+      P.vel.z = damp(P.vel.z, tz, P.onGround ? 14 : 3.5, dt);
+
+      if (this.input.jump || keys['Space']) { this.tryJump(); this.input.jump = false; }
+      if (keys['ControlLeft'] || keys['KeyC']) { if (!this._crouchHeld) { this.toggleCrouch(); this._crouchHeld = true; } }
+      else this._crouchHeld = false;
+
+      /* integrate + collide */
+      this.moveWithCollision(dt);
+
+      /* eye height + camera */
+      const eyeTarget = P.crouch ? 1.06 : 1.62;
+      P.eye = damp(P.eye, eyeTarget, 14, dt);
+      this.applyCamera(dt);
+
+      /* weapon */
+      this.vm.moving = Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 4.0);
+      this.gunCool -= dt;
+      if (this.input.fire && !P.reloading && this.gunCool <= 0) this.fire();
+
+      if (P.reloading) {
+        P.reloadT -= dt;
+        if (P.reloadT <= 0) {
+          const need = WPN.mag - P.ammo;
+          const take = Math.min(need, P.reserve);
+          P.ammo += take; P.reserve -= take;
+          P.reloading = false;
+          $('ammoBox').classList.remove('reloading');
+          $('ammoLab').textContent = '5.56×45mm · 장전됨';
+          this.updateAmmo();
+        }
+      }
+
+      /* recoil recovery */
+      this.recP = damp(this.recP, 0, 7, dt);
+      this.recY = damp(this.recY, 0, 7, dt);
+    }
+
+    moveWithCollision(dt) {
+      const P = this.P;
+      const r = 0.34, stepH = 0.55;
+      const prevFeet = P.pos.y;
+
+      P.pos.x += P.vel.x * dt;
+      this.collideAxis('x', r, stepH);
+      P.pos.z += P.vel.z * dt;
+      this.collideAxis('z', r, stepH);
+
+      /* vertical */
+      P.vel.y -= 20 * dt;
+      if (P.vel.y < -32) P.vel.y = -32;
+      P.pos.y += P.vel.y * dt;
+      this.resolveGround(dt, prevFeet);
+    }
+
+    collideAxis(axis, r, stepH) {
+      const P = this.P;
+      const cs = this.world.colliders;
+      const feet = P.pos.y;
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i];
+        if (c.maxY <= feet + stepH + 0.001) continue;    // can step onto
+        if (c.minY >= feet + 1.72) continue;             // above head
+        if (axis === 'x') {
+          if (P.pos.x + r > c.minX && P.pos.x - r < c.maxX && P.pos.z + r > c.minZ && P.pos.z - r < c.maxZ) {
+            if (P.pos.x > (c.minX + c.maxX) / 2) P.pos.x = c.maxX + r;
+            else P.pos.x = c.minX - r;
+            P.vel.x = 0;
+          }
+        } else {
+          if (P.pos.x + r > c.minX && P.pos.x - r < c.maxX && P.pos.z + r > c.minZ && P.pos.z - r < c.maxZ) {
+            if (P.pos.z > (c.minZ + c.maxZ) / 2) P.pos.z = c.maxZ + r;
+            else P.pos.z = c.minZ - r;
+            P.vel.z = 0;
+          }
+        }
+      }
+    }
+
+    resolveGround(dt, prevFeet) {
+      const P = this.P;
+      const cs = this.world.colliders;
+      const r = 0.30;
+      let top = -Infinity;
+      const ref = prevFeet !== undefined ? Math.max(prevFeet, P.pos.y) : P.pos.y;
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i];
+        if (P.pos.x + r > c.minX && P.pos.x - r < c.maxX && P.pos.z + r > c.minZ && P.pos.z - r < c.maxZ) {
+          if (c.maxY <= ref + 0.56 && c.maxY > top) top = c.maxY;
+        }
+      }
+      if (top === -Infinity) top = 0;
+      if (P.pos.y <= top + 0.001) {
+        if (P.vel.y <= 0.001) {
+          P.pos.y = top;
+          P.vel.y = 0;
+          if (!P.onGround) this.onLand();
+          P.onGround = true;
+        }
+      } else {
+        P.onGround = false;
+      }
+      if (P.pos.y < -4) { P.pos.set(0, 0.1, 20); P.vel.set(0, 0, 0); }
+    }
+
+    onLand() {
+      if (this.settings.shake) this.shake = Math.max(this.shake, 0.12);
+    }
+
+    applyCamera(dt) {
+      const P = this.P;
+      const bob = this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012;
+      this.shake = damp(this.shake, 0, 9, dt);
+      const sh = this.settings.shake ? this.shake : 0;
+      this.camera.position.set(P.pos.x, P.pos.y + P.eye + bob * 0.5, P.pos.z);
+      this.camera.rotation.y = P.yaw + this.recY + (Math.random() - 0.5) * sh * 0.02;
+      this.camera.rotation.x = clamp(P.pitch + this.recP + (Math.random() - 0.5) * sh * 0.02, -1.55, 1.55);
+      this.camera.rotation.z = 0;
+    }
+
+    /* ============================================================
+       FIRE
+       ============================================================ */
+    fire() {
+      const P = this.P;
+      if (P.reloading || P.dead || this.state !== 'playing') return;
+      if (P.ammo <= 0) {
+        this.audio.empty();
+        this.gunCool = 0.25;
+        $('ammoBox').classList.add('low');
+        if (P.reserve > 0) this.reload();
+        return;
+      }
+      P.ammo--;
+      this.gunCool = WPN.rate;
+      this.audio.shot();
+      this.vm.shoot();
+      this.updateAmmo();
+      $('ammoBox').classList.toggle('low', P.ammo <= 6);
+
+      /* recoil */
+      const adsK = P.ads ? 0.55 : 1;
+      this.recP += 0.011 * adsK + Math.random() * 0.004;
+      this.recY += (Math.random() - 0.5) * 0.008 * adsK;
+      if (this.settings.shake) this.shake = Math.min(0.3, this.shake + 0.05 * adsK);
+
+      /* direction */
+      const spread = (P.ads ? 0.004 : 0.026) + Math.min(0.03, Math.hypot(P.vel.x, P.vel.z) * 0.004);
+      const yaw = this.camera.rotation.y + (Math.random() - Math.random()) * spread;
+      const pitch = clamp(this.camera.rotation.x + (Math.random() - Math.random()) * spread, -1.55, 1.55);
+      const dir = V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
+      const origin = this.camera.position.clone();
+
+      this.ray.set(origin, dir);
+      const wHits = this.ray.intersectObjects(this.world.rayMeshes, false);
+      const wDist = wHits.length ? wHits[0].distance : 200;
+      const wPoint = wHits.length ? wHits[0].point : origin.clone().addScaledVector(dir, 160);
+
+      /* actors */
+      let best = null, bestD = wDist, bestPart = null;
+      for (const e of this.enemies.values()) {
+        if (!e.alive) continue;
+        const hits = this.ray.intersectObjects(e.s.hitMeshes, false);
+        if (hits.length && hits[0].distance < bestD) {
+          bestD = hits[0].distance; best = e; bestPart = hits[0].object.userData.part || 'body';
+        }
+      }
+      const canHurtPlayers = (this.mode === 'dm');
+      if (canHurtPlayers) {
+        for (const [id, r] of this.remotes) {
+          if (r.dead) continue;
+          const hits = this.ray.intersectObjects(r.s.hitMeshes, false);
+          if (hits.length && hits[0].distance < bestD) {
+            bestD = hits[0].distance; best = id; bestPart = hits[0].object.userData.part || 'body';
+          }
+        }
+      }
+
+      const muzzle = origin.clone()
+        .addScaledVector(dir, 0.55)
+        .add(V3(Math.cos(this.P.yaw) * 0.12, -0.10, -Math.sin(this.P.yaw) * 0.12));
+      const endPoint = best ? origin.clone().addScaledVector(dir, bestD) : wPoint;
+
+      this.spawnTracer(muzzle, endPoint, 0xffd79a);
+      this.lastShot = best
+        ? { hit: typeof best === 'string' ? 'player' : 'enemy', dist: r2(bestD), part: bestPart }
+        : (wHits.length ? { hit: 'world', dist: r2(wDist) } : { hit: 'none' });
+
+      if (best) {
+        if (typeof best === 'string') {
+          /* remote player hit */
+          const dmg = bestPart === 'head' ? WPN.head : bestPart === 'limb' ? WPN.limb : WPN.body;
+          this.hitFeedback(bestPart === 'head');
+          if (this.netRole === 'host') this.damagePlayer(best, dmg, this.myId);
+          else this.net.send({ t: 'dmg', i: best, d: dmg, h: bestPart === 'head' ? 1 : 0 });
+          this.addEffect(this.bloodBurst(endPoint, bestPart === 'head' ? 10 : 6));
+        } else {
+          this.hitFeedback(bestPart === 'head');
+          if (this.isAuthority) this.damageEnemy(best, bestPart, this.myId);
+          else {
+            this.net.send({ t: 'ehit', i: best.id, part: bestPart });
+            if (bestPart === 'head' || true) this.addEffect(this.bloodBurst(endPoint, 5));
+          }
+        }
+      } else if (wHits.length) {
+        this.addEffect(this.sparkBurst(wPoint, wHits[0].face ? wHits[0].face.normal : V3(0, 1, 0)));
+      }
+
+      if (P.ammo === 0 && P.reserve > 0) this.reload();
+    }
+
+    reload() {
+      const P = this.P;
+      if (P.reloading || P.dead || this.state !== 'playing') return;
+      if (P.ammo >= WPN.mag || P.reserve <= 0) return;
+      P.reloading = true;
+      P.reloadT = WPN.reload;
+      this.vm.reload();
+      this.audio.reload();
+      $('ammoBox').classList.add('reloading');
+      $('ammoLab').textContent = '장전 중…';
+      this.vm.setADS(false);
+    }
+
+    updateAmmo() {
+      $('ammoNum').textContent = this.P.ammo;
+      $('ammoRes').textContent = '/' + this.P.reserve;
+    }
+
+    /* ============================================================
+       ENEMY AI
+       ============================================================ */
+    updateEnemies(dt) {
+      if (this.freezeAI) return;
+      if (!this.isAuthority) {
+        /* clients: smooth received positions */
+        for (const e of this.enemies.values()) {
+          e.pos.lerp(e.target, Math.min(1, dt * 12));
+          e.s.group.position.copy(e.pos);
+          e.s.group.rotation.y = e.yaw;
+          const sp = e.pos.distanceTo(e.target) * 12;
+          e.s.animate(dt, Math.min(sp, 4), true);
+        }
+        return;
+      }
+
+      const targets = this.allPlayerTargets();
+      for (const e of this.enemies.values()) {
+        if (!e.alive) {
+          e.deadT += dt;
+          e.s.animate(dt, 0, false);
+          if (e.deadT > 6) { this.scene.remove(e.s.group); this.enemies.delete(e.id); }
+          continue;
+        }
+        let tgt = null, tD = 1e9;
+        for (const t of targets) {
+          const d = e.pos.distanceTo(t.pos);
+          if (d < tD) { tD = d; tgt = t; }
+        }
+        if (!tgt) continue;
+        const dx = tgt.pos.x - e.pos.x, dz = tgt.pos.z - e.pos.z;
+        const dist = Math.hypot(dx, dz) || 0.001;
+        const wantYaw = Math.atan2(-dx, -dz);
+        e.yaw = U.angLerp(e.yaw, wantYaw, Math.min(1, dt * 5));
+        e.s.group.rotation.y = e.yaw;
+
+        /* movement */
+        const los = this.hasLOS(e.pos.clone().setY(e.pos.y + 1.5), tgt.pos.clone().setY(tgt.pos.y + 1.4));
+        let mvx = 0, mvz = 0;
+        const desired = 7.5;
+        if (dist > desired + 2 || !los) {
+          mvx = (dx / dist) * e.speed; mvz = (dz / dist) * e.speed;
+        } else if (dist < desired - 2.5) {
+          mvx = -(dx / dist) * e.speed * 0.7; mvz = -(dz / dist) * e.speed * 0.7;
+        }
+        e.strafe = U.damp(e.strafe, Math.sin(performance.now() * 0.0012 + e.phase) * (los ? 1 : 0), 3, dt);
+        mvx += (-dz / dist) * e.strafe * e.speed * 0.55;
+        mvz += (dx / dist) * e.strafe * e.speed * 0.55;
+
+        /* separation */
+        for (const o of this.enemies.values()) {
+          if (o === e || !o.alive) continue;
+          const ddx = e.pos.x - o.pos.x, ddz = e.pos.z - o.pos.z;
+          const d2 = Math.hypot(ddx, ddz);
+          if (d2 < 1.5 && d2 > 0.001) { mvx += (ddx / d2) * 2.2; mvz += (ddz / d2) * 2.2; }
+        }
+
+        this.moveActor(e, mvx, mvz, dt);
+        e.s.group.position.copy(e.pos);
+        e.s.animate(dt, Math.hypot(mvx, mvz), true);
+
+        /* shooting */
+        e.fireT -= dt;
+        if (los && dist < 40 && e.fireT <= 0) {
+          e.fireT = U.rand(1.1, 2.3);
+          e.s.muzzle();
+          this.audio.enemyShot();
+          if (tgt.isLocal) {
+            const chance = clamp(1.15 - dist / 45, 0.2, 0.85);
+            if (Math.random() < chance) {
+              const dmg = U.randInt(6, 12);
+              this.hurtLocal(dmg, e.pos);
+              if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: 'H', h: this.P.hp });
+            }
+          } else if (this.netRole === 'host' && tgt.id) {
+            const p = this.players.get(tgt.id);
+            if (p && !p.dead) {
+              const chance = clamp(1.1 - dist / 45, 0.15, 0.8);
+              if (Math.random() < chance) {
+                p.hp = Math.max(0, p.hp - U.randInt(6, 12));
+                this.net.broadcast({ t: 'hp', i: tgt.id, h: p.hp });
+                if (p.hp <= 0) this.playerDied(tgt.id, 'H');
+              }
+            }
+          }
+        }
+      }
+    }
+
+    allPlayerTargets() {
+      const out = [{ pos: this.P.pos, isLocal: true }];
+      if (this.netRole === 'host') {
+        for (const [id, p] of this.players) {
+          if (id === 'H' || p.dead) continue;
+          const st = (this.remoteState || {})[id];
+          if (st) out.push({ pos: V3(st.x, st.y, st.z), id });
+        }
+      }
+      return out;
+    }
+
+    hasLOS(a, b) {
+      const dir = b.clone().sub(a);
+      const dist = dir.length();
+      if (dist < 0.001) return true;
+      dir.normalize();
+      this.ray.set(a, dir);
+      this.ray.far = dist;
+      const hits = this.ray.intersectObjects(this.world.rayMeshes, false);
+      this.ray.far = 170;
+      if (!hits.length) return true;
+      return hits[0].distance > dist - 0.4;
+    }
+
+    moveActor(e, vx, vz, dt) {
+      const r = 0.34, stepH = 0.55;
+      e.pos.x += vx * dt;
+      for (const c of this.world.colliders) {
+        if (c.maxY <= e.pos.y + stepH || c.minY >= e.pos.y + 1.7) continue;
+        if (e.pos.x + r > c.minX && e.pos.x - r < c.maxX && e.pos.z + r > c.minZ && e.pos.z - r < c.maxZ) {
+          if (e.pos.x > (c.minX + c.maxX) / 2) e.pos.x = c.maxX + r; else e.pos.x = c.minX - r;
+        }
+      }
+      e.pos.z += vz * dt;
+      for (const c of this.world.colliders) {
+        if (c.maxY <= e.pos.y + stepH || c.minY >= e.pos.y + 1.7) continue;
+        if (e.pos.x + r > c.minX && e.pos.x - r < c.maxX && e.pos.z + r > c.minZ && e.pos.z - r < c.maxZ) {
+          if (e.pos.z > (c.minZ + c.maxZ) / 2) e.pos.z = c.maxZ + r; else e.pos.z = c.minZ - r;
+        }
+      }
+      /* ground */
+      let top = 0;
+      for (const c of this.world.colliders) {
+        if (e.pos.x + 0.3 > c.minX && e.pos.x - 0.3 < c.maxX && e.pos.z + 0.3 > c.minZ && e.pos.z - 0.3 < c.maxZ) {
+          if (c.maxY <= e.pos.y + 0.56 && c.maxY > top) top = c.maxY;
+        }
+      }
+      e.pos.y = damp(e.pos.y, top, 10, dt);
+    }
+
+    /* ============================================================
+       REMOTE PLAYER UPDATE
+       ============================================================ */
+    updateRemotes(dt) {
+      for (const [id, r] of this.remotes) {
+        if (!r.dead) {
+          r.pos.lerp(r.target, Math.min(1, dt * 11));
+          r.s.group.position.copy(r.pos);
+          r.yaw = U.angLerp(r.yaw, r.tyaw, Math.min(1, dt * 12));
+          r.s.group.rotation.y = r.yaw;
+          const d = r.pos.distanceTo(r.target);
+          r.s.animate(dt, Math.min(4.5, d * 11), true);
+          if (r.crouch) r.s.group.position.y = r.pos.y - 0.02;
+        } else {
+          r.s.animate(dt, 0, false);
+        }
+      }
+    }
+
+    /* ============================================================
+       EFFECTS
+       ============================================================ */
+    spawnTracer(a, b, color) {
+      const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+      const mat = new THREE.LineBasicMaterial({ color: color || 0xffd79a, transparent: true, opacity: 0.85 });
+      const line = new THREE.Line(geo, mat);
+      this.scene.add(line);
+      this.effects.push({ obj: line, life: 0.07, max: 0.07, kind: 'tracer' });
+    }
+
+    sparkBurst(point, normal) {
+      const n = normal || V3(0, 1, 0);
+      const p = point.clone().addScaledVector(n, 0.03);
+      const g = new THREE.Group();
+      for (let i = 0; i < 5; i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: U.tex.smoke(), color: 0xffd9a0, blending: THREE.AdditiveBlending,
+          transparent: true, depthWrite: false, opacity: 0.9
+        }));
+        s.position.copy(p);
+        s.scale.setScalar(U.rand(0.05, 0.12));
+        s.userData.v = V3(U.rand(-1.6, 1.6), U.rand(0.3, 2.2), U.rand(-1.6, 1.6));
+        g.add(s);
+      }
+      const hole = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12),
+        new THREE.MeshBasicMaterial({ map: U.tex.hole(), transparent: true, depthWrite: false }));
+      hole.position.copy(p);
+      hole.lookAt(p.clone().add(n));
+      g.add(hole);
+      this.scene.add(g);
+      this.effects.push({ obj: g, life: 0.55, max: 0.55, kind: 'spark' });
+      return g;
+    }
+
+    bloodBurst(point, n) {
+      const g = new THREE.Group();
+      for (let i = 0; i < (n || 6); i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: U.tex.smoke(), color: 0xa01818, transparent: true, depthWrite: false, opacity: 0.85
+        }));
+        s.position.copy(point);
+        s.scale.setScalar(U.rand(0.06, 0.16));
+        s.userData.v = V3(U.rand(-1.4, 1.4), U.rand(-0.2, 1.8), U.rand(-1.4, 1.4));
+        g.add(s);
+      }
+      this.scene.add(g);
+      this.effects.push({ obj: g, life: 0.42, max: 0.42, kind: 'blood' });
+      return g;
+    }
+
+    addEffect(obj) { return obj; }
+
+    updateEffects(dt) {
+      for (let i = this.effects.length - 1; i >= 0; i--) {
+        const e = this.effects[i];
+        e.life -= dt;
+        const k = Math.max(0, e.life / e.max);
+        if (e.kind === 'tracer') {
+          e.obj.material.opacity = k * 0.85;
+        } else {
+          e.obj.children.forEach(c => {
+            if (c.userData.v) {
+              c.userData.v.y -= 6 * dt;
+              c.position.addScaledVector(c.userData.v, dt);
+            }
+            if (c.material) c.material.opacity = k;
+            c.scale.multiplyScalar(1 + dt * 1.6);
+          });
+        }
+        if (e.life <= 0) {
+          this.scene.remove(e.obj);
+          e.obj.traverse(o => { if (o.material) o.material.dispose && o.material.dispose(); });
+          this.effects.splice(i, 1);
+        }
+      }
+    }
+
+    hitFeedback(head) {
+      const hm = $('hitmark');
+      hm.classList.add('on');
+      hm.classList.toggle('head', !!head);
+      clearTimeout(this._hitT);
+      this._hitT = setTimeout(() => hm.classList.remove('on'), 110);
+      if (head) this.audio.headshot(); else this.audio.hit();
+    }
+
+    showKillMark() {
+      const k = $('killmark');
+      k.classList.add('on');
+      clearTimeout(this._killT);
+      this._killT = setTimeout(() => k.classList.remove('on'), 650);
+    }
+
+    pushFeed(txt, cls) {
+      if (!txt) return;
+      const d = document.createElement('div');
+      if (cls) d.className = cls;
+      d.innerHTML = txt;
+      $('feed').prepend(d);
+      setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 400); }, 3600);
+      while ($('feed').children.length > 6) $('feed').lastChild.remove();
+    }
+
+    hurtLocal(dmg, fromPos) {
+      if (this.P.dead) return;
+      this.P.hp = Math.max(0, this.P.hp - dmg);
+      this.audio.hurt();
+      $('hurt').style.opacity = Math.min(0.85, 0.25 + dmg / 40);
+      clearTimeout(this._hurtT);
+      this._hurtT = setTimeout(() => { $('hurt').style.opacity = 0; }, 180);
+      if (this.settings.shake) this.shake = Math.min(0.4, this.shake + 0.16);
+      this.updateHP();
+      if (fromPos) {
+        const dx = fromPos.x - this.P.pos.x, dz = fromPos.z - this.P.pos.z;
+        const ang = Math.atan2(dx, -dz) - this.P.yaw;
+        const dir = $('dmgdir');
+        dir.style.transform = '';
+        dir.innerHTML = '<div style="position:absolute;inset:0;display:grid;place-items:center;transform:rotate(' +
+          (-ang) + 'rad);"><div style="width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:18px solid rgba(255,70,70,.9);margin-top:-140px"></div></div>';
+        setTimeout(() => { dir.innerHTML = ''; }, 550);
+      }
+      if (this.P.hp <= 0) {
+        this.localDied();
+        if (this.netRole === 'host') this.playerDied('H', null);
+      }
+    }
+
+    updateHP() {
+      $('hpNum').textContent = Math.max(0, Math.round(this.P.hp));
+      const f = $('hpFill');
+      f.style.width = Math.max(0, this.P.hp) + '%';
+      f.classList.toggle('low', this.P.hp <= 60 && this.P.hp > 30);
+      f.classList.toggle('crit', this.P.hp <= 30);
+    }
+
+    /* ============================================================
+       SCOREBOARD
+       ============================================================ */
+    renderScoreboard() {
+      const body = $('sbBody');
+      body.innerHTML = '';
+      const rows = [...this.players.entries()];
+      if (!rows.some(r => r[0] === this.myId)) rows.unshift([this.myId, { name: this.P.name, hp: this.P.hp, kills: this.P.kills, deaths: this.P.deaths }]);
+      rows.sort((a, b) => (b[1].kills || 0) - (a[1].kills || 0));
+      for (const [id, p] of rows) {
+        const tr = document.createElement('tr');
+        if (id === this.myId) tr.className = 'me';
+        tr.innerHTML = '<td>' + escapeHtml(p.name || '?') + (id === this.myId ? ' (나)' : '') + '</td>' +
+          '<td>' + (p.kills || 0) + '</td><td>' + (p.deaths || 0) + '</td>' +
+          '<td>' + (id === this.myId ? Math.max(0, Math.round(this.P.hp)) : (p.dead ? 0 : (p.hp ?? 100))) + '</td>';
+        body.appendChild(tr);
+      }
+      $('sbFoot').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격 가능' :
+        this.mode === 'solo' ? '싱글 웨이브' : '협동 웨이브';
+    }
+    updateScoreboard(list) {
+      list.forEach(p => {
+        const r = this.players.get(p.i);
+        if (r) { r.kills = p.k; r.deaths = p.d; }
+      });
+    }
+
+    /* ============================================================
+       LOOP
+       ============================================================ */
+    resize() {
+      const w = window.innerWidth, h = window.innerHeight;
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.vm.resize(w / h);
+      if (U.isTouch() && h > w * 1.15 && this.state === 'menu') {
+        $('rotate').classList.add('on');
+      } else {
+        $('rotate').classList.remove('on');
+      }
+    }
+
+    loop() {
+      requestAnimationFrame(this.loop);
+      const dt = Math.min(0.05, this.clock.getDelta());
+      this.update(dt);
+      this.render();
+
+      this.frameCount++;
+      this.fpsT += dt;
+      if (this.fpsT > 0.7) {
+        this.lastFps = this.frameCount / this.fpsT;
+        this.frameCount = 0; this.fpsT = 0;
+        if (this.state === 'playing') {
+          $('fpsNum') && ($('fpsNum').textContent = Math.round(this.lastFps));
+          if (this.lastFps < 42) {
+            this.lowQualityT += 0.7;
+            if (this.lowQualityT > 2.5 && this.qualityStep < 2) {
+              this.qualityStep++;
+              this.lowQualityT = 0;
+              const pr = this.qualityStep === 1 ? 1.0 : 0.8;
+              this.renderer.setPixelRatio(pr);
+              this.resize();
+            }
+          } else this.lowQualityT = 0;
+        }
+      }
+    }
+
+    update(dt) {
+      if (this.state === 'menu' || this.state === 'settings') {
+        this.renderMenuScene(dt);
+        return;
+      }
+      if (this.state === 'lobby' || this.state === 'mp') { this.renderMenuScene(dt); return; }
+      if (this.state === 'paused') {
+        this.vm.update(dt, 0, 0, 0);
+        return;
+      }
+      if (this.state === 'over') { this.updateEffects(dt); return; }
+
+      /* playing */
+      this.updatePlayer(dt);
+      this.updateEnemies(dt);
+      this.updateRemotes(dt);
+      this.updateWaves(dt);
+      this.updateEffects(dt);
+      this.onSnapshotTick(dt);
+      this.vm.update(dt, Math.min(1, Math.hypot(this.P.vel.x, this.P.vel.z) / 4.0), this.mouseDX || 0, this.mouseDY || 0);
+      this.mouseDX = 0; this.mouseDY = 0;
+
+      if (performance.now() - this.lastHud > 100) {
+        this.lastHud = performance.now();
+        this.updateHP();
+        this.updateAmmo();
+        if (this.P.reloading) {
+          $('ammoLab').textContent = '장전 중… ' + Math.max(0, this.P.reloadT).toFixed(1) + 's';
+        } else if (this.P.ammo <= 6) {
+          $('ammoLab').textContent = this.P.ammo === 0 ? '탄창 비었음 · R' : '탄약 부족';
+        } else {
+          $('ammoLab').textContent = '5.56×45mm · 장전됨';
+        }
+        if (this.mode === 'dm') {
+          $('teamB').textContent = this.P.kills;
+          let best = 0;
+          for (const [id, p] of this.players) if (id !== this.myId) best = Math.max(best, p.kills || 0);
+          $('teamR').textContent = best;
+        }
+      }
+    }
+
+    renderMenuScene(dt) {
+      /* slow orbit over the map behind the menu */
+      const t = performance.now() * 0.00006;
+      const r = 26;
+      this.camera.position.set(Math.sin(t) * r, 12 + Math.sin(t * 3) * 1.2, 18 + Math.cos(t) * r);
+      this.camera.lookAt(0, 2.2, 2);
+      this.vm.update(dt, 0, 0, 0);
+      this.camera.fov = 60; this.camera.updateProjectionMatrix();
+    }
+
+    render() {
+      this.renderer.clear();
+      this.renderer.render(this.scene, this.camera);
+      if (this.state === 'playing' || this.state === 'paused' || this.state === 'over') {
+        this.renderer.clearDepth();
+        this.renderer.render(this.vm.scene, this.vm.camera);
+      }
+    }
+  }
+
+  function r2(n) { return Math.round(n * 100) / 100; }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  /* ============================================================
+     BOOT
+     ============================================================ */
+  function boot() {
+    if (!window.THREE) {
+      document.getElementById('bootTxt').textContent = 'Three.js를 불러오지 못했어 · 인터넷 연결 확인';
+      return;
+    }
+    const game = new Game();
+    window.__lsf = {
+      game,
+      state: () => ({
+        state: game.state, mode: game.mode, role: game.netRole, myId: game.myId,
+        hp: Math.round(game.P.hp), ammo: game.P.ammo, reserve: game.P.reserve,
+        ads: game.P.ads, pos: [r2(game.P.pos.x), r2(game.P.pos.y), r2(game.P.pos.z)],
+        yaw: r2(game.P.yaw), pitch: r2(game.P.pitch), dead: game.P.dead,
+        enemies: game.enemies.size, wave: game.wave, score: game.score,
+        kills: game.P.kills, deaths: game.P.deaths,
+        players: [...game.players.entries()].map(([i, p]) => ({ i, n: p.name, k: p.kills, d: p.deaths })),
+        fps: Math.round(game.lastFps), room: game.net.code
+      }),
+      ads: (on) => { game.input.ads = !!on; },
+      snapADS: (on) => {
+        game.input.ads = !!on;
+        game.vm.lock = on ? 1 : 0;
+        game.vm.ads = on ? 1 : 0; game.vm.adsTarget = on ? 1 : 0;
+        game.vm.gun.position.set(game.vm.adsPos.x, game.vm.adsPos.y, game.vm.adsPos.z);
+        game.vm.gun.rotation.set(0, 0, 0);
+        game.camera.fov = on ? 44 : 63; game.camera.updateProjectionMatrix();
+        game.P.ads = !!on;
+        game.vm.scene.updateMatrixWorld(true);
+      },
+      fire: () => game.fire(),
+      reload: () => game.reload(),
+      startSolo: () => game.startSolo(),
+      spawnEnemy: (x, y, z) => game.makeEnemy(V3(x, y, z)),
+      look: (yaw, pitch) => { game.P.yaw = yaw; game.P.pitch = pitch; },
+      teleport: (x, y, z) => { game.P.pos.set(x, y, z); game.P.vel.set(0, 0, 0); },
+      dot: () => {
+        const w = window.innerWidth, h = window.innerHeight;
+        return game.vm.dotScreen(w, h);
+      },
+      vm: () => game.vm,
+      setQuality: (p) => { game.renderer.setPixelRatio(p); game.resize(); },
+      debugEnemy: () => { const e = game.makeEnemy(V3(0, 0, 10)); return e.id; },
+      freeze: (on) => { game.freezeAI = !!on; },
+      tick: (n, dt) => { n = n || 1; dt = dt || 0.05; for (let i = 0; i < n; i++) game.update(dt); game.render(); },
+      lastShot: () => game.lastShot,
+      enemies: () => [...game.enemies.values()].map(e => ({ id: e.id, hp: e.hp, alive: e.alive, pos: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)] })),
+      invuln: (on) => { game.P.hp = 100; }
+    };
+    window.__lsfReady = true;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
