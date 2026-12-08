@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=188">
+<link rel="stylesheet" href="css/style.css?v=189">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -88,6 +88,7 @@
         <button class="dev-btn" id="devSpawnMed" type="button">+힐 템</button>
         <button class="dev-btn" id="devSpawnStam" type="button">+드링크</button>
         <button class="dev-btn" id="devClearEnemies" type="button">적 정리</button>
+        <button class="dev-btn" id="devCmdBtn" type="button">⌨ 명령어</button>
       </div>
     </div>
   </div>
@@ -107,7 +108,7 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <span class="ver" id="verTag">ALPHA v1.6.8</span>
+      <span class="ver" id="verTag">ALPHA v1.6.9</span>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-split">
@@ -145,6 +146,12 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.6.9</div>
+          <ul>
+            <li>버전 태그 터치 반응 개선 및 전체화면·앱 모드 호환성 보완</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.6.8</div>
           <ul>
@@ -479,12 +486,41 @@
 
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=188"></script>
-<script src="js/world.js?v=188"></script>
-<script src="js/soldier.js?v=188"></script>
-<script src="js/viewmodel.js?v=188"></script>
-<script src="js/net.js?v=188"></script>
-<script src="js/game.js?v=188"></script>
+  <!-- ============ DEV PIN MODAL ============ -->
+  <section class="screen" id="devPinModal" style="z-index:60">
+    <div class="panel" style="max-width:300px;text-align:center">
+      <header><h2>🛠 개발자 모드</h2><button class="x" id="devPinX" type="button">✕</button></header>
+      <p style="font-size:12px;color:var(--dim);margin:6px 0 12px">개발자 암호를 입력해 주세요</p>
+      <input type="password" inputmode="numeric" maxlength="6" id="devPinInput" placeholder="••••" style="width:100%;text-align:center;font-size:18px;letter-spacing:.3em;padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:12px">
+      <div style="display:flex;gap:8px">
+        <button class="go alt" id="devPinCancel" type="button" style="flex:1">취소</button>
+        <button class="go" id="devPinOk" type="button" style="flex:1">확인</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DEV COMMAND MODAL ============ -->
+  <section class="screen" id="devCmdModal" style="z-index:60">
+    <div class="panel" style="max-width:340px">
+      <header><h2>⌨ 데브 명령어</h2><button class="x" id="devCmdX" type="button">✕</button></header>
+      <p style="font-size:11px;color:var(--dim);margin:4px 0 10px;line-height:1.45">
+        spawn [수] · wave [수] · hp [수] · stam [수]<br>
+        god · ammo · freeze · heal · drink · clear
+      </p>
+      <input type="text" id="devCmdInput" placeholder="명령어 입력 (예: spawn 5)" style="width:100%;font-family:var(--mono);font-size:13px;padding:9px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:10px">
+      <div style="display:flex;gap:8px">
+        <button class="go alt" id="devCmdCancel" type="button" style="flex:1">닫기</button>
+        <button class="go" id="devCmdRun" type="button" style="flex:1">실행</button>
+      </div>
+    </div>
+  </section>
+
+<script src="js/util.js?v=189"></script>
+<script src="js/world.js?v=189"></script>
+<script src="js/soldier.js?v=189"></script>
+<script src="js/viewmodel.js?v=189"></script>
+<script src="js/net.js?v=189"></script>
+<script src="js/game.js?v=189"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

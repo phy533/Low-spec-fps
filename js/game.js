@@ -114,7 +114,7 @@
 
       $('bootFill').style.width = '100%';
       setTimeout(() => $('boot').classList.add('done'), 220);
-      const VER = 'ALPHA v1.6.8';
+      const VER = 'ALPHA v1.6.9';
       $('verTag').textContent = VER;
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -134,9 +134,10 @@
       const vt = $('verTag');
       if (vt) {
         vt.style.cursor = 'pointer';
-        vt.addEventListener('click', () => {
+        vt.addEventListener('pointerup', (e) => {
+          e.stopPropagation();
           const now = performance.now();
-          if (now - this._devTapT > 2200) this._devTapN = 0;
+          if (now - this._devTapT > 2500) this._devTapN = 0;
           this._devTapT = now;
           this._devTapN++;
           if (this._devTapN >= 5) {
@@ -145,18 +146,36 @@
               this.showScreen('modeSelect');
               return;
             }
-            const pw = prompt('개발자 암호 입력:');
-            if (pw === '5968') {
-              this.devUnlocked = true;
-              localStorage.setItem('lsfps_dev', '1');
-              if ($('btnSandbox')) $('btnSandbox').classList.remove('hidden');
-              this.audio.kill();
-              alert('🛠 개발자 샌드박스 모드가 열렸어요!');
-              this.showScreen('modeSelect');
+            const m = $('devPinModal');
+            const inp = $('devPinInput');
+            if (m && inp) {
+              inp.value = '';
+              m.classList.add('on');
+              setTimeout(() => inp.focus(), 60);
             }
           }
         });
       }
+      const closeDevPin = () => { if ($('devPinModal')) $('devPinModal').classList.remove('on'); };
+      const submitDevPin = () => {
+        const inp = $('devPinInput');
+        if (!inp) return;
+        if (inp.value.trim() === '5968') {
+          this.devUnlocked = true;
+          localStorage.setItem('lsfps_dev', '1');
+          if ($('btnSandbox')) $('btnSandbox').classList.remove('hidden');
+          this.audio.kill();
+          closeDevPin();
+          this.showScreen('modeSelect');
+        } else {
+          inp.value = '';
+          inp.placeholder = '틀림';
+        }
+      };
+      if ($('devPinOk')) $('devPinOk').addEventListener('click', submitDevPin);
+      if ($('devPinCancel')) $('devPinCancel').addEventListener('click', closeDevPin);
+      if ($('devPinX')) $('devPinX').addEventListener('click', closeDevPin);
+      if ($('devPinInput')) $('devPinInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitDevPin(); });
 
       this.clock = new THREE.Clock();
       this.snapshotT = 0;
@@ -297,6 +316,22 @@
         this.spawnMedkitAt(p, 'stam');
         this.pushFeed('에너지 드링크 스폰', 'wave');
       });
+      go('devCmdBtn', () => {
+        const m = $('devCmdModal'), inp = $('devCmdInput');
+        if (m && inp) { inp.value = ''; m.classList.add('on'); setTimeout(() => inp.focus(), 60); }
+      });
+      const closeDevCmd = () => { if ($('devCmdModal')) $('devCmdModal').classList.remove('on'); };
+      const runDevCmd = () => {
+        const inp = $('devCmdInput');
+        if (!inp) return;
+        const raw = inp.value.trim();
+        if (raw) this.execDevCmd(raw);
+        closeDevCmd();
+      };
+      if ($('devCmdRun')) $('devCmdRun').addEventListener('click', runDevCmd);
+      if ($('devCmdCancel')) $('devCmdCancel').addEventListener('click', closeDevCmd);
+      if ($('devCmdX')) $('devCmdX').addEventListener('click', closeDevCmd);
+      if ($('devCmdInput')) $('devCmdInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runDevCmd(); });
       go('devClearEnemies', () => {
         for (const e of this.enemies.values()) this.scene.remove(e.s.group);
         this.enemies.clear();
@@ -901,6 +936,56 @@
       if (inf) { inf.textContent = '무한탄 ' + (this.devOpts.infAmmo ? 'ON' : 'OFF'); inf.classList.toggle('on', this.devOpts.infAmmo); }
       if (ist) { ist.textContent = '기력무한 ' + (this.devOpts.infStam ? 'ON' : 'OFF'); ist.classList.toggle('on', this.devOpts.infStam); }
       if (frz) { frz.textContent = 'AI정지 ' + (this.devOpts.freezeAi ? 'ON' : 'OFF'); frz.classList.toggle('on', this.devOpts.freezeAi); }
+    }
+
+    execDevCmd(raw) {
+      const parts = raw.replace(/^\//, '').trim().split(/\s+/);
+      const cmd = (parts[0] || '').toLowerCase();
+      const arg = Number(parts[1]);
+      if (cmd === 'spawn') {
+        const n = clamp(isNaN(arg) ? 1 : Math.round(arg), 1, 20);
+        for (let i = 0; i < n; i++) this.makeEnemy(this.world.randomSpawn(10, this.P.pos));
+        this.pushFeed('적 ' + n + '명 스폰', 'wave');
+      } else if (cmd === 'wave' && !isNaN(arg)) {
+        this.wave = clamp(Math.round(arg), 1, 99);
+        $('waveNum').textContent = this.wave;
+        this.pushFeed('WAVE ' + this.wave + ' 설정', 'wave');
+      } else if (cmd === 'hp' && !isNaN(arg)) {
+        this.P.hp = clamp(arg, 1, 100);
+        this.pushFeed('체력 ' + Math.round(this.P.hp), 'wave');
+      } else if ((cmd === 'stam' || cmd === 'stamina') && !isNaN(arg)) {
+        this.P.stamina = clamp(arg, 0, 100);
+        this.pushFeed('기력 ' + Math.round(this.P.stamina), 'wave');
+      } else if (cmd === 'god') {
+        this.devOpts.god = !this.devOpts.god;
+        if (this.devOpts.god) this.P.hp = 100;
+        this.syncDevUI();
+      } else if (cmd === 'ammo') {
+        this.devOpts.infAmmo = !this.devOpts.infAmmo;
+        this.syncDevUI(); this.updateAmmo();
+      } else if (cmd === 'stam' || cmd === 'stamina') {
+        this.devOpts.infStam = !this.devOpts.infStam;
+        if (this.devOpts.infStam) this.P.stamina = 100;
+        this.syncDevUI();
+      } else if (cmd === 'freeze') {
+        this.devOpts.freezeAi = !this.devOpts.freezeAi;
+        this.freezeAI = this.devOpts.freezeAi;
+        this.syncDevUI();
+      } else if (cmd === 'heal' || cmd === 'med') {
+        const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
+        this.spawnMedkitAt(this.P.pos.clone().addScaledVector(fwd, 3.2), 'heal');
+        this.pushFeed('힐 템 스폰', 'wave');
+      } else if (cmd === 'drink') {
+        const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
+        this.spawnMedkitAt(this.P.pos.clone().addScaledVector(fwd, 3.2), 'stam');
+        this.pushFeed('에너지 드링크 스폰', 'wave');
+      } else if (cmd === 'clear') {
+        for (const e of this.enemies) this.scene.remove(e.s.root);
+        this.enemies = [];
+        this.pushFeed('적 전체 정리', 'wave');
+      } else {
+        this.pushFeed('알 수 없는 명령어: ' + cmd, 'wave');
+      }
     }
 
     startSolo() {
