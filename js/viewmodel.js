@@ -334,7 +334,7 @@
 
       /* ---- 3-stage reload animation (1: pull mag out, 2: insert new mag, 3: slap bolt catch) ---- */
       let rlX = 0, rlY = 0, rlZ = 0, rlRx = 0, rlRy = 0, rlRz = 0;
-      let magY = 0, magZ = 0, magVis = true, boltIn = 0;
+      let magY = 0, magZ = 0, magVis = true, boltIn = 0, handRoll = 0;
       const handTarget = this._tmpA.copy(this.handLRest);
 
       if (this.reloadT >= 0) {
@@ -342,45 +342,50 @@
         const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
         const sstep = (t) => t * t * (3 - 2 * t);
 
-        // tilt gun sideways so magwell & bolt catch are clearly visible
-        const tilt = Math.sin(Math.PI * Math.min(1, p / 0.92));
-        rlX = -0.03 * tilt;
-        rlY = -0.025 * tilt;
-        rlRx = 0.20 * tilt;
-        rlRy = 0.14 * tilt;
-        rlRz = -0.34 * tilt;
+        // tilt gun so left receiver & bolt catch face the camera cleanly
+        const tilt = Math.sin(Math.PI * Math.min(1, p / 0.94));
+        rlX = -0.025 * tilt;
+        rlY = -0.015 * tilt;
+        rlRx = 0.16 * tilt;
+        rlRy = 0.24 * tilt;
+        rlRz = -0.22 * tilt;
 
-        if (p < 0.34) {
+        if (p < 0.35) {
           // Stage 1: left hand reaches mag, pulls old mag down & out
-          const k = sstep(p / 0.34);
-          const pull = Math.max(0, (p - 0.12) / 0.22);
-          handTarget.set(U.lerp(0, -0.02, k), U.lerp(-0.046, -0.17 - pull * 0.18, k), U.lerp(-0.50, -0.27, k));
-          magY = -pull * 0.26;
+          const k = sstep(p / 0.35);
+          const pull = Math.max(0, (p - 0.14) / 0.21);
+          handTarget.set(U.lerp(0, -0.018, k), U.lerp(-0.046, -0.175 - pull * 0.20, k), U.lerp(-0.50, -0.27, k));
+          magY = -pull * 0.28;
           magZ = -pull * 0.03;
-          magVis = p < 0.31;
-        } else if (p < 0.68) {
+          magVis = p < 0.32;
+        } else if (p < 0.70) {
           // Stage 2: bring fresh mag up & seat into magwell
-          const k = sstep((p - 0.34) / 0.34);
-          magVis = p > 0.38;
-          const seat = Math.max(0, 1 - k * 1.12);
-          magY = -seat * 0.26;
+          const k = sstep((p - 0.35) / 0.35);
+          magVis = p > 0.40;
+          const seat = Math.max(0, 1 - k * 1.08);
+          magY = -seat * 0.28;
           magZ = -seat * 0.03;
-          handTarget.set(U.lerp(-0.02, -0.015, k), -0.17 - seat * 0.18, -0.27);
-          if (p > 0.63) { rlY += 0.012 * Math.sin(((p - 0.63) / 0.05) * Math.PI); }
-        } else if (p < 0.88) {
-          // Stage 3: left hand moves up to left receiver & presses bolt catch!
-          const k = (p - 0.68) / 0.20;
-          const slap = Math.sin(Math.PI * k);
-          handTarget.set(U.lerp(-0.015, -0.068, Math.min(1, k * 1.6)) + slap * 0.018, U.lerp(-0.17, -0.005, Math.min(1, k * 1.5)), U.lerp(-0.27, -0.215, Math.min(1, k * 1.5)));
-          if (k > 0.38 && k < 0.72) {
-            boltIn = Math.sin(((k - 0.38) / 0.34) * Math.PI);
-            rlRz += 0.06 * boltIn;
-            rlZ += 0.012 * boltIn;
-          }
+          handTarget.set(-0.018, -0.175 - seat * 0.20, -0.27);
+          if (p > 0.65) { rlY += 0.012 * Math.sin(((p - 0.65) / 0.05) * Math.PI); }
+        } else if (p < 0.90) {
+          // Stage 3: left hand swings up to bolt catch & presses inward with flat palm
+          const k = (p - 0.70) / 0.20;
+          const reach = sstep(Math.min(1, k * 2.2));
+          const slap = k > 0.35 && k < 0.78 ? Math.sin(((k - 0.35) / 0.43) * Math.PI) : 0;
+          handTarget.set(
+            U.lerp(-0.018, -0.072, reach) + slap * 0.022,
+            U.lerp(-0.175, 0.002, reach),
+            U.lerp(-0.27, -0.215, reach)
+          );
+          handRoll = -0.85 * reach;
+          boltIn = slap;
+          rlRz += 0.06 * slap;
+          rlZ += 0.012 * slap;
         } else {
-          // Return left hand back to handguard
-          const k = sstep((p - 0.88) / 0.12);
-          handTarget.set(U.lerp(-0.068, 0, k), U.lerp(-0.005, -0.046, k), U.lerp(-0.215, -0.50, k));
+          // Return left hand smoothly to handguard
+          const k = sstep((p - 0.90) / 0.10);
+          handTarget.set(U.lerp(-0.072, 0, k), U.lerp(0.002, -0.046, k), U.lerp(-0.215, -0.50, k));
+          handRoll = -0.85 * (1 - k);
         }
         if (this.reloadT >= this.reloadDur) this.reloadT = -1;
       }
@@ -414,6 +419,7 @@
       if (this.boltCatch) this.boltCatch.position.x = -0.028 + boltIn * 0.0045;
       if (this.handL && this.armLSeg) {
         this.handL.position.copy(handTarget);
+        this.handL.rotation.z = handRoll;
         const w = this._tmpB.set(handTarget.x - 0.014, handTarget.y - 0.006, handTarget.z + 0.01);
         const updateSeg = (seg, startVec, endVec) => {
           const dir = this._tmpDir.subVectors(endVec, startVec);

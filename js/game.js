@@ -7,7 +7,7 @@
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const clamp = U.clamp, lerp = U.lerp, damp = U.damp;
 
-  const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.05, body: 34, head: 100, limb: 18 };
+  const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.65, body: 34, head: 100, limb: 18 };
   const ROOM_CHARS = '0123456789';
 
   class Game {

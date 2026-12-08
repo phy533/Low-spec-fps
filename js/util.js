@@ -282,12 +282,23 @@ window.LSF = window.LSF || {};
       g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
       o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
     }
-    shot() { this._noise(0.16, 0.5, 'lowpass', 3200, 0.8, 240); this._tone(150, 50, 0.1, 0.22, 'square'); }
-    enemyShot() { this._noise(0.13, 0.20, 'bandpass', 1800, 1.2, 300); }
+    shot() {
+      this._noise(0.18, 0.72, 'bandpass', 1800, 0.7, 260);
+      this._noise(0.055, 0.55, 'highpass', 2400, 0.9, 900);
+      this._tone(135, 38, 0.11, 0.34, 'sawtooth');
+    }
+    enemyShot() { this._noise(0.14, 0.24, 'bandpass', 1700, 1.1, 280); }
     hit() { this._tone(1400, 1000, 0.05, 0.12, 'square'); }
     headshot() { this._tone(2200, 1500, 0.09, 0.16, 'sawtooth'); }
     kill() { this._tone(700, 1400, 0.12, 0.13, 'triangle'); }
-    reload() { this._tone(220, 160, 0.05, 0.12, 'square'); setTimeout(() => this._tone(320, 200, 0.06, 0.1, 'square'), 260); }
+    reload() {
+      // 1) 380ms: mag release click & pull out
+      setTimeout(() => { this._tone(480, 220, 0.045, 0.14, 'triangle'); this._noise(0.11, 0.16, 'bandpass', 1400, 1.4, 700); }, 380);
+      // 2) 1650ms: insert & seat new mag
+      setTimeout(() => { this._tone(180, 85, 0.08, 0.22, 'triangle'); this._noise(0.06, 0.22, 'bandpass', 2100, 1.6, 1100); }, 1650);
+      // 3) 2120ms: bolt catch slap + bolt slam forward
+      setTimeout(() => { this._tone(520, 190, 0.06, 0.20, 'square'); this._noise(0.075, 0.28, 'highpass', 1900, 1.2, 850); }, 2120);
+    }
     hurt() { this._noise(0.22, 0.3, 'lowpass', 700, 1, 120); }
     empty() { this._tone(900, 500, 0.03, 0.08, 'square'); }
     ui() { this._tone(600, 900, 0.05, 0.06, 'triangle'); }
