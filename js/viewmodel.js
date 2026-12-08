@@ -255,18 +255,24 @@
       // Palm + knuckle guard on outer-left side so fingers clearly wrap over the handguard
       handL.add(mesh(new THREE.BoxGeometry(0.034, 0.046, 0.072), palmMat, -0.010, -0.008, 0.004));
       handL.add(mesh(new THREE.BoxGeometry(0.016, 0.020, 0.068), knuckleMat, -0.022, 0.010, 0.004));
-      // 4 articulated fingers wrapping over top/side of handguard (clearly visible!)
+      // 4 articulated fingers with nested knuckle + mid-joint pivots (unfold cleanly!)
       this.fingersL = [];
       for (let i = 0; i < 4; i++) {
         const fg = new THREE.Group();
         fg.position.set(-0.008, 0.014, -0.025 + i * 0.017);
-        const prox = mesh(new THREE.CylinderGeometry(0.0072, 0.0078, 0.034, 8), fingerMat, 0.014, 0.012, 0);
-        prox.rotation.z = -1.05;
-        fg.add(prox);
-        const dist = mesh(new THREE.CylinderGeometry(0.0062, 0.0070, 0.030, 8), knuckleMat, 0.032, 0.014, 0);
-        dist.rotation.z = -1.75;
-        fg.add(dist);
-        fg.userData.dist = dist;
+        const proxPivot = new THREE.Group();
+        proxPivot.rotation.z = -0.95;
+        const prox = mesh(new THREE.CylinderGeometry(0.0072, 0.0078, 0.034, 8), fingerMat, 0, 0.017, 0);
+        proxPivot.add(prox);
+        const distPivot = new THREE.Group();
+        distPivot.position.set(0, 0.032, 0);
+        distPivot.rotation.z = -0.85;
+        const dist = mesh(new THREE.CylinderGeometry(0.0062, 0.0070, 0.032, 8), knuckleMat, 0, 0.016, 0);
+        distPivot.add(dist);
+        proxPivot.add(distPivot);
+        fg.add(proxPivot);
+        fg.userData.prox = proxPivot;
+        fg.userData.dist = distPivot;
         handL.add(fg);
         this.fingersL.push(fg);
       }
@@ -484,8 +490,8 @@
         }
         for (let i = 0; i < this.fingersL.length; i++) {
           const fg = this.fingersL[i];
-          fg.rotation.z = flat * 0.55;
-          if (fg.userData.dist) fg.userData.dist.rotation.z = U.lerp(-1.75, -0.55, flat);
+          if (fg.userData.prox) fg.userData.prox.rotation.z = U.lerp(-0.95, 0.05, flat);
+          if (fg.userData.dist) fg.userData.dist.rotation.z = U.lerp(-0.85, 0.02, flat);
         }
       }
 
