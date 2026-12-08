@@ -162,7 +162,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #waveBanner b{display:block;font-size:clamp(24px,5vw,38px);font-weight:900;letter-spacing:.08em;color:#fff;
   text-shadow:0 2px 18px rgba(255,194,71,.5),0 2px 8px rgba(0,0,0,.9)}
 .hud-top{position:absolute;top:calc(8px + var(--safeT));left:calc(12px + var(--safeL));right:calc(12px + var(--safeR));
-  display:flex;align-items:flex-start;gap:12px}
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .hud-left{width:148px}
 .bar-wrap{background:rgba(8,10,13,.55);border:1px solid rgba(255,255,255,.09);padding:4px 6px}
 .bar-lab{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.1em;color:var(--dim);margin-bottom:2px}
@@ -174,7 +174,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .chips{display:flex;gap:6px;margin-top:6px}
 .chip{font-size:9px;letter-spacing:.08em;color:var(--dim);border:1px solid rgba(255,255,255,.12);padding:2px 6px;background:rgba(0,0,0,.35)}
 .chip.net{color:var(--blue);border-color:rgba(95,200,255,.35)}
-.hud-mid{flex:1;display:flex;justify-content:center;gap:10px}
+.hud-mid{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;justify-content:center;gap:10px}
 .wavebox,.scorebox,.matchbox{text-align:center;min-width:76px;background:rgba(8,10,13,.5);
   border:1px solid rgba(255,255,255,.08);padding:4px 10px 5px}
 .wavebox small,.scorebox small,.matchbox small{display:block;font-size:8.5px;letter-spacing:.18em;color:var(--dim2)}
