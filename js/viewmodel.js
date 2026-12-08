@@ -412,17 +412,18 @@
           magZ = -pull * 0.03;
           magVis = p < 0.32;
         } else if (p < 0.68) {
-          // Stage 2: bring fresh mag up, seat by p=0.56, then pause/hold before bolt catch
+          // Stage 2: bring fresh mag up, seat smoothly by p=0.56, then gentle settle before bolt catch
           const k = sstep(Math.min(1, (p - 0.35) / 0.21));
           magVis = p > 0.39;
           const seat = Math.max(0, 1 - k);
+          const settle = p > 0.56 ? Math.sin(((p - 0.56) / 0.12) * Math.PI) : 0;
           magY = -seat * 0.28;
           magZ = -seat * 0.03;
-          armX = -0.016;
-          armY = -0.175 - seat * 0.20;
-          armZ = -0.27;
-          armRy = -0.18;
-          if (p >= 0.54 && p < 0.60) { rlY += 0.012 * Math.sin(((p - 0.54) / 0.06) * Math.PI); }
+          armX = -0.016 - settle * 0.003;
+          armY = -0.175 - seat * 0.20 + settle * 0.008;
+          armZ = -0.27 + settle * 0.006;
+          armRy = -0.18 + settle * 0.015;
+          if (p >= 0.53 && p < 0.61) { rlY += 0.011 * Math.sin(((p - 0.53) / 0.08) * Math.PI); }
         } else if (p < 0.90) {
           // Stage 3: rigid left arm moves to bolt catch & presses inward (zero wrist bend!)
           const k = (p - 0.68) / 0.22;
@@ -480,16 +481,16 @@
         this.leftArmGroup.rotation.set(armRx, armRy, armRz);
       }
       if (this.fingersL) {
-        // Extend fingers straight out & rotate wrist 180° with a clear hold on the bolt catch
+        // Extend fingers & rotate wrist 180° with smooth follow-through (never dead-frozen)
         let flat = 0;
         if (this.reloadT >= 0) {
           const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
           if (p >= 0.66 && p < 0.75) {
-            flat = U.smooth((p - 0.66) / 0.09);
+            flat = 0.94 * U.smooth((p - 0.66) / 0.09);
           } else if (p >= 0.75 && p < 0.87) {
-            flat = 1.0; // hold palm/fingers on bolt catch
-          } else if (p >= 0.87 && p < 0.97) {
-            flat = 1.0 - U.smooth((p - 0.87) / 0.10);
+            flat = 0.94 + 0.06 * Math.sin(((p - 0.75) / 0.12) * Math.PI);
+          } else if (p >= 0.87 && p < 0.98) {
+            flat = 0.94 * (1.0 - U.smooth((p - 0.87) / 0.11));
           }
         }
         if (this.handL) {
