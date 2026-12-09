@@ -70,6 +70,7 @@
     url: URL_BASE,
     session: function () { return session; },
     signedIn: function () { return !!(session && session.username && session.token); },
+    isLoggedIn: function () { return DB.signedIn(); },
     username: function () { return session ? session.username : ''; },
     clear: function () { saveSession(null); },
 
@@ -107,6 +108,11 @@
     claimMail: function (id) {
       if (!session) return Promise.resolve({ ok: false, error: '로그인 안 됨', needLogin: true });
       return rpc('fps_claim_mail', { p_username: session.username, p_token: session.token, p_mail_id: Number(id) || 0 });
+    },
+
+    /* 개발자 모드 전용 — 관리자 우편 비번을 서버에서 확인만 한다(비번은 코드에 두지 않음) */
+    verifyAdminMailPin: function (pin) {
+      return rpc('fps_admin_verify_mail_pin', { p_pin: String(pin || '') });
     },
 
     /* 개발자 모드 전용 — 관리자 PIN이 서버에서 검증된다 */

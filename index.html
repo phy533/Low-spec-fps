@@ -248,7 +248,7 @@
           <div class="log-ver">ALPHA v1.8.2</div>
           <ul>
             <li>👤 <b>계정(아이디·비밀번호)</b> 추가 — 메인 화면 [계정]에서 <b>회원가입 · 로그인</b>만 하면 돼 (구글 로그인 없음). 로그인하면 <b>코인 · 스킨 · 출석 · 처치 기록 · 닉네임</b>이 서버에 저장돼서 <b>폰을 바꾸거나 앱을 지워도 그대로</b> 이어져</li>
-            <li>로그인 안 해도 예전처럼 그냥 플레이 가능 — 첫 회원가입 때 <b>기기에 있던 코인·출석·전적이 그대로 계정으로 넘어가</b></li>
+            <li>로그인 후 플레이 — 계정(아이디·비밀번호)으로 로그인하면 시작할 수 있고, 첫 회원가입 때 <b>기기에 있던 코인·출석·전적이 그대로 계정으로 넘어가</b></li>
             <li>📬 <b>우편함</b> 추가 — 로비 위쪽 [📬 우편함]에서 보상을 확인하고 <b>[받기]</b>로 코인·스킨을 받아 (안 받은 우편이 있으면 빨간 점이 떠)</li>
             <li>로그인 상태는 메인 화면 [계정] 버튼에 <b>@아이디</b>로 표시되고, 출석·스킨 변경·전투 기록이 자동으로 서버에 저장</li>
           </ul>
@@ -630,7 +630,7 @@
           <input type="text" id="acctNick" class="acct-in hidden" maxlength="12"
                  placeholder="닉네임 (게임에서 보일 이름)">
           <button class="go" id="acctSubmit" type="button">로그인</button>
-          <p class="acct-msg" id="acctMsg">로그인하면 코인 · 스킨 · 출석 · 전적이 서버에 저장돼서 폰을 바꿔도 그대로야. 로그인 안 해도 게임은 그냥 할 수 있어.</p>
+          <p class="acct-msg" id="acctMsg">로그인하면 코인 · 스킨 · 출석 · 전적이 서버에 저장돼서 폰을 바꿔도 그대로야. 로그인 후 플레이할 수 있어요!</p>
         </div>
       </div>
 
@@ -739,7 +739,8 @@
     <div class="panel" style="max-width:300px;text-align:center">
       <header><h2>📤 우편 발송 비번</h2><button class="x" id="devMailPinX" type="button">✕</button></header>
       <p style="font-size:12px;color:var(--dim);margin:6px 0 12px">처음 한 번만 넣으면 이 기기에서는 다음부터 안 물어봐</p>
-      <input type="password" inputmode="numeric" maxlength="6" autocomplete="off" id="devMailPinInput" placeholder="••••" style="width:100%;text-align:center;font-size:18px;letter-spacing:.3em;padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:12px">
+      <input type="password" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" id="devMailPinInput" placeholder="••••" style="width:100%;text-align:center;font-size:18px;letter-spacing:.2em;padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:12px">
+      <p class="acct-msg" id="devMailPinMsg"></p>
       <div style="display:flex;gap:8px">
         <button class="go alt" id="devMailPinCancel" type="button" style="flex:1">취소</button>
         <button class="go" id="devMailPinOk" type="button" style="flex:1">확인</button>
@@ -809,7 +810,7 @@
     <div class="panel" style="max-width:300px;text-align:center">
       <header><h2>🛠 개발자 모드</h2><button class="x" id="devPinX" type="button">✕</button></header>
       <p style="font-size:12px;color:var(--dim);margin:6px 0 12px">개발자 암호를 입력해 주세요</p>
-      <input type="password" inputmode="numeric" maxlength="6" id="devPinInput" placeholder="••••" style="width:100%;text-align:center;font-size:18px;letter-spacing:.3em;padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:12px">
+      <input type="password" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" id="devPinInput" placeholder="••••" style="width:100%;text-align:center;font-size:18px;letter-spacing:.2em;padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:12px">
       <div style="display:flex;gap:8px">
         <button class="go alt" id="devPinCancel" type="button" style="flex:1">취소</button>
         <button class="go" id="devPinOk" type="button" style="flex:1">확인</button>

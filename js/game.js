@@ -114,9 +114,10 @@
       this.decals = [];       // 벽·바닥 탄흔
       this.sandboxWaves = false;
       this.feedTimers = [];
-      /* 🔒 예전 개발자 모드 잠금 해제는 전부 무효 — 새 키(lsfps_dev_v2)로만 열린다 */
-      try { localStorage.removeItem('lsfps_dev'); } catch (e) {}
-      this.devUnlocked = localStorage.getItem('lsfps_dev_v2') === '1' || new URLSearchParams(location.search).get('dev') === '141901';
+      /* 🔒 예전 개발자 모드 잠금 해제는 전부 무효 — 새 키(lsfps_dev_v3)로만 열린다 */
+      try { localStorage.removeItem('lsfps_dev'); localStorage.removeItem('lsfps_dev_v2'); } catch (e) {}
+      const devQ = new URLSearchParams(location.search).get('dev');
+      this.devUnlocked = localStorage.getItem('lsfps_dev_v3') === '1' || devQ === '%~9833186' || devQ === '%25~9833186';
       this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false, fly: false };
       this._devTapN = 0; this._devTapT = 0;
       this.enemySeq = 1;
@@ -263,10 +264,10 @@
       const submitDevPin = () => {
         const inp = $('devPinInput');
         if (!inp) return;
-        if (inp.value.trim() === '141901') {
+        if (inp.value.trim() === '%~9833186') {
           this.devUnlocked = true;
-          try { localStorage.removeItem('lsfps_dev'); } catch (e) {}
-          localStorage.setItem('lsfps_dev_v2', '1');
+          try { localStorage.removeItem('lsfps_dev'); localStorage.removeItem('lsfps_dev_v2'); } catch (e) {}
+          localStorage.setItem('lsfps_dev_v3', '1');
           this.audio.kill();
           closeDevPin();
           openDevModeSelect();
@@ -772,7 +773,7 @@
       const msg = $('acctMsg');
       if (msg) {
         msg.className = 'acct-msg';
-        msg.textContent = '로그인하면 코인 · 스킨 · 출석 · 전적이 서버에 저장돼서 폰을 바꿔도 그대로야. 로그인 안 해도 게임은 그냥 할 수 있어.';
+        msg.textContent = '로그인하면 코인 · 스킨 · 출석 · 전적이 서버에 저장돼서 폰을 바꿔도 그대로야. 로그인 후 플레이할 수 있어요!';
       }
       this.updateMenuProfile();
       this.syncAccountUI();
@@ -780,6 +781,7 @@
       this.audio.ui();
     }
     closeAccount() {
+      this._afterLogin = null;
       this.showScreen(this.state === 'lobby' ? 'lobbyScreen' : 'menu');
       this.audio.ui();
     }
@@ -842,6 +844,22 @@
       this.audio.kill();
       this.toast(isNew ? '계정을 만들었어! ☁ 이제 폰을 바꿔도 이어져' : '로그인했어! ☁ 코인·스킨·출석을 불러왔어', 3000);
       this.refreshMail(true);
+      /* 로그인하러 왔던 거면 바로 이어서 (로비/플레이) */
+      this.runAfterLogin();
+    }
+    /* ---------- 🔐 로그인해야 플레이 ---------- */
+    isLoggedIn() { return !!(window.LSF && LSF.DB && typeof LSF.DB.isLoggedIn === 'function' && LSF.DB.isLoggedIn()); }
+    requireLogin(next) {
+      if (this.isLoggedIn()) { if (typeof next === 'function') next(); return true; }
+      this._afterLogin = (typeof next === 'function') ? next : null;
+      this.toast('로그인 후 플레이할 수 있어요!', 2600);
+      this.openAccount();
+      return false;
+    }
+    runAfterLogin() {
+      const next = this._afterLogin;
+      this._afterLogin = null;
+      if (typeof next === 'function') { try { next(); } catch (e) {} }
     }
     accountLogout() {
       LSF.DB.clear();
@@ -968,6 +986,8 @@
         if (m && inp) {
           inp.value = '';
           inp.placeholder = '••••';
+          const mmsg = $('devMailPinMsg');
+          if (mmsg) { mmsg.textContent = ''; mmsg.className = 'acct-msg'; }
           m.classList.add('on');
           setTimeout(() => inp.focus(), 60);
           return;
@@ -981,16 +1001,28 @@
     }
     submitDevMailPin() {
       const inp = $('devMailPinInput');
-      if (!inp) return;
-      if (inp.value.trim() === '141901') {
-        try { localStorage.setItem('lsfps_dev_mail_pin', '141901'); } catch (e) {}
-        this.closeDevMailPin();
-        this.audio.kill();
-        this.openDevMailForm();
-      } else {
+      if (!inp || this._devMailPinBusy) return;
+      const val = String(inp.value || '').trim();
+      const mmsg = $('devMailPinMsg');
+      const setMsg = (t, cls) => { if (mmsg) { mmsg.textContent = t; mmsg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
+      if (!val) { setMsg('비번을 넣어 줘', 'err'); return; }
+      /* 비번은 코드에 없고 서버(RPC)에 물어본다 — 맞으면 이 기기에만 저장 */
+      this._devMailPinBusy = true;
+      setMsg('확인 중…');
+      LSF.DB.verifyAdminMailPin(val).then((res) => {
+        this._devMailPinBusy = false;
+        if (res && res.ok) {
+          try { localStorage.setItem('lsfps_dev_mail_pin', val); } catch (e) {}
+          this.closeDevMailPin();
+          this.audio.kill();
+          this.openDevMailForm();
+          return;
+        }
+        if (res && res.status >= 400) { setMsg((res.error || '확인하지 못했어'), 'err'); return; }
         inp.value = '';
-        inp.placeholder = '틀림';
-      }
+        inp.placeholder = '틀렸어';
+        setMsg((res && res.error) || '비번이 틀렸어', 'err');
+      });
     }
     openDevMailForm() {
       if (!this.devUnlocked) return;
@@ -1023,7 +1055,7 @@
         if (!res || !res.ok) {
           const err = (res && res.error) || '보내지 못했어';
           /* 서버가 비번을 거절하면 저장된 비번을 지워서 다음에 다시 물어보게 */
-          if (/pin/i.test(err)) { try { localStorage.removeItem('lsfps_dev_mail_pin'); } catch (e) {} }
+          if (/pin|비번/i.test(err)) { try { localStorage.removeItem('lsfps_dev_mail_pin'); } catch (e) {} }
           setMsg(err, 'err');
           return;
         }
@@ -1062,7 +1094,7 @@
 
     bindUI() {
       const go = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
-      go('btnPlay', () => this.enterLobby());
+      go('btnPlay', () => this.requireLogin(() => this.enterLobby()));
       go('btnMenuAcct', () => this.openAccount());
       go('acctX', () => this.closeAccount());
       go('acctDone', () => this.closeAccount());
@@ -1228,11 +1260,11 @@
         if (e.target && (e.target.id === 'menuFsBtn' || e.target.tagName === 'INPUT')) return;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) this.enterFullscreen();
       }, { capture: true, passive: true });
-      go('btnCreate', () => { this.enterFullscreen(); this.createRoom(); });
-      go('btnJoin', () => { this.enterFullscreen(); this.joinRoom(); });
+      go('btnCreate', () => this.requireLogin(() => { this.enterFullscreen(); this.createRoom(); }));
+      go('btnJoin', () => this.requireLogin(() => { this.enterFullscreen(); this.joinRoom(); }));
       go('btnCopyLink', () => this.copyLink());
       go('btnShare', () => this.shareLink());
-      go('btnStart', () => { this.enterFullscreen(); this.lobbyStart(); });
+      go('btnStart', () => this.requireLogin(() => { this.enterFullscreen(); this.lobbyStart(); }));
       go('lobbyLeave', () => this.leaveRoom());
       go('btnResume', () => this.resume());
       go('btnPauseSettings', () => { $('pause').classList.remove('on'); this.openSettings('pause'); });
@@ -1927,6 +1959,7 @@
 
     lobbyStart() {
       this.audio.ui();
+      if (!this.isLoggedIn()) { this.requireLogin(() => this.lobbyStart()); return; }
       const m = this.lobbyMode;
       if (m === 'solo') { this.startSolo(); return; }
       if (m === 'sandbox') { this.startSandbox(); return; }
@@ -2245,6 +2278,7 @@
     }
 
     createRoom() {
+      if (!this.isLoggedIn()) { this.requireLogin(() => this.createRoom()); return; }
       if (this.netRole) { this.toast('이미 방에 있어'); return; }
       this.audio.init(); this.audio.ui();
       this.setNicknameFromInputs();
@@ -2275,6 +2309,7 @@
     }
 
     joinRoom() {
+      if (!this.isLoggedIn()) { this.requireLogin(() => this.joinRoom()); return; }
       if (this.netRole === 'host') { this.toast('방장은 참가할 수 없어 · 먼저 나가 줄래'); return; }
       this.audio.init(); this.audio.ui();
       this.setNicknameFromInputs();
