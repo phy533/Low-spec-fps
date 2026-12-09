@@ -44,6 +44,87 @@ window.LSF = window.LSF || {};
     g.putImageData(img, 0, 0);
   }
   function base(g, s, col) { g.fillStyle = col; g.fillRect(0, 0, s, s); }
+  function hexCol(n) { return '#' + ('000000' + n.toString(16)).slice(-6); }
+
+  /* 건물 위층 외벽 — 창틀·에어컨 실외기·층 띠가 반복되는 한 층 타일 */
+  function drawFacade(g, s, wall, frame, glass, trim) {
+    base(g, s, wall);
+    noise(g, s, 16, false);
+    /* 층 구분 띠 */
+    g.fillStyle = trim; g.globalAlpha = .55;
+    g.fillRect(0, 0, s, 7); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(60,56,50,.35)'; g.fillRect(0, s - 5, s, 5);
+    /* 창 3개 */
+    const cols = 3, ww = 54, wh = 96;
+    for (let i = 0; i < cols; i++) {
+      const x = (s / cols) * i + (s / cols - ww) / 2;
+      const y = 44;
+      g.fillStyle = frame; g.fillRect(x - 5, y - 5, ww + 10, wh + 10);
+      const gr = g.createLinearGradient(x, y, x + ww, y + wh);
+      gr.addColorStop(0, glass);
+      gr.addColorStop(.45, '#7d97a5');
+      gr.addColorStop(.55, glass);
+      gr.addColorStop(1, '#202a32');
+      g.fillStyle = gr; g.fillRect(x, y, ww, wh);
+      g.fillStyle = 'rgba(235,242,248,.22)';
+      g.beginPath(); g.moveTo(x + 6, y + wh - 8); g.lineTo(x + ww - 12, y + 8);
+      g.lineTo(x + ww - 4, y + 8); g.lineTo(x + 12, y + wh - 8); g.fill();
+      g.fillStyle = frame;
+      g.fillRect(x + ww / 2 - 2, y, 4, wh);
+      g.fillRect(x, y + wh * 0.42, ww, 3);
+      /* 창 아래 실외기 */
+      if ((i + Math.floor(Math.random() * 3)) % 2 === 0) {
+        g.fillStyle = 'rgba(90,94,98,.9)';
+        g.fillRect(x + ww - 26, y + wh + 12, 24, 20);
+        g.strokeStyle = 'rgba(40,44,48,.8)'; g.lineWidth = 1;
+        for (let k = 0; k < 3; k++) g.strokeRect(x + ww - 24, y + wh + 14 + k * 6, 20, 4);
+      }
+    }
+    /* 창턱 */
+    g.fillStyle = trim; g.globalAlpha = .8;
+    g.fillRect(0, 145, s, 6); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(0,0,0,.10)';
+    for (let i = 0; i < 6; i++) g.fillRect(Math.random() * s, 150 + Math.random() * 100, Math.random() * 18 + 4, 2);
+  }
+
+  /* 1층 상가 — 유리 쇼윈도·간판 띠·차양 */
+  function drawShopfront(g, s, wallHex, signHex, litHex) {
+    base(g, s, hexCol(wallHex));
+    noise(g, s, 14, false);
+    const wall = hexCol(wallHex), sign = hexCol(signHex), lit = hexCol(litHex);
+    /* 상단 간판 띠 */
+    g.fillStyle = sign; g.fillRect(0, 0, s, 58);
+    g.fillStyle = 'rgba(255,255,255,.75)';
+    for (let i = 0; i < 5; i++) {
+      const x = 14 + i * 46, y = 14;
+      g.fillRect(x, y, 26, 5);
+      g.fillRect(x + 4, y + 9, 18, 4);
+      g.fillRect(x + 8, y + 17, 10, 4);
+    }
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 56, s, 4);
+    /* 쇼윈도 */
+    const wy = 74, wh = 150;
+    for (let i = 0; i < 2; i++) {
+      const x = 10 + i * 122;
+      g.fillStyle = '#2c2a26'; g.fillRect(x - 4, wy - 4, 114, wh + 8);
+      const gr = g.createLinearGradient(x, wy, x + 110, wy + wh);
+      gr.addColorStop(0, '#33454f');
+      gr.addColorStop(.5, '#8899a2');
+      gr.addColorStop(1, '#1d262c');
+      g.fillStyle = gr; g.fillRect(x, wy, 110, wh);
+      /* 실내 불빛 */
+      g.fillStyle = lit; g.globalAlpha = .5;
+      g.fillRect(x + 6, wy + 92, 98, 52);
+      g.globalAlpha = 1;
+      g.fillStyle = 'rgba(240,248,255,.16)';
+      g.beginPath(); g.moveTo(x + 4, wy + wh - 6); g.lineTo(x + 92, wy + 6);
+      g.lineTo(x + 106, wy + 6); g.lineTo(x + 18, wy + wh - 6); g.fill();
+      g.fillStyle = '#2c2a26'; g.fillRect(x + 52, wy, 5, wh);
+    }
+    /* 하단 벽 */
+    g.fillStyle = wall; g.fillRect(0, 224, s, 32);
+    g.fillStyle = 'rgba(30,28,26,.45)'; g.fillRect(0, 224, s, 4);
+  }
 
   U.tex = {
     asphalt: () => canvasTex('asphalt', 256, (g, s) => {
@@ -165,6 +246,13 @@ window.LSF = window.LSF || {};
       for (let i = 0; i < 5; i++) g.fillRect(0, Math.random() * s, s, Math.random() * 3 + 1);
       g.globalAlpha = 1;
     }),
+    /* ---- 안양일번가 건물 외벽 (층 단위로 반복되는 파사드) ---- */
+    facade0: () => canvasTex('facade0', 256, (g, s) => drawFacade(g, s, '#b3a795', '#5f5a52', '#3c4a54', '#d7cbb6')),
+    facade1: () => canvasTex('facade1', 256, (g, s) => drawFacade(g, s, '#9a7c69', '#4a3b31', '#37464f', '#c6a992')),
+    facade2: () => canvasTex('facade2', 256, (g, s) => drawFacade(g, s, '#8e9aa4', '#3d4854', '#2b3b46', '#c3d2dc')),
+    shopfront0: () => canvasTex('shopfront0', 256, (g, s) => drawShopfront(g, s, 0xd8cdb8, 0x2f6f73, 0xffd98a)),
+    shopfront1: () => canvasTex('shopfront1', 256, (g, s) => drawShopfront(g, s, 0xcdb79c, 0x8a3a34, 0xfff0c0)),
+    shopfront2: () => canvasTex('shopfront2', 256, (g, s) => drawShopfront(g, s, 0xc0c6cc, 0x2f4a63, 0xffe6a8)),
     window: () => canvasTex('window', 128, (g, s) => {
       g.fillStyle = '#2a2d31'; g.fillRect(0, 0, s, s);
       const gr = g.createLinearGradient(0, 0, s, s);

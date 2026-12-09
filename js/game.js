@@ -11,6 +11,32 @@
   const LEAN_ANGLE = 0.61;   // ≈ 35°
   const ROOM_CHARS = '0123456789';
 
+  /* 🎄 14일 크리스마스 출석 보상 */
+  const ATTEND = [
+    { kind: 'coin', n: 5 },
+    { kind: 'coin', n: 5 },
+    { kind: 'coin', n: 10 },
+    { kind: 'coin', n: 10 },
+    { kind: 'coin', n: 15 },
+    { kind: 'coin', n: 15 },
+    { kind: 'coin', n: 20 },
+    { kind: 'coin', n: 20 },
+    { kind: 'coin', n: 25 },
+    { kind: 'coin', n: 25 },
+    { kind: 'coin', n: 30 },
+    { kind: 'coin', n: 35 },
+    { kind: 'coin', n: 50 },
+    { kind: 'skin', n: 0 }
+  ];
+  const ATTEND_MAX = ATTEND.length;
+
+  /* 오늘 날짜 (YYYY-MM-DD, 기기 시간대) */
+  function todayKey() {
+    const d = new Date();
+    const p = (n) => (n < 10 ? '0' + n : '' + n);
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
   class Game {
     constructor() {
       this.canvas = $('gl');
@@ -24,7 +50,8 @@
       this.renderer.autoClear = false;
 
       this.scene = new THREE.Scene();
-      this.world = new LSF.World(this.scene);
+      this.mapId = 'arena';
+      this.world = new LSF.World(this.scene, this.mapId);
       this.camera = new THREE.PerspectiveCamera(63, 1, 0.06, 300);
       this.camera.rotation.order = 'YXZ';
       this.scene.add(this.camera);
@@ -76,14 +103,21 @@
       this.lastShotT = 0;
 
       this.settings = {
-        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', skin: 'xmas', btnPos: {}
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', skin: 'default', btnPos: {}, map: 'arena'
       };
       this.profile = {
-        bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0
+        bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
+        claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false
       };
       this.loadSettings();
+      /* 저장해 둔 맵으로 시작 */
+      if (this.settings.map && this.settings.map !== this.mapId && LSF.World.isMap(this.settings.map)) {
+        this.loadMap(this.settings.map, false);
+      }
       this.updateMenuProfile();
       this.applySkin();
+      this.syncMapUI();
+      this.syncAttendPill();
 
       this.P = {
         pos: V3(0, 0, 20), vel: V3(0, 0, 0), yaw: 0, pitch: 0,
@@ -235,14 +269,141 @@
       if (add > 0) this.toast('🪙 +' + add + ' 코인', 1100);
     }
     applySkin() {
-      const s = this.settings.skin === 'default' ? 'default' : 'xmas';
+      const unlocked = !!this.profile.xmasSkinUnlocked;
+      let s = this.settings.skin === 'xmas' ? 'xmas' : 'default';
+      if (s === 'xmas' && !unlocked) s = 'default';
       this.settings.skin = s;
       if (this.vm && this.vm.setSkin) this.vm.setSkin(s);
       const b = $('skinTog');
       if (b) {
-        b.textContent = s === 'xmas' ? '크리스마스' : '기본';
+        b.textContent = unlocked ? (s === 'xmas' ? '크리스마스' : '기본') : '기본 🔒';
         b.classList.toggle('on', s === 'xmas');
+        b.classList.toggle('locked', !unlocked);
+        b.title = unlocked ? '기본 M4A1 ↔ 크리스마스 스킨' : '🎄 14일 출석으로 해금';
       }
+      const hint = $('skinHint');
+      if (hint) {
+        hint.textContent = unlocked ? '출석 14일 보상 해금 · 눌러서 전환' : '🎄 14일 출석으로 해금';
+        hint.classList.toggle('open', unlocked);
+      }
+    }
+
+    /* ============================================================
+       MAP
+       ============================================================ */
+    /* 맵을 새로 건설한다 (이전 맵은 통째로 걷어냄) */
+    loadMap(id, persist) {
+      const next = LSF.World.isMap(id) ? id : 'arena';
+      if (this.world && this.world.mapId === next && this.world.root) {
+        this.mapId = next;
+      } else {
+        if (this.world && this.world.dispose) this.world.dispose();
+        this.world = new LSF.World(this.scene, next);
+        this.mapId = next;
+      }
+      if (persist !== false) {
+        this.settings.map = next;
+        this.saveSettings();
+      }
+      this.syncMapUI();
+      return this.world;
+    }
+
+    /* 맵 선택 UI(시작 화면 · 방 만들기 · 대기실)를 현재 맵에 맞춘다 */
+    syncMapUI() {
+      document.querySelectorAll('#mapPickSolo .mp-btn').forEach((b) => {
+        b.classList.toggle('on', b.getAttribute('data-map') === this.mapId);
+      });
+      const sel = $('hostMap');
+      if (sel && sel.value !== this.mapId) sel.value = this.mapId;
+      const lm = $('lobbyMap');
+      if (lm) lm.textContent = '맵 · ' + LSF.World.labelOf(this.mapId);
+    }
+    setMap(id, persist) {
+      if (!LSF.World.isMap(id)) return;
+      if (this.state === 'playing' || this.state === 'paused') return;
+      this.loadMap(id, persist !== false);
+      this.audio.ui();
+    }
+
+    /* ============================================================
+       🎄 크리스마스 출석 보상 (14일 · 하루 1회)
+       ============================================================ */
+    claimedDays() { return clamp(Math.floor(Number(this.profile.claimedDays) || 0), 0, ATTEND_MAX); }
+    canClaimToday() {
+      if (this.claimedDays() >= ATTEND_MAX) return false;
+      return this.profile.lastClaimDate !== todayKey();
+    }
+    openAttendance() {
+      this.renderAttendance();
+      this.showScreen('attendModal');
+      this.audio.ui();
+    }
+    renderAttendance() {
+      const grid = $('attendGrid');
+      const claimed = this.claimedDays();
+      const canClaim = this.canClaimToday();
+      if (grid) {
+        grid.innerHTML = '';
+        for (let i = 0; i < ATTEND_MAX; i++) {
+          const day = i + 1;
+          const r = ATTEND[i];
+          const done = day <= claimed;
+          const isToday = canClaim && day === claimed + 1;
+          const el = document.createElement('div');
+          el.className = 'attend-day' + (done ? ' done' : isToday ? ' today' : ' locked') +
+            (r.kind === 'skin' ? ' final' : '');
+          const icon = r.kind === 'skin' ? (done ? '🎁' : '🎄') : '🪙';
+          const txt = r.kind === 'skin' ? 'M4A1 크리스마스 스킨' : ('🪙 ' + r.n);
+          el.innerHTML = '<small>' + (isToday ? 'TODAY' : 'DAY ' + day) + '</small>' +
+            '<i>' + icon + '</i><span>' + txt + '</span>' +
+            (done ? '<em class="chk">✓</em>' : '');
+          grid.appendChild(el);
+        }
+      }
+      const bar = $('attendBar'), cnt = $('attendCount');
+      if (bar) bar.style.width = Math.round((claimed / ATTEND_MAX) * 100) + '%';
+      if (cnt) cnt.textContent = claimed + ' / ' + ATTEND_MAX + '일';
+      const note = $('attendNote'), btn = $('attendClaim');
+      if (note) {
+        if (claimed >= ATTEND_MAX) note.textContent = '🎉 14일 완주! M4A1 크리스마스 스킨을 받았어.';
+        else if (!canClaim) note.textContent = '오늘은 이미 출석했어. 내일 또 오면 DAY ' + (claimed + 1) + ' 보상!';
+        else note.textContent = '오늘 출석하면 DAY ' + (claimed + 1) +
+          (ATTEND[claimed].kind === 'skin' ? ' · M4A1 크리스마스 스킨 해금!' : ' · 🪙 ' + ATTEND[claimed].n + ' 코인!');
+      }
+      if (btn) {
+        btn.disabled = !canClaim;
+        btn.textContent = claimed >= ATTEND_MAX ? '완주 완료' : (canClaim ? '오늘 출석하기' : '내일 또 오기');
+      }
+      this.syncAttendPill();
+    }
+    syncAttendPill() {
+      const b = $('btnAttend');
+      if (!b) return;
+      const c = this.claimedDays();
+      b.classList.toggle('ready', this.canClaimToday());
+      b.textContent = '🎄 출석 ' + c + '/' + ATTEND_MAX + (c >= ATTEND_MAX ? ' ✓' : '');
+    }
+    claimAttendance() {
+      if (!this.canClaimToday()) { this.renderAttendance(); return; }
+      const day = this.claimedDays() + 1;
+      const r = ATTEND[day - 1];
+      this.profile.claimedDays = day;
+      this.profile.lastClaimDate = todayKey();
+      let msg;
+      if (r.kind === 'skin') {
+        this.profile.xmasSkinUnlocked = true;
+        this.settings.skin = 'xmas';
+        msg = '🎉 DAY 14 완주! M4A1 크리스마스 스킨 해금!';
+      } else {
+        this.addCoins(r.n, true);
+        msg = '🎄 DAY ' + day + ' 출석! 🪙 +' + r.n + ' 코인';
+      }
+      this.saveSettings();
+      this.applySkin();
+      this.renderAttendance();
+      if (r.kind === 'skin') this.audio.kill(); else this.audio.ui();
+      this.toast(msg, 3200);
     }
     updateMenuProfile() {
       const btn = $('btnMenuAcct');
@@ -286,9 +447,16 @@
         this.profile.totalKills = Math.max(0, Math.floor(Number(data.p.totalKills) || 0));
         this.profile.gamesPlayed = Math.max(0, Math.floor(Number(data.p.gamesPlayed) || 0));
         this.profile.coins = Math.max(0, Math.floor(Number(data.p.coins) || 0));
+        this.profile.claimedDays = clamp(Math.floor(Number(data.p.claimedDays) || 0), 0, ATTEND_MAX);
+        this.profile.lastClaimDate = String(data.p.lastClaimDate || '').slice(0, 10);
+        this.profile.xmasSkinUnlocked = !!data.p.xmasSkinUnlocked;
+        if (data.s.map && LSF.World.isMap(data.s.map)) this.loadMap(data.s.map, false);
+        this.settings.skin = data.s.skin === 'xmas' ? 'xmas' : 'default';
         this.P.name = this.settings.name;
         this.audio.on = this.settings.sound;
         this.saveSettings();
+        this.applySkin();
+        this.syncAttendPill();
         this.openSettings(this._settingsBack || 'menu');
         $('acctCodeIn').value = '';
         this.toast('계정 데이터를 불러왔어!', 2600);
@@ -304,6 +472,8 @@
        ============================================================ */
     showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+      if (id === 'menu') this.syncAttendPill();
+      if (id === 'modeSelect' || id === 'mp' || id === 'lobby') this.syncMapUI();
     }
     hideScreens() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); }
 
@@ -336,6 +506,14 @@
       go('btnSolo', () => { this.enterFullscreen(); this.startSolo(); });
       go('btnMulti', () => { this.enterFullscreen(); this.showScreen('mp'); this.audio.ui(); });
       go('btnSandbox', () => { this.enterFullscreen(); this.startSandbox(); });
+      document.querySelectorAll('#mapPickSolo .mp-btn').forEach((b) => {
+        b.addEventListener('click', () => this.setMap(b.getAttribute('data-map')));
+      });
+      const hmSel = $('hostMap');
+      if (hmSel) hmSel.addEventListener('change', () => this.setMap(hmSel.value));
+      go('btnAttend', () => { this.enterFullscreen(); this.audio.ui(); this.openAttendance(); });
+      go('attendClose', () => { this.showScreen('menu'); this.audio.ui(); });
+      go('attendClaim', () => this.claimAttendance());
       go('devToggle', () => { $('devBar').classList.toggle('open'); this.audio.ui(); });
       go('devGod', () => {
         this.devOpts.god = !this.devOpts.god;
@@ -516,6 +694,12 @@
         this.saveSettings();
       });
       go('skinTog', () => {
+        if (!this.profile.xmasSkinUnlocked) {
+          this.audio.ui();
+          this.toast('🎄 14일 출석 보상으로 해금돼!', 2400);
+          this.openAttendance();
+          return;
+        }
         this.settings.skin = (this.settings.skin === 'xmas') ? 'default' : 'xmas';
         this.applySkin();
         this.saveSettings();
@@ -985,6 +1169,8 @@
       this.audio.init(); this.audio.ui();
       this.setNicknameFromInputs();
       this.mode = $('hostMode').value;
+      const hm = $('hostMap');
+      if (hm && LSF.World.isMap(hm.value)) this.setMap(hm.value);
       this.netRole = 'host';
       $('mpStatus').classList.remove('err');
       $('mpStatus').textContent = '방을 만드는 중…';
@@ -998,6 +1184,7 @@
       this.players.set('H', { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
       $('roomCode').textContent = code;
       $('lobbyMode').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격' : '협동 웨이브 · 같이 방어';
+      this.syncMapUI();
       $('btnStart').classList.remove('hidden');
       $('lobbyNote').textContent = '친구를 기다리는 중… (혼자서도 시작 가능)';
       this.updateLobbyList();
@@ -1042,7 +1229,7 @@
     broadcastLobby() {
       if (this.netRole !== 'host' || !this.net.ready) return;
       const list = [...this.players.entries()].map(([i, p]) => ({ i, n: p.name }));
-      this.net.broadcast({ t: 'lobby', p: list, m: this.mode });
+      this.net.broadcast({ t: 'lobby', p: list, m: this.mode, mapId: this.mapId });
     }
 
     updateLobbyList() {
@@ -1093,7 +1280,8 @@
     hostStart() {
       if (this.netRole !== 'host') return;
       this.audio.ui();
-      this.net.broadcast({ t: 'go', m: this.mode });
+      this.syncMapUI();
+      this.net.broadcast({ t: 'go', m: this.mode, mapId: this.mapId });
       this.beginMatch(true);
     }
 
@@ -1269,6 +1457,7 @@
 
     beginMatch(authority) {
       this.isAuthority = authority;
+      if (!this.world || this.world.mapId !== this.mapId) this.loadMap(this.mapId, false);
       this.profile.gamesPlayed++;
       this.saveSettings();
       this.clearActors();
@@ -1398,11 +1587,16 @@
 
     spawnPlayer(initial) {
       const from = this.P.pos;
-      const s = initial ? { x: 0, y: 0, z: 20 } : this.world.randomSpawn(6, from);
+      const st = this.world.start || { x: 0, y: 0, z: 20, yaw: Math.PI };
+      const s = initial ? st : this.world.randomSpawn(6, from);
       this.P.pos.set(s.x, s.y + 0.02, s.z);
       this.P.vel.set(0, 0, 0);
-      const dx = 0 - s.x, dz = 0 - s.z;
-      this.P.yaw = Math.atan2(-dx, -dz);
+      if (s.yaw !== undefined && initial) {
+        this.P.yaw = s.yaw;
+      } else {
+        const dx = 0 - s.x, dz = 0 - s.z;
+        this.P.yaw = Math.atan2(-dx, -dz);
+      }
       this.P.pitch = 0;
       this.P.onGround = true;
       this.recP = 0; this.recY = 0;
@@ -1434,12 +1628,25 @@
 
     /* 10웨이브마다 맵 가운데에 보급품(힐·드링크)을 떨군다 */
     dropSupply() {
+      let cx = 0, cz = 0;
+      /* 맵 가운데가 건물・엄폐물이면 가까운 빈 자리로 비킨다 */
+      if (!this.world.pointFree(cx, cz, 1.6)) {
+        let found = false;
+        for (let r = 2; r <= 14 && !found; r += 2) {
+          for (let a = 0; a < 8 && !found; a++) {
+            const nx = Math.cos(a * Math.PI / 4) * r, nz = Math.sin(a * Math.PI / 4) * r;
+            if (this.world.pointFree(nx, nz, 1.6)) { cx = nx; cz = nz; found = true; }
+          }
+        }
+      }
       const spots = [[0, 0], [1.7, 1.3], [-1.7, 1.3], [0, -2.2], [-1.5, -1.8], [1.5, -1.8]];
       let heal = 0, stam = 0;
       spots.forEach((p, i) => {
-        const y = this.surfaceBelow(p[0], 2.0, p[1]);
+        const px = cx + p[0], pz = cz + p[1];
+        if (!this.world.pointFree(px, pz, 0.4)) return;
+        const y = this.surfaceBelow(px, 2.0, pz);
         const kind = i % 2 === 0 ? 'heal' : 'stam';
-        this.spawnMedkitAt({ x: p[0], y, z: p[1] }, kind);
+        this.spawnMedkitAt({ x: px, y, z: pz }, kind);
         if (kind === 'heal') heal++; else stam++;
       });
       this.pushFeed('📦 보급품 투하! 힐 ' + heal + ' · 드링크 ' + stam, 'wave');
@@ -1522,8 +1729,9 @@
         const d = U.rand(minD || 7, maxD || 12);
         const x = P.pos.x - Math.sin(a) * d;
         const z = P.pos.z - Math.cos(a) * d;
-        if (Math.abs(x) > 42 || Math.abs(z) > 46) continue;
         if (!this.world.pointFree(x, z, 0.7)) continue;
+        const bd = this.world.bounds;
+        if (bd && (x < bd.x0 + 3 || x > bd.x1 - 3 || z < bd.z0 + 3 || z > bd.z1 - 3)) continue;
         const y = this.surfaceBelow(x, P.pos.y + 2.5, z);
         return this.makeEnemy(V3(x, y + 0.02, z), false);
       }
@@ -1578,11 +1786,11 @@
           const name = (msg.n || '플레이어').toString().slice(0, 12);
           this.players.set(from, { name, hp: 100, kills: 0, deaths: 0, dead: false });
           this.net.sendTo(from, {
-            t: 'welcome', i: from, m: this.mode,
+            t: 'welcome', i: from, m: this.mode, mapId: this.mapId,
             p: [...this.players.entries()].map(([i, p]) => ({ i, n: p.name }))
           });
           if (this.state === 'playing') {
-            this.net.sendTo(from, { t: 'go', m: this.mode });
+            this.net.sendTo(from, { t: 'go', m: this.mode, mapId: this.mapId });
             this.toast(name + ' 님이 들어왔어');
           }
           this.updateLobbyList();
@@ -1640,6 +1848,10 @@
           clearInterval(this._helloT);
           this.myId = msg.i;
           this.mode = msg.m || 'coop';
+          if (msg.mapId && LSF.World.isMap(msg.mapId)) {
+            this.pendingMapId = msg.mapId;
+            this.loadMap(msg.mapId, false);
+          }
           this.players.clear();
           (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: 100, kills: 0, deaths: 0, dead: false }));
           if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
@@ -1648,12 +1860,17 @@
           break;
         case 'lobby':
           this.mode = msg.m || this.mode;
+          if (msg.mapId && LSF.World.isMap(msg.mapId)) {
+            this.pendingMapId = msg.mapId;
+            this.loadMap(msg.mapId, false);
+          }
           this.players.clear();
           (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: 100, kills: 0, deaths: 0, dead: false }));
           this.updateLobbyList();
           break;
         case 'go':
           this.mode = msg.m || this.mode;
+          if (msg.mapId && LSF.World.isMap(msg.mapId)) this.loadMap(msg.mapId, false);
           this.hideScreens();
           this.beginMatch(false);
           break;
@@ -2625,20 +2842,24 @@
       greenRing.rotation.x = -Math.PI / 2;
       greenRing.position.y = -0.38;
       g.add(greenRing);
-      const outlineMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, wireframe: true });
+      const outlineMat = new THREE.LineBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95 });
 
       if (kind === 'stam') {
         const can = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.44, 12), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }));
         const band = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.16, 12), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
         const top = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.142, 0.05, 12), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
         top.position.y = 0.23;
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.48, 10), outlineMat);
+        /* 초록 테두리 — EdgesGeometry로 원통 위·아래 둘레만 (사선 없음) */
+        const rimGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.168, 0.168, 0.48, 12), 40);
+        const rim = new THREE.LineSegments(rimGeo, outlineMat);
         g.add(can, band, top, rim);
       } else {
         const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.34), U.flat(0xf1f5f9));
         const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
         const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.20, 0.36), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
-        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.33, 0.39), outlineMat);
+        /* 초록 테두리 — EdgesGeometry로 상자 모서리만 (면 대각선 없음) */
+        const rimGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.51, 0.33, 0.39));
+        const rim = new THREE.LineSegments(rimGeo, outlineMat);
         g.add(box, crossH, crossV, rim);
       }
       g.position.set(s.x, s.y + 0.48, s.z);
@@ -3093,11 +3314,12 @@
     }
 
     renderMenuScene(dt) {
-      /* smooth orbit over the 3D city map behind the menu */
+      /* 메뉴 배경 — 고른 맵 위를 부드럽게 도는 카메라 */
+      const mc = (this.world && this.world.menuCam) || { r: 24, y: 9.5, tx: 0, tz: 4 };
       const t = performance.now() * 0.00018;
-      const r = 22;
-      this.camera.position.set(Math.sin(t) * r, 9.5 + Math.sin(t * 2.3) * 1.4, 8 + Math.cos(t) * r);
-      this.camera.lookAt(0, 2.2, 0);
+      const r = mc.r;
+      this.camera.position.set(mc.tx + Math.sin(t) * r, mc.y + Math.sin(t * 2.3) * 1.4, mc.tz + 8 + Math.cos(t) * r);
+      this.camera.lookAt(mc.tx, 2.2, mc.tz);
       this.world.updateSnow(dt, this.camera.position.x, this.camera.position.z);
       this.vm.update(dt, 0, 0, 0);
       this.camera.fov = 60; this.camera.updateProjectionMatrix();

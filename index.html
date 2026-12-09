@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=215">
+<link rel="stylesheet" href="css/style.css?v=216">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -114,12 +114,13 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
+      <button class="menu-acct-pill attend-pill" id="btnAttend" type="button">🎄 출석</button>
       <span class="coin-chip" id="coinChip">🪙 0</span>
       <button class="menu-acct-pill" id="btnMenuAcct" type="button">플레이어</button>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.7.7</span>
+      <span class="ver" id="verTag">ALPHA v1.7.8</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -137,10 +138,29 @@
   <section class="screen" id="modeSelect">
     <div class="panel">
       <header><h2>모드 선택</h2><button class="x" data-back="menu">✕</button></header>
+      <div class="map-pick" id="mapPickSolo">
+        <span class="mp-lab">맵</span>
+        <button class="mp-btn on" type="button" data-map="arena">아레나</button>
+        <button class="mp-btn" type="button" data-map="anyang1st">안양일번가</button>
+      </div>
       <div class="mode-cards">
         <button class="big" id="btnSolo"><span class="k">싱글</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
         <button class="big" id="btnMulti"><span class="k">온라인</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
         <button class="big dev-card hidden" id="btnSandbox"><span class="k">개발</span><b>개발자 샌드박스</b><small>무적 · 무한 탄알 · 적/힐 템 자유 스폰</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CHRISTMAS ATTENDANCE ============ -->
+  <section class="screen" id="attendModal">
+    <div class="panel wide attend-panel">
+      <header><h2>🎄 크리스마스 출석 보상</h2><button class="x" id="attendClose" type="button">✕</button></header>
+      <p class="attend-sub">하루에 한 번 출석 체크! <b>14일</b>을 채우면 <b>M4A1 크리스마스 스킨</b>이 열려.</p>
+      <div class="attend-progress"><i id="attendBar"></i><b id="attendCount">0 / 14일</b></div>
+      <div class="attend-grid" id="attendGrid"></div>
+      <div class="attend-foot">
+        <span class="attend-note" id="attendNote">오늘 출석할 수 있어!</span>
+        <button class="go" id="attendClaim" type="button">오늘 출석하기</button>
       </div>
     </div>
   </section>
@@ -150,6 +170,18 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.7.8</div>
+          <ul>
+            <li>🛣️ 새 맵 <b>안양일번가</b> 추가 — 안양역 앞 만안로·안양로 사거리 실제 지도(건물 26동·도로 27개)를 그대로 옮긴 160m × 160m 도심 거리</li>
+            <li>시작 화면에 <b>맵 선택</b>(아레나 / 안양일번가) 추가 — 싱글·멀티플레이·샌드박스 모두 적용, 멀티플레이에서는 방장이 고른 맵으로 접속</li>
+            <li>기본 맵 <b>아레나</b>를 더 넓히고 엄폐물(모래주머니·방벽·상자·차량·컨테이너·노점) 대폭 추가, 사방에 경계 담장</li>
+            <li>🎄 <b>14일 크리스마스 출석 보상</b> 추가 — 메인 화면 [🎄 출석]에서 하루 한 번 출석 체크, 14일 완주하면 <b>M4A1 크리스마스 스킨</b> 해금</li>
+            <li>기본 총 스킨을 <b>기본 M4A1</b>으로 시작 — 크리스마스 스킨은 출석 14일 보상으로 해금되고, 설정에서 자유롭게 전환</li>
+            <li>탄약 표시 뒤에 비치던 파란 박스(네트워크 표시) 겹침 제거</li>
+            <li>힐 템·에너지 드링크 초록 테두리를 대각선 없이 깔끔한 외곽선만 표시하도록 수정</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.7.7</div>
           <ul>
@@ -412,6 +444,12 @@
               <option value="dm">데스매치 (서로 사격)</option>
             </select>
           </label>
+          <label class="field"><span>맵</span>
+            <select id="hostMap">
+              <option value="arena">아레나</option>
+              <option value="anyang1st">안양일번가</option>
+            </select>
+          </label>
           <button class="go" id="btnCreate">방 만들기</button>
           <p class="hint">4자리 방 코드가 만들어지고, 링크를 복사해 친구에게 보내면 돼.</p>
         </div>
@@ -440,6 +478,7 @@
         </div>
       </div>
       <div class="lobby-mode" id="lobbyMode">협동 웨이브</div>
+      <div class="lobby-map" id="lobbyMap">맵 · 아레나</div>
       <ul class="plist" id="playerList"></ul>
       <div class="lobby-foot">
         <span id="lobbyNote">친구를 기다리는 중…</span>
@@ -477,8 +516,8 @@
         <button class="toggle on" id="adsModeTog">홀드</button>
       </div>
       <div class="setting row">
-        <span>총 스킨</span>
-        <button class="toggle on" id="skinTog">크리스마스</button>
+        <span>총 스킨<small class="skin-hint" id="skinHint">🎄 14일 출석으로 해금</small></span>
+        <button class="toggle on" id="skinTog">기본</button>
       </div>
       <div class="setting row">
         <span>조작 버튼 배치</span>
@@ -623,12 +662,13 @@
     </div>
   </section>
 
-<script src="js/util.js?v=215"></script>
-<script src="js/world.js?v=215"></script>
-<script src="js/soldier.js?v=215"></script>
-<script src="js/viewmodel.js?v=215"></script>
-<script src="js/net.js?v=215"></script>
-<script src="js/game.js?v=215"></script>
+<script src="js/util.js?v=216"></script>
+<script src="js/map_anyang.js?v=216"></script>
+<script src="js/world.js?v=216"></script>
+<script src="js/soldier.js?v=216"></script>
+<script src="js/viewmodel.js?v=216"></script>
+<script src="js/net.js?v=216"></script>
+<script src="js/game.js?v=216"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
