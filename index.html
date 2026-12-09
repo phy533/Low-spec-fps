@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=224">
+<link rel="stylesheet" href="css/style.css?v=225">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -122,7 +122,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.7.9</span>
+      <span class="ver" id="verTag">ALPHA v1.8.0</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -140,16 +140,20 @@
   <section class="screen" id="modeSelect">
     <div class="panel">
       <header><h2>모드 선택</h2><button class="x" data-back="menu">✕</button></header>
-      <div class="map-pick" id="mapPickSolo">
-        <span class="mp-lab">맵</span>
-        <button class="mp-btn on" type="button" data-map="arena">아레나</button>
-        <button class="mp-btn hidden" type="button" data-map="anyang1st" data-dev-map="1">안양역</button>
-      </div>
       <div class="mode-cards">
         <button class="big" id="btnSolo"><span class="k">싱글</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
         <button class="big" id="btnMulti"><span class="k">온라인</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
         <button class="big dev-card hidden" id="btnSandbox"><span class="k">개발</span><b>개발자 샌드박스</b><small>무적 · 무한 탄알 · 적/힐 템 자유 스폰</small></button>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ MAP SELECT (맵 사진 카드) ============ -->
+  <section class="screen" id="mapSelect">
+    <div class="panel wide">
+      <header><h2 id="mapSelectTitle">맵 선택</h2><button class="x" id="mapBack" data-back="modeSelect">✕</button></header>
+      <div class="map-cards" id="mapCards"></div>
+      <p class="map-note" id="mapNote">맵을 누르면 바로 시작해.</p>
     </div>
   </section>
 
@@ -190,6 +194,17 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.0</div>
+          <ul>
+            <li>🎯 <b>에임 보정</b> 추가 — 조준선 근처에 적이 있으면 가슴·머리 쪽으로 조준선을 부드럽게 끌어당김 (설정에서 켜고 끼기)</li>
+            <li>🔫 <b>자동 발사</b> 추가 — 조준선이 적 위에 있으면 벽에 가리지 않았을 때 알아서 사격 (설정에서 켜고 끼기)</li>
+            <li>빠르게 떨어지는 탄빼·탄창이 바닥이나 상자 위를 뚫고 떨어지던 문제 수정</li>
+            <li>❄️ 상자·차·컨테이너·지붕에 쌓인 눈을 평평한 판 대신 둥글고 두둑한 눈더미로 바꿈 — 가장자리가 살짝 치수고 처마처럼 내려앉은 모습</li>
+            <li>공중에 뜨던 아레나 오브젝트(옥상 상자·모래주머니)를 지붕 위에 바로 내려앉힘</li>
+            <li>🖼️ <b>맵 선택 화면</b> 추가 — [▶ 시작] → 모드 선택 → 맵 선택 순서로, 맵 사진을 보고 고른다 (멀티플레이 방 만들기도 같은 카드로 고름)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.7.9</div>
           <ul>
@@ -478,12 +493,12 @@
               <option value="dm">데스매치 (서로 사격)</option>
             </select>
           </label>
-          <label class="field"><span>맵</span>
-            <select id="hostMap">
-              <option value="arena">아레나</option>
-              <option value="anyang1st" data-dev-map="1" hidden disabled>안양역</option>
-            </select>
-          </label>
+          <div class="mp-map">
+            <span class="mp-map-lab">맵</span>
+            <span class="mp-map-shot" id="mpMapShot"><img id="mpMapImg" src="assets/map-arena.webp" alt=""></span>
+            <b id="mpMapName">아레나</b>
+            <button class="mp-map-btn" id="btnMapPick" type="button">바꾸기</button>
+          </div>
           <button class="go" id="btnCreate">방 만들기</button>
           <p class="hint">4자리 방 코드가 만들어지고, 링크를 복사해 친구에게 보내면 돼.</p>
         </div>
@@ -532,6 +547,14 @@
       <div class="setting">
         <div class="s-lab"><span>조준 감도</span><b id="adsSensVal">0.70</b></div>
         <input type="range" id="adsSens" min="0.1" max="3" step="0.05" value="0.7">
+      </div>
+      <div class="setting row">
+        <span>에임 보정<small class="hint-line">조준선 근처 적을 부드럽게 끌어당겨</small></span>
+        <button class="toggle on" id="aimAssistTog">켜짐</button>
+      </div>
+      <div class="setting row">
+        <span>자동 발사<small class="hint-line">조준선이 적 위에 있으면 알아서 사격</small></span>
+        <button class="toggle on" id="autoFireTog">켜짐</button>
       </div>
       <div class="setting">
         <div class="s-lab"><span>닉네임</span></div>
@@ -696,13 +719,13 @@
     </div>
   </section>
 
-<script src="js/util.js?v=224"></script>
-<script src="js/map_anyang.js?v=224"></script>
-<script src="js/world.js?v=224"></script>
-<script src="js/soldier.js?v=224"></script>
-<script src="js/viewmodel.js?v=224"></script>
-<script src="js/net.js?v=224"></script>
-<script src="js/game.js?v=224"></script>
+<script src="js/util.js?v=225"></script>
+<script src="js/map_anyang.js?v=225"></script>
+<script src="js/world.js?v=225"></script>
+<script src="js/soldier.js?v=225"></script>
+<script src="js/viewmodel.js?v=225"></script>
+<script src="js/net.js?v=225"></script>
+<script src="js/game.js?v=225"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

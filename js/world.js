@@ -9,6 +9,12 @@
 
   const MAP_LABELS = { arena: '아레나', anyang1st: '안양역' };
 
+  /* 표면 크기에 따른 눈 두께 (작은 상자는 살짝, 큰 지붕은 두둑하게) */
+  const clampSnowDepth = (w, d) => {
+    const area = Math.max(0.05, Math.abs(w * d));
+    return Math.min(0.17, Math.max(0.05, 0.04 + Math.sqrt(area) * 0.016));
+  };
+
   class World {
     constructor(scene, mapId) {
       this.outScene = scene;                 // 실제 씬 (조명·안개는 여기에)
@@ -69,7 +75,7 @@
       m.castShadow = false; m.receiveShadow = false;
       this.scene.add(m);
       this.rayMeshes.push(m);
-      if (opts.collide !== false) this.collideBox(x, y, z, w, h, d, opts.kind || 'solid');
+      if (opts.collide !== false) m.userData.collider = this.collideBox(x, y, z, w, h, d, opts.kind || 'solid');
       return m;
     }
     /* 간판·광고판 판 하나 (공유 평면 지오메트리) */
@@ -81,13 +87,15 @@
       this.scene.add(m);                 // 간판은 얇은 판이라 총알을 막지 않는다
       return m;
     }
-    collide(x, y, z, w, h, d, kind) { this.collideBox(x, y, z, w, h, d, kind || 'solid'); }
+    collide(x, y, z, w, h, d, kind) { return this.collideBox(x, y, z, w, h, d, kind || 'solid'); }
     collideBox(x, y, z, w, h, d, kind) {
-      this.colliders.push({
+      const col = {
         minX: x - w / 2, maxX: x + w / 2,
         minY: y - h / 2, maxY: y + h / 2,
         minZ: z - d / 2, maxZ: z + d / 2, kind: kind || 'solid'
-      });
+      };
+      this.colliders.push(col);
+      return col;
     }
     texMat(key, rx, ry) { return U.mat(key, Math.max(0.5, rx), Math.max(0.5, ry)); }
     /* 밝기를 올린 텍스처 재질 — 어두운 텍스처에 자체 발광을 조금 더한다 */
@@ -166,27 +174,31 @@
     }
 
     /* 모래주머니 진지 — 한 덩어리 벽 + 위에 몇 개만 얹어 그리기 횟수를 줄인다 */
-    sandbags(cx, cz, rows, cols, ry) {
+    sandbags(cx, cz, rows, cols, ry, y) {
+      const yy = y || 0;
       const mat = this.texMat('sandbag', Math.max(0.5, cols / 5.8), Math.max(0.5, rows / 7));
       const w = cols * 0.66 + 0.2, d = 0.62, h = rows * 0.28;
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       body.position.y = h / 2; g.add(body);
       const bagG = new THREE.BoxGeometry(0.62, 0.3, 0.34);
-      for (let i = 0; i < Math.min(4, cols); i++) {
+      const topN = Math.min(4, cols);
+      for (let i = 0; i < topN; i++) {
         const b = new THREE.Mesh(bagG, mat);
-        b.position.set((i - (Math.min(4, cols) - 1) / 2) * 0.68, h + 0.14, (i % 2 ? 0.05 : -0.05));
+        b.position.set((i - (topN - 1) / 2) * 0.68, h + 0.14, (i % 2 ? 0.05 : -0.05));
         b.rotation.y = (i % 2 ? 0.06 : -0.06);
         g.add(b);
+        /* 맨 위 모래주머니마다 앉은 눈 */
+        this.snowPatch(g, b.position.x, h + 0.29, b.position.z, 0.6, 0.33, b.rotation.y, 0.075);
       }
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), U.flat(0xf1f7fc));
-      cap.position.y = h + 0.32; g.add(cap);
-      g.position.set(cx, 0, cz);
+      g.position.set(cx, yy, cz);
       g.rotation.y = ry || 0;
       this.scene.add(g);
       g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
-      this.collideBox(cx, h / 2, cz, w * cs + d * sn, h, w * sn + d * cs);
+      const col = this.collideBox(cx, yy + h / 2 + 0.14, cz, w * cs + d * sn, h + 0.28, w * sn + d * cs);
+      g.userData.collider = col;
+      g.userData.prop = 'sandbags';
     }
 
     groundShadow(x, z, w, d, op, ry) {
@@ -203,7 +215,7 @@
       s = s || 1.0;
       const mat = this.texMat('wood', s / 1.2, s / 1.2);
       const m = this.box(s, s, s, x, (y || 0) + s / 2, z, mat, { ry: ry || 0 });
-      this.snowCap(x, (y || 0) + s + 0.03, z, s * 0.97, s * 0.97, ry);
+      this.snowCap(x, (y || 0) + s + 0.004, z, s * 0.97, s * 0.97, ry);
       return m;
     }
 
@@ -273,8 +285,8 @@
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
       this.collideBox(x, 0.55, z, 2.0 * cs + 0.45 * sn, 1.1, 2.0 * sn + 0.45 * cs);
       this.groundShadow(x, z, 2.6 * cs + 1.1 * sn, 2.6 * sn + 1.1 * cs, 0.4, ry);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.055, 0.72), U.flat(0xf1f7fc));
-      cap.position.set(0, 1.08, 0); g.add(cap); this.rayMeshes.push(cap);
+      const cap = this.snowPatch(g, 0, 1.05, 0, 1.96, 0.72);
+      cap.userData.snow = true;
       return g;
     }
 
@@ -303,10 +315,13 @@
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
       this.collideBox(x, 0.8, z, 1.9 * cs + 4.3 * sn, 1.6, 1.9 * sn + 4.3 * cs);
       this.groundShadow(x, z, 2.4 * cs + 4.8 * sn, 2.4 * sn + 4.8 * cs, 0.5, ry);
-      const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 1.86), U.flat(0xf1f7fc));
-      roofSnow.position.set(0, 1.52, -0.15); g.add(roofSnow); this.rayMeshes.push(roofSnow);
-      const hoodSnow = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.04, 1.5), U.flat(0xeef4fa));
-      hoodSnow.position.set(0, 0.99, 1.35); g.add(hoodSnow); this.rayMeshes.push(hoodSnow);
+      /* 지붕·보닛에 앉은 눈 (부드러운 눈더미) */
+      const roofSnow = this.snowPatch(g, 0, 1.49, -0.15, 1.62, 1.84);
+      roofSnow.userData.snow = true;
+      const hoodSnow = this.snowPatch(g, 0, 0.96, 1.35, 1.72, 1.46);
+      hoodSnow.userData.snow = true;
+      const trunkSnow = this.snowPatch(g, 0, 0.96, -1.72, 1.72, 0.9);
+      trunkSnow.userData.snow = true;
       return g;
     }
 
@@ -319,8 +334,8 @@
       arm.position.set(0.6, 5.5, 0); g.add(arm);
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.16, 0.34), U.glow(0xfff0c8));
       head.position.set(1.15, 5.42, 0); g.add(head);
-      const lampSnow = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.36), U.flat(0xf1f7fc));
-      lampSnow.position.set(1.15, 5.52, 0); g.add(lampSnow);
+      const lampSnow = this.snowPatch(g, 0, 5.5, 0, 0.74, 0.38);
+      lampSnow.position.set(1.15, 5.5, 0);
       g.position.set(x, 0, z); g.rotation.y = ga;
       this.scene.add(g);
       this.collideBox(x, 2.8, z, 0.3, 5.6, 0.3);
@@ -358,8 +373,8 @@
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
       this.collideBox(x, 1.3, z, 2.5 * cs + 6.1 * sn, 2.6, 2.5 * sn + 6.1 * cs);
       this.groundShadow(x, z, 3.2 * cs + 6.8 * sn, 3.2 * sn + 6.8 * cs, 0.5, ry);
-      const contSnow = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.06, 6.02), U.flat(0xf1f7fc));
-      contSnow.position.y = 2.63; g.add(contSnow); this.rayMeshes.push(contSnow);
+      const contSnow = this.snowPatch(g, 0, 2.6, 0, 2.46, 6.04, 0, 0.12);
+      contSnow.userData.snow = true;
       return g;
     }
 
@@ -374,8 +389,8 @@
       bush.position.set(-0.3, 0.95, 0); bush.scale.set(1, 0.8, 0.9); g.add(bush);
       const bush2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 0), U.flat(0x3a5a36));
       bush2.position.set(0.35, 0.9, 0.05); g.add(bush2);
-      const snow = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.06, 0.6), U.flat(0xf1f7fc));
-      snow.position.y = 0.66; g.add(snow);
+      const snow = this.snowPatch(g, 0, 0.66, 0, 1.46, 0.62);
+      snow.userData.snow = true;
       g.position.set(x, 0, z); g.rotation.y = ry || 0;
       this.scene.add(g); g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
@@ -403,8 +418,8 @@
       const post2 = post.clone(); post2.position.set(0.85, 1.05, -0.4); g.add(post2);
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 1.25), U.flat(0xd9b13f));
       canopy.position.set(0, 2.14, -0.02); canopy.rotation.x = 0.12; g.add(canopy);
-      const cSnow = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.06, 1.2), U.flat(0xf1f7fc));
-      cSnow.position.set(0, 2.19, -0.02); cSnow.rotation.x = 0.12; g.add(cSnow);
+      const cSnow = this.snowPatch(g, 0, 2.16, -0.02, 2.06, 1.2, 0, 0.085);
+      cSnow.rotation.x = 0.12;
       g.position.set(x, 0, z); g.rotation.y = ry || 0;
       this.scene.add(g); g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
@@ -422,8 +437,8 @@
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.45, 0.08), U.flat(0x4c5156));
         leg.position.set(p[0], 0.22, p[1]); g.add(leg);
       });
-      const snow = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.46), U.flat(0xf1f7fc));
-      snow.position.y = 0.52; g.add(snow);
+      const snow = this.snowPatch(g, 0, 0.5, 0, 1.68, 0.44, 0, 0.07);
+      snow.userData.snow = true;
       g.position.set(x, 0, z); g.rotation.y = ry || 0;
       this.scene.add(g); g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
       const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
@@ -431,13 +446,40 @@
       return g;
     }
 
-    /* 눈 쌓임 — 지붕·상자 위에 얇게 덮는 흰 판 (충돌 없음) */
-    snowCap(x, y, z, w, d, ry) {
-      const m = new THREE.Mesh(U.unitBox(), U.flat(0xf1f7fc));
-      m.scale.set(w, 0.055, d);
+    /* 눈 쌓임 — 지붕·상자 위에 부드럽게 앉은 눈더미 (충돌 없음)
+       평평한 흰 판 대신 가장자리가 살짝 부풀고 위가 둥근 눈더미를 얹는다. */
+    snowCap(x, y, z, w, d, ry, th) {
+      const t = th || clampSnowDepth(w, d);
+      const m = new THREE.Mesh(U.snowGeo((x * 7 + z * 3) | 0), U.snowMat());
+      m.scale.set(w, t, d);
       m.position.set(x, y, z);
       if (ry) m.rotation.y = ry;
       this.scene.add(m);
+      /* 넓은 지붕 — 바람에 쌓인 눈더미 몇 개를 더 얹어 평평한 느낌을 덜다 */
+      if (w * d > 55) {
+        const seed = Math.abs((x * 13.7 + z * 7.3) | 0);
+        for (let i = 0; i < 2; i++) {
+          const f1 = ((seed + i * 37) % 97) / 97;
+          const f2 = ((seed * 7 + i * 53) % 89) / 89;
+          const bw = w * (0.26 + 0.16 * (((seed + i * 11) % 7) / 7));
+          const bd = d * (0.22 + 0.15 * (((seed + i * 5) % 5) / 5));
+          const bump = new THREE.Mesh(U.snowGeo(1 + i), U.snowMat());
+          bump.scale.set(bw, Math.max(0.05, t * 0.55), bd);
+          bump.position.set(x + (f1 - 0.5) * (w - bw) * 0.72, y + t * 0.85, z + (f2 - 0.5) * (d - bd) * 0.72);
+          bump.rotation.y = i ? 0.07 : -0.05;
+          this.scene.add(bump);
+        }
+      }
+      return m;
+    }
+    /* 같은 눈더미를 그룹(차·컨테이너 등) 안쪽 좌표로 얹는다 */
+    snowPatch(parent, x, y, z, w, d, ry, th) {
+      const t = th || clampSnowDepth(w, d);
+      const m = new THREE.Mesh(U.snowGeo((w * 11 + d * 5) | 0), U.snowMat());
+      m.scale.set(w, t, d);
+      m.position.set(x, y, z);
+      if (ry) m.rotation.y = ry;
+      parent.add(m);
       return m;
     }
     /* 눈더미 — 낮게 퍼진 흰 덩어리 (장식, 충돌 없음) */
@@ -627,11 +669,10 @@
       make(x0, z1, x1, z1);
       make(x0, z0, x0, z1);
       make(x1, z0, x1, z1);
-      /* 위에 덮인 눈 */
-      const capMat = U.flat(0xf1f7fc);
+      /* 위에 덮인 눈 — 벽 두께만큼 부드럽게 */
       const cap = (w, d, x, z) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), capMat);
-        m.position.set(x, H + 0.04, z); this.scene.add(m); this.rayMeshes.push(m);
+        const m = this.snowCap(x, H, z, w, d, 0, 0.085);
+        this.rayMeshes.push(m);
       };
       cap(Math.abs(x1 - x0) + t, t + 0.1, (x0 + x1) / 2, z0);
       cap(Math.abs(x1 - x0) + t, t + 0.1, (x0 + x1) / 2, z1);
@@ -727,7 +768,7 @@
       // 상자 · 드럼통
       this.crate(-6.9, 6.2, 1.1); this.crate(-7.4, 7.6, 0.9); this.crate(-12.2, -28.0, 1.0);
       this.crate(7.2, 4.0, 1.0); this.crate(7.0, 5.3, 0.85); this.crate(-20.0, 14.6, 1.0);
-      this.crate(22.0, -4.0, 1.15); this.crate(-8.0, 20.0, 1.0); this.crate(-9.2, 20.4, 0.8, 1.0);
+      this.crate(22.0, -4.0, 1.15); this.crate(-8.0, 20.0, 1.0); this.crate(-8.12, 20.06, 0.78, 1.0, 0.32);
       this.crate(11.6, 25.0, 1.0); this.crate(40.0, 6.0, 1.1); this.crate(41.2, 7.4, 0.9);
       this.crate(-40.0, 20.0, 1.0); this.crate(-41.4, 21.2, 0.85); this.crate(2.0, -46.0, 1.05);
       this.crate(0.6, -46.6, 0.9); this.crate(44.0, -10.0, 1.0); this.crate(-2.0, 44.0, 1.0);
@@ -795,12 +836,13 @@
 
       this.buildSnow(640);
 
-      /* 옥상 가구 */
-      this.crate(-22.0, -20.0, 1.1, this.roofY);
-      this.crate(20.0, 14.0, 1.0, this.roofY);
-      this.crate(-22.0, 16.0, 1.0, this.roofY);
-      this.crate(24.0, -40.0, 1.0, this.roofY);
-      this.sandbags(-18.0, -22.0, 1, 4, 0);
+      /* 옥상 가구 — 지붕 윗면(roofY + 슬래브 절반)에 딱 앉힌다 */
+      const RT = this.roofY + 0.15;
+      this.crate(-22.0, -20.0, 1.1, RT);
+      this.crate(20.0, 14.0, 1.0, RT);
+      this.crate(-22.0, 16.0, 1.0, RT);
+      this.crate(24.0, -40.0, 1.0, RT);
+      this.sandbags(-18.0, -22.0, 1, 4, 0, RT);
       this.crate(6.0, 32.0, 1.0);
 
       /* 경계 담장 */
@@ -1033,6 +1075,17 @@
       /* 두 장의 경사 지붕으로 아치를 흉내낸다 */
       this.box(w, 0.34, d * 0.58, cx, h + rise * 0.5, cz - d * 0.23, glass, { collide: false, rx: 0.2 });
       this.box(w, 0.34, d * 0.58, cx, h + rise * 0.5, cz + d * 0.23, glass, { collide: false, rx: -0.2 });
+      /* 캐노피 두 경사면에 나란히 앉은 눈 (허공에 뜨지 않게 경사면을 따라) */
+      const snow1 = new THREE.Mesh(U.snowGeo(0), U.snowMat());
+      snow1.scale.set(w - 0.3, 0.14, d * 0.54);
+      snow1.position.set(cx, h + rise * 0.5 + 0.19, cz - d * 0.23 - 0.04);
+      snow1.rotation.x = 0.2;
+      this.scene.add(snow1);
+      const snow2 = new THREE.Mesh(U.snowGeo(1), U.snowMat());
+      snow2.scale.set(w - 0.3, 0.14, d * 0.54);
+      snow2.position.set(cx, h + rise * 0.5 + 0.19, cz + d * 0.23 + 0.04);
+      snow2.rotation.x = -0.2;
+      this.scene.add(snow2);
       /* 마구리 유리벽 */
       this.box(0.3, h + rise * 0.4, d, x0 + 0.15, (h + rise * 0.4) / 2, cz,
         this.texMat('stationGlass', d / 14, 1.6), { collide: false });
@@ -1044,7 +1097,6 @@
         this.box(0.5, h, 0.5, x, h / 2, z1 - 0.6, colMat);
         this.box(0.5, h, 0.5, x, h / 2, z0 + 0.6, colMat);
       }
-      this.snowCap(cx, h + rise * 0.95, cz, w, d * 0.9);
     }
 
     /* ---------- 안양역사 (긴 유리 홀 + 낮은 슬랫 벽) ---------- */
@@ -1178,8 +1230,8 @@
 
       this.box(x1 - x0, 0.3, z1 - z0, (x0 + x1) / 2, H, (z0 + z1) / 2,
         this.texMat('concreteDark', 4, 4), { kind: 'roof' });
-      this.box(x1 - x0 - 0.5, 0.04, z1 - z0 - 0.5, (x0 + x1) / 2, H + 0.17, (z0 + z1) / 2,
-        U.flat(0xf1f7fc), { collide: false });
+      /* 옥상 눈 — 평평한 판 대신 가장자리가 둥근 눈더미 */
+      this.snowCap((x0 + x1) / 2, H + 0.15, (z0 + z1) / 2, x1 - x0 - 0.18, z1 - z0 - 0.18, 0, 0.135);
 
       const para = 0.95, pt = 0.3, py = H + para / 2;
       const gapS = [x0 + 1.2, x0 + 3.9];

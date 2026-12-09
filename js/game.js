@@ -51,6 +51,13 @@
   ];
   const ATTEND_MAX = ATTEND.length;
 
+  /* 🗺 맵 카드 (사진 미리보기) — assets/ 안의 실제 맵 썸네일을 보여 준다.
+     · 안양역은 개발자 모드에서만 열린다 (data-dev-map). */
+  const MAP_CARDS = [
+    { id: 'arena', name: '아레나', desc: '눈 덮인 시가전 훈련 구역 · 빌딩 옥상과 업폐물 사이 웨이브 방여', img: 'assets/map-arena.webp' },
+    { id: 'anyang1st', name: '안양역', desc: '실제 안양역 사거리·만안로를 옴긴 도심 거리', img: 'assets/map-anyang.webp', dev: true }
+  ];
+
   /* 오늘 날짜 (YYYY-MM-DD, 기기 시간대) */
   function todayKey() {
     const d = new Date();
@@ -124,7 +131,8 @@
       this.lastShotT = 0;
 
       this.settings = {
-        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', skin: 'default', btnPos: {}, map: 'arena'
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', skin: 'default', btnPos: {}, map: 'arena',
+        aimAssist: true, autoFire: true
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
@@ -158,6 +166,7 @@
       this.input = { f: 0, b: 0, l: 0, r: 0, fire: false, ads: false, jump: false, crouch: false, sprint: false };
       this.stick = { active: false, id: -1, x: 0, y: 0, cx: 0, cy: 0 };
       this.look = { id: -1, lx: 0, ly: 0, active: false };
+      this.lookInputT = 9;
       this.keys = {};
       this.leanTap = 0; this.leanKeyL = false; this.leanKeyR = false;
       this._crouchTapT = 0;
@@ -393,14 +402,70 @@
 
     /* 맵 선택 UI(시작 화면 · 방 만들기 · 대기실)를 현재 맵에 맞춘다 */
     syncMapUI() {
-      document.querySelectorAll('#mapPickSolo .mp-btn').forEach((b) => {
-        b.classList.toggle('on', b.getAttribute('data-map') === this.mapId);
+      document.querySelectorAll('#mapCards .map-card').forEach((b) => {
+        const on = b.getAttribute('data-map') === this.mapId;
+        b.classList.toggle('on', on);
+        const pick = b.querySelector('.mc-pick');
+        if (pick) pick.textContent = on ? '선택됨' : '고르기';
       });
-      const sel = $('hostMap');
-      if (sel && sel.value !== this.mapId) sel.value = this.mapId;
+      const mpName = $('mpMapName');
+      if (mpName) mpName.textContent = LSF.World.labelOf(this.mapId);
+      const mpImg = $('mpMapImg');
+      if (mpImg) {
+        const card = MAP_CARDS.find(m => m.id === this.mapId);
+        if (card && mpImg.getAttribute('src') !== card.img) mpImg.setAttribute('src', card.img);
+      }
       const lm = $('lobbyMap');
       if (lm) lm.textContent = '맵 · ' + LSF.World.labelOf(this.mapId);
       this.syncMapAccess();
+    }
+    /* 맵 카드 그리드 — 사진·이름·설명을 그리고 현재 맵을 표시 */
+    renderMapCards() {
+      const wrap = $('mapCards');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      for (const m of MAP_CARDS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'map-card' + (this.mapId === m.id ? ' on' : '');
+        btn.setAttribute('data-map', m.id);
+        if (m.dev) btn.setAttribute('data-dev-map', '1');
+        btn.innerHTML =
+          '<span class="mc-shot"><img src="' + m.img + '" alt="' + m.name + ' 맵 미리보기" decoding="async"></span>' +
+          '<span class="mc-body"><b>' + m.name + '</b><small>' + m.desc + '</small></span>' +
+          '<span class="mc-pick">' + (this.mapId === m.id ? '선택됨' : '고르기') + '</span>';
+        wrap.appendChild(btn);
+      }
+      this.syncMapAccess();
+    }
+    /* 맵 선택 화면 — ctx: solo(고르면 바로 시작) · sandbox · mp(고르면 방 만들기) · mp-only */
+    openMapSelect(ctx) {
+      this._mapCtx = ctx || 'solo';
+      this.renderMapCards();
+      const mpFlow = this._mapCtx === 'mp' || this._mapCtx === 'mp-only';
+      const t = $('mapSelectTitle');
+      if (t) t.textContent = mpFlow ? '맵 선택 · 멀티플레이' : '맵 선택';
+      const note = $('mapNote');
+      if (note) {
+        note.textContent = this._mapCtx === 'mp' ? '맵을 누르면 바로 방이 만들어져'
+          : this._mapCtx === 'mp-only' ? '맵을 누르면 방 만들기 화면으로 돌아가'
+          : '맵을 누르면 바로 시작해';
+      }
+      const back = $('mapBack');
+      if (back) back.setAttribute('data-back', mpFlow ? 'mp' : (this._mapCtx === 'sandbox' ? 'modeSelect' : 'modeSelect'));
+      this.showScreen('mapSelect');
+      this.audio.ui();
+    }
+    /* 맵 카드 선택 */
+    pickMap(id) {
+      if (!LSF.World.isMap(id)) return;
+      if (!this.canUseMap(id)) { this.toast('이 맵은 아직 열리지 않았어', 2000); return; }
+      this.setMap(id);
+      const ctx = this._mapCtx || 'solo';
+      if (ctx === 'solo') { this.enterFullscreen(); this.startSolo(); return; }
+      if (ctx === 'sandbox') { this.enterFullscreen(); this.startSandbox(); return; }
+      if (ctx === 'mp') { this.enterFullscreen(); this.createRoom(); return; }
+      this.showScreen('mp');
     }
     /* 안양역은 개발 모드(개발자 샌드박스)에서만 고를 수 있다 */
     canUseMap(id) { return id !== 'anyang1st' || !!this.devUnlocked; }
@@ -410,7 +475,7 @@
         if (el.tagName === 'OPTION') { el.hidden = !dev; el.disabled = !dev; }
         else el.classList.toggle('hidden', !dev);
       });
-      document.querySelectorAll('#mapPickSolo .mp-btn').forEach((b) => {
+      document.querySelectorAll('#mapCards .map-card').forEach((b) => {
         if (!dev && b.getAttribute('data-map') === 'anyang1st') b.classList.remove('on');
       });
       const dm = $('devMap');
@@ -589,7 +654,7 @@
     showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
       if (id === 'menu') this.syncAttendPill();
-      if (id === 'modeSelect' || id === 'mp' || id === 'lobby') this.syncMapUI();
+      if (id === 'modeSelect' || id === 'mapSelect' || id === 'mp' || id === 'lobby') this.syncMapUI();
     }
     hideScreens() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); }
 
@@ -619,14 +684,17 @@
       });
       go('acctDone', () => { this.showScreen('menu'); this.audio.ui(); });
       go('btnLog', () => { this.enterFullscreen(); this.showScreen('changelog'); this.audio.ui(); });
-      go('btnSolo', () => { this.enterFullscreen(); this.startSolo(); });
+      go('btnSolo', () => { this.enterFullscreen(); this.openMapSelect('solo'); });
       go('btnMulti', () => { this.enterFullscreen(); this.showScreen('mp'); this.audio.ui(); });
-      go('btnSandbox', () => { this.enterFullscreen(); this.startSandbox(); });
-      document.querySelectorAll('#mapPickSolo .mp-btn').forEach((b) => {
-        b.addEventListener('click', () => this.setMap(b.getAttribute('data-map')));
-      });
-      const hmSel = $('hostMap');
-      if (hmSel) hmSel.addEventListener('change', () => this.setMap(hmSel.value));
+      go('btnSandbox', () => { this.enterFullscreen(); this.openMapSelect('sandbox'); });
+      go('btnMapPick', () => { this.openMapSelect('mp-only'); });
+      const mapCardsEl = $('mapCards');
+      if (mapCardsEl) {
+        mapCardsEl.addEventListener('click', (e) => {
+          const card = e.target.closest('[data-map]');
+          if (card) this.pickMap(card.getAttribute('data-map'));
+        });
+      }
       go('btnAttend', () => { this.enterFullscreen(); this.audio.ui(); this.openAttendance(); });
       go('attendClose', () => { this.showScreen(this._attendBack || 'menu'); this.audio.ui(); });
       go('attendClaim', () => this.claimAttendance());
@@ -710,7 +778,7 @@
         if (e.target && (e.target.id === 'menuFsBtn' || e.target.tagName === 'INPUT')) return;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) this.enterFullscreen();
       }, { capture: true, passive: true });
-      go('btnCreate', () => this.createRoom());
+      go('btnCreate', () => { this.enterFullscreen(); this.openMapSelect('mp'); });
       go('btnJoin', () => { this.enterFullscreen(); this.joinRoom(); });
       go('btnCopyLink', () => this.copyLink());
       go('btnShare', () => this.shareLink());
@@ -833,6 +901,31 @@
         this.saveSettings();
         this.audio.ui();
       });
+      /* 에임 보정 · 자동 발사 토글 */
+      const syncAimTog = () => {
+        const a = $('aimAssistTog'), f = $('autoFireTog');
+        if (a) {
+          a.textContent = this.settings.aimAssist ? '켜짐' : '꺼짐';
+          a.classList.toggle('on', !!this.settings.aimAssist);
+        }
+        if (f) {
+          f.textContent = this.settings.autoFire ? '켜짐' : '꺼짐';
+          f.classList.toggle('on', !!this.settings.autoFire);
+        }
+      };
+      this.syncAimTog = syncAimTog;
+      go('aimAssistTog', () => {
+        this.settings.aimAssist = !this.settings.aimAssist;
+        syncAimTog();
+        this.saveSettings();
+        this.audio.ui();
+      });
+      go('autoFireTog', () => {
+        this.settings.autoFire = !this.settings.autoFire;
+        syncAimTog();
+        this.saveSettings();
+        this.audio.ui();
+      });
       const sens = $('sens'), asens = $('adsSens');
       const sync = () => {
         $('sensVal').textContent = Number(sens.value).toFixed(2);
@@ -871,6 +964,7 @@
       $('shakeTog').classList.toggle('on', this.settings.shake);
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
+      if (this.syncAimTog) this.syncAimTog();
       this.applySkin();
       this.updateMenuProfile();
       if (this._settingsBack === 'pause') $('hud').classList.add('hidden');
@@ -1034,6 +1128,7 @@
           this.P.yaw -= (e.movementX || 0) * s;
           this.P.pitch -= (e.movementY || 0) * s;
           this.P.pitch = clamp(this.P.pitch, -1.45, 1.45);
+          this.lookInputT = 0;
         }
       });
       canvas.addEventListener('mousedown', () => { this.mouseDown = true; });
@@ -1076,6 +1171,7 @@
             const s = this.lookSpeed() * 1.25;
             this.P.yaw -= dx * s;
             this.P.pitch = clamp(this.P.pitch - dy * s, -1.45, 1.45);
+            this.lookInputT = 0;
           }
         }
         e.preventDefault();
@@ -1297,8 +1393,6 @@
       this.audio.init(); this.audio.ui();
       this.setNicknameFromInputs();
       this.mode = $('hostMode').value;
-      const hm = $('hostMap');
-      if (hm && LSF.World.isMap(hm.value)) this.setMap(hm.value);
       this.netRole = 'host';
       $('mpStatus').classList.remove('err');
       $('mpStatus').textContent = '방을 만드는 중…';
@@ -2419,8 +2513,9 @@
 
       /* look from keyboard (desktop alt) */
       const keys = this.keys;
-      if (keys['ArrowLeft']) P.yaw += 1.9 * dt;
-      if (keys['ArrowRight']) P.yaw -= 1.9 * dt;
+      this.lookInputT += dt;
+      if (keys['ArrowLeft']) { P.yaw += 1.9 * dt; this.lookInputT = 0; }
+      if (keys['ArrowRight']) { P.yaw -= 1.9 * dt; this.lookInputT = 0; }
 
       /* input axes */
       let ix = 0, iz = 0;
@@ -2503,12 +2598,15 @@
       P.leanA = damp(P.leanA, P.lean, 11, dt);
       if (Math.abs(P.leanA) < 0.008) P.leanA = 0;
       this.vm.lean = P.leanA;
+      /* 조준선 근처 적을 살짝 끌어당기는 에임 보정 */
+      this.updateAimAssist(dt);
       this.applyCamera(dt);
 
       /* weapon */
       this.vm.moving = Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 4.0);
       this.gunCool -= dt;
       if (this.input.fire && !P.reloading && this.gunCool <= 0) this.fire();
+      else if (this.settings.autoFire && !P.reloading && !P.sprint && this.gunCool <= 0 && this.autoFireTarget()) this.fire();
 
       if (P.reloading) {
         P.reloadT -= dt;
@@ -2632,6 +2730,101 @@
     /* ============================================================
        FIRE
        ============================================================ */
+    /* ============================================================
+       에임 보정 · 자동 발사
+       · aimAssist: 조준선 주변 가벼운 원여 안의 적을 "가습~머리"로 부드럽게 끌어당김
+       · autoFire : 조준선(화면 중앙 광선)이 장벽에 가리지 않은 적 위에 있으면 자동 사격
+       ============================================================ */
+    /* 조준 대상 목록 — 적과 (데스매치) 상대 플레이어의 가습·머리 높이 */
+    aimTargets() {
+      const out = [];
+      for (const e of this.enemies.values()) {
+        if (!e.alive) continue;
+        const sc = e.boss ? 1.8 : 1;
+        out.push({ obj: e, isPlayer: false, chest: e.pos.y + 1.26 * sc, head: e.pos.y + 1.58 * sc, x: e.pos.x, z: e.pos.z });
+      }
+      if (this.mode === 'dm') {
+        for (const [id, r] of this.remotes) {
+          if (r.dead) continue;
+          out.push({ obj: id, isPlayer: true, chest: r.pos.y + 1.26, head: r.pos.y + 1.56, x: r.pos.x, z: r.pos.z });
+        }
+      }
+      return out;
+    }
+
+    updateAimAssist(dt) {
+      if (!this.settings.aimAssist) return;
+      const P = this.P;
+      if (P.dead || this.state !== 'playing') return;
+      const eye = V3(P.pos.x, P.pos.y + P.eye, P.pos.z);
+      const fx = -Math.sin(P.yaw) * Math.cos(P.pitch);
+      const fy = Math.sin(P.pitch);
+      const fz = -Math.cos(P.yaw) * Math.cos(P.pitch);
+      const ads = !!P.ads;
+      const cosCone = Math.cos((ads ? 4.4 : 7.0) * Math.PI / 180);
+      let best = null, bestDot = cosCone, bx = 0, by = 0, bz = 0;
+      for (const t of this.aimTargets()) {
+        const dx = t.x - eye.x, dy = (t.chest + (t.head - t.chest) * 0.35) - eye.y, dz = t.z - eye.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist < 1.4 || dist > 70) continue;
+        const dot = (dx * fx + dy * fy + dz * fz) / dist;
+        if (dot <= bestDot) continue;
+        bestDot = dot; best = t; bx = dx; by = dy; bz = dz;
+      }
+      if (!best) return;
+      const hitPoint = V3(best.x, best.chest, best.z);
+      /* 시야 확인은 0.12초에 한 번만 (같은 대상이면 결과 재사용 — 저사양 배려) */
+      this._aimLosT = (this._aimLosT || 0) - dt;
+      if (!this._aimLos || this._aimLos.id !== best.obj || this._aimLosT <= 0) {
+        this._aimLos = { id: best.obj, ok: this.hasLOS(eye, hitPoint) };
+        this._aimLosT = 0.12;
+      }
+      if (!this._aimLos.ok) return;
+      /* 조준선에 가까울수록 · 사격 중이거나 방금 화면을 움직였을수록 더 당긴다 */
+      const k = (bestDot - cosCone) / Math.max(0.0001, 1 - cosCone);
+      const active = this.input.fire ? 1 : (this.lookInputT < 0.22 ? 0.7 : (ads ? 0.5 : 0.22));
+      const lambda = (2.0 + 7.0 * k) * active;
+      const f = 1 - Math.exp(-lambda * dt);
+      const d = Math.hypot(bx, by, bz) || 1;
+      const nx = bx / d, ny = by / d, nz = bz / d;
+      let dyaw = Math.atan2(-nx, -nz) - P.yaw;
+      dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+      const maxStep = Math.max(0.12, 2.4 * active) * dt;
+      P.yaw += clamp(dyaw * f, -maxStep, maxStep);
+      const tp = Math.asin(clamp(ny, -1, 1));
+      P.pitch = clamp(P.pitch + clamp((tp - P.pitch) * f, -maxStep, maxStep), -1.45, 1.45);
+    }
+
+    /* 조준선이 바로 맞는 살아있는 대상 (장벽에 가리면 null) */
+    autoFireTarget(maxDist) {
+      const cam = this.camera;
+      cam.updateMatrixWorld(true);
+      const dir = V3(0, 0, -1).applyQuaternion(cam.quaternion).normalize();
+      const origin = cam.position.clone();
+      const far = maxDist || 90;
+      this.ray.set(origin, dir);
+      this.ray.far = far;
+      let bestD = far, best = null;
+      const wHits = this.ray.intersectObjects(this.world.rayMeshes, false);
+      if (wHits.length) bestD = Math.min(bestD, wHits[0].distance);
+      for (const e of this.enemies.values()) {
+        if (!e.alive) continue;
+        if (e.s.group.parent) e.s.group.updateMatrixWorld(true);
+        const hits = this.ray.intersectObjects(e.s.hitMeshes, false);
+        if (hits.length && hits[0].distance < bestD) { bestD = hits[0].distance; best = e; }
+      }
+      if (this.mode === 'dm') {
+        for (const [id, r] of this.remotes) {
+          if (r.dead) continue;
+          if (r.s.group.parent) r.s.group.updateMatrixWorld(true);
+          const hits = this.ray.intersectObjects(r.s.hitMeshes, false);
+          if (hits.length && hits[0].distance < bestD) { bestD = hits[0].distance; best = id; }
+        }
+      }
+      this.ray.far = 170;
+      return best;
+    }
+
     fire() {
       const P = this.P;
       if (P.reloading || P.dead || this.state !== 'playing') return;
@@ -3089,7 +3282,7 @@
         right.y * U.rand(1.7, 2.7) + up.y * U.rand(0.9, 1.7) + fwd.y * U.rand(0.2, 0.6),
         right.z * U.rand(1.7, 2.7) + up.z * U.rand(0.9, 1.7) + fwd.z * U.rand(0.2, 0.6)
       );
-      this.shellsW.push({ m, v, life: 5.0, floor: false, flat: [Math.PI / 2, rY, 0] });
+      this.shellsW.push({ m, v, life: 5.0, floor: false, half: 0.0105, flat: [Math.PI / 2, rY, 0] });
       while (this.shellsW.length > 40) { const o = this.shellsW.shift(); this.scene.remove(o.m); }
     }
 
@@ -3109,7 +3302,7 @@
       m.rotation.set(0, rY, Math.PI / 2);
       this.scene.add(m);
       const v = fwd.clone().multiplyScalar(0.55).addScaledVector(right, -0.5).addScaledVector(up, -0.5);
-      this.magDrops.push({ m, v, life: 6.0, floor: false, flat: [0, rY, Math.PI / 2] });
+      this.magDrops.push({ m, v, life: 6.0, floor: false, half: 0.028, flat: [0, rY, Math.PI / 2] });
       while (this.magDrops.length > 5) { const o = this.magDrops.shift(); this.scene.remove(o.m); }
     }
 
@@ -3134,13 +3327,24 @@
       for (let i = list.length - 1; i >= 0; i--) {
         const d = list[i], m = d.m;
         if (!d.floor) {
+          const half = d.half || 0.011;
+          const prevY = m.position.y;
           d.v.y -= 12 * dt;
           m.position.addScaledVector(d.v, dt);
           m.rotation.x += dt * 14;
           m.rotation.z += dt * 9;
-          const top = this.surfaceBelow(m.position.x, m.position.y, m.position.z);
-          if (m.position.y <= top + 0.012) {
-            m.position.y = top + 0.012;
+          /* 바닥면은 '떨어지기 전 높이'로 찾는다 — 한 프레임에 많이 떨어져도
+             상자·모래주머니·지붕처럼 높이 올라앉은 바닥을 건너뛰지 않는다 */
+          const top = this.surfaceBelow(m.position.x, Math.max(prevY, m.position.y) + 0.02, m.position.z);
+          /* 두께의 절반 이상 내려가지 않게 항상 맞춰 준다 (바닥 관통 방지) */
+          if (m.position.y <= top + half) {
+            m.position.y = top + half;
+            d.v.set(0, 0, 0);
+            d.floor = true;
+            if (d.flat) m.rotation.set(d.flat[0], d.flat[1], d.flat[2]);
+          } else if (m.position.y < half) {
+            m.position.y = half;
+            d.v.set(0, 0, 0);
             d.floor = true;
             if (d.flat) m.rotation.set(d.flat[0], d.flat[1], d.flat[2]);
           }
@@ -3152,6 +3356,39 @@
     updateDrops(dt) {
       this._updateDropList(this.shellsW, dt);
       this._updateDropList(this.magDrops, dt);
+    }
+
+    /* 개발 검증 — 맵의 모든 프롭(충돌체가 붙은 물건)이 바닥·지붕에
+       제대로 앉았는지 확인한다. 뚝 떠 있거나 박혀 있는 것만 돌려준다. */
+    auditGrounding() {
+      const bad = [];
+      const skip = { building: 1, wall: 1, parapet: 1, landing: 1, floor: 1, step: 1, walk: 1, roof: 1 };
+      const cs = this.world ? this.world.colliders : [];
+      /* 옆 물건에 붙어 있는 것(문 위 인방, 간판 틀 등)은 떠 있는 게 아니다 */
+      const attached = (c) => {
+        for (const o of cs) {
+          if (o === c) continue;
+          if (o.maxY <= c.minY + 0.02 || o.minY >= c.maxY - 0.02) continue;
+          const touchX = Math.abs(o.maxX - c.minX) < 0.06 || Math.abs(c.maxX - o.minX) < 0.06;
+          const touchZ = Math.abs(o.maxZ - c.minZ) < 0.06 || Math.abs(c.maxZ - o.minZ) < 0.06;
+          const overX = o.minX < c.maxX && o.maxX > c.minX;
+          const overZ = o.minZ < c.maxZ && o.maxZ > c.minZ;
+          if ((touchX && overZ) || (touchZ && overX)) return true;
+        }
+        return false;
+      };
+      const check = (o) => {
+        const c = o.userData && o.userData.collider;
+        if (!c || skip[c.kind]) return;
+        const cx = (c.minX + c.maxX) / 2, cz = (c.minZ + c.maxZ) / 2;
+        const below = this.surfaceBelow(cx, c.minY + 0.02, cz);
+        const gap = c.minY - below;
+        if (Math.abs(gap) <= 0.08) return;
+        if (attached(c)) return;
+        bad.push({ kind: c.kind, x: +cx.toFixed(1), z: +cz.toFixed(1), bottom: +c.minY.toFixed(2), surface: +below.toFixed(2), gap: +gap.toFixed(2) });
+      };
+      if (this.world && this.world.root) this.world.root.traverse(check);
+      return bad;
     }
 
     /* ============================================================

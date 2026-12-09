@@ -488,6 +488,12 @@ window.LSF = window.LSF || {};
 
   /* ---------- shared materials ---------- */
   U.matCache = {};
+  U.snowMat = function () {
+    if (!U.matCache.snow) {
+      U.matCache.snow = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2b3540 });
+    }
+    return U.matCache.snow;
+  };
   U.mat = function (kind, rx, ry) {
     const key = kind + '|' + (rx || 0) + '|' + (ry || 0);
     if (U.matCache[key]) return U.matCache[key];
@@ -528,6 +534,54 @@ window.LSF = window.LSF || {};
       U._planeGeo.userData.shared = true;
     }
     return U._planeGeo;
+  };
+
+  /* ---------- 쌓인 눈 (부드러운 눈더미 판) ----------
+     바닥은 물건 위에 딱 붙고, 가장자리는 살짝 밖으로 부풀었다가(overhang)
+     위로 갈수록 둥글게 줄어드는 8각 고리 4단. 단위 크기 = 가로·세로 1, 높이 1
+     (밑면이 y=0). 저사양을 위해 한 번 만들어 함께 쓴다. */
+  U.snowGeo = function (variant) {
+    const key = 'snow' + (variant | 0);
+    if (!U._snowGeo) U._snowGeo = {};
+    if (U._snowGeo[key]) return U._snowGeo[key];
+    const profiles = [
+      /* [y, half-size] — 살짝 부푼 뒤 처마처럼 내려앉는 단면 */
+      [[0.00, 0.455], [0.30, 0.500], [0.58, 0.492], [0.80, 0.430], [1.00, 0.255]],
+      [[0.00, 0.470], [0.22, 0.500], [0.50, 0.496], [0.76, 0.440], [1.00, 0.225]],
+      [[0.00, 0.440], [0.34, 0.498], [0.64, 0.486], [0.86, 0.395], [1.00, 0.200]]
+    ];
+    const prof = profiles[Math.abs(variant | 0) % profiles.length];
+    /* 8각 고리 (모서리를 조금 죽인 네모) */
+    const corner = 0.72;
+    const ring = (s) => [[s, s * corner], [s * corner, s], [-s * corner, s], [-s, s * corner],
+                         [-s, -s * corner], [-s * corner, -s], [s * corner, -s], [s, -s * corner]];
+    const pos = [];
+    const push = (x, y, z) => { pos.push(x, y, z); };
+    const rings = prof.map(r => ({ y: r[0], pts: ring(r[1]) }));
+    for (let i = 0; i < rings.length - 1; i++) {
+      const a = rings[i], b = rings[i + 1];
+      for (let k = 0; k < 8; k++) {
+        const k2 = (k + 1) % 8;
+        const a0 = a.pts[k], a1 = a.pts[k2], b0 = b.pts[k], b1 = b.pts[k2];
+        push(a0[0], a.y, a0[1]); push(b0[0], b.y, b0[1]); push(b1[0], b.y, b1[1]);
+        push(a0[0], a.y, a0[1]); push(b1[0], b.y, b1[1]); push(a1[0], a.y, a1[1]);
+      }
+    }
+    /* 꼭대기 — 납작한 뚜껑 */
+    const top = rings[rings.length - 1];
+    for (let k = 0; k < 8; k++) {
+      const k2 = (k + 1) % 8;
+      push(0, top.y, 0);
+      push(top.pts[k2][0], top.y, top.pts[k2][1]);
+      push(top.pts[k][0], top.y, top.pts[k][1]);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    g.userData.shared = true;
+    U._snowGeo[key] = g;
+    return g;
   };
 
   /* ---------- 한글 간판 텍스처 ---------- */

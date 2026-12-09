@@ -71,6 +71,36 @@ input,select{font-family:inherit}
 .mp-btn:hover{color:var(--txt);border-color:var(--line2)}
 .mp-btn.on{color:#161200;background:var(--amber);border-color:var(--amber)}
 
+/* ---------- 맵 선택 카드 (사진 미리보기) ---------- */
+#mapSelect .panel.wide{width:min(94vw,720px)}
+.map-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:4px 0 10px}
+.map-card{position:relative;display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;
+  background:rgba(10,13,18,.82);border:1px solid var(--line);border-radius:8px;
+  transition:transform .14s ease,border-color .15s ease,box-shadow .2s ease}
+.map-card:hover,.map-card:focus-visible{transform:translateY(-2px);border-color:var(--line2);box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.map-card.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 10px 26px rgba(242,120,8,.22)}
+.map-card.hidden{display:none}
+.mc-shot{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;background:#0a0d12}
+.mc-shot::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(4,6,9,.72) 100%)}
+.mc-shot img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.map-card:hover .mc-shot img{transform:scale(1.04)}
+.mc-body{display:block;padding:9px 12px 11px}
+.mc-body b{display:block;font-size:14.5px;letter-spacing:.04em}
+.mc-body small{display:block;margin-top:3px;font-size:10.5px;line-height:1.35;color:var(--dim)}
+.mc-pick{position:absolute;top:8px;right:8px;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;
+  padding:3px 7px;border-radius:2px;color:#e8edf3;background:rgba(6,8,12,.72);border:1px solid rgba(255,255,255,.22)}
+.map-card.on .mc-pick{color:#161200;background:var(--amber);border-color:var(--amber);font-weight:800}
+.map-note{margin:2px 0 0;font-size:11px;color:var(--dim);text-align:center}
+/* 멀티플레이 화면의 맵 요약 */
+.mp-map{display:flex;align-items:center;gap:9px;margin:0 0 12px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:rgba(10,13,18,.7)}
+.mp-map-lab{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--dim2)}
+.mp-map-shot{display:block;width:52px;aspect-ratio:16/9;overflow:hidden;border-radius:3px;background:#0a0d12;flex:0 0 auto}
+.mp-map-shot img{width:100%;height:100%;object-fit:cover;display:block}
+.mp-map b{font-size:12.5px;letter-spacing:.04em;flex:1}
+.mp-map-btn{font-family:var(--mono);font-size:10.5px;color:var(--amber);border:1px solid rgba(255,194,71,.45);
+  padding:4px 8px;border-radius:2px;background:rgba(8,10,14,.6)}
+
 /* ---------- 크리스마스 출석 ---------- */
 .menu-acct-pill.attend-pill{color:#c8f7d6;border-color:rgba(101,224,138,.45);background:rgba(10,26,18,.72)}
 .menu-acct-pill.attend-pill:hover{border-color:var(--green)}
@@ -217,6 +247,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .toggle.locked{color:var(--dim2);border-style:dashed}
 .skin-hint{display:block;margin-top:3px;font-family:var(--mono);font-size:9.5px;color:#ffd465;letter-spacing:.02em}
 .skin-hint.open{color:var(--green)}
+.hint-line{display:block;margin-top:3px;font-family:var(--mono);font-size:9.5px;color:var(--dim2);letter-spacing:.02em;line-height:1.35}
 #skinTog,#btnEditHud{width:auto;min-width:58px;padding:0 6px;white-space:nowrap}
 .panel.slim .go{margin-top:8px}
 .stats{display:flex;gap:10px;margin:6px 0 18px}
