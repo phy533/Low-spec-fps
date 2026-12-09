@@ -161,6 +161,11 @@
       this.flash.visible = false;
       this.rifle.add(this.flash);
 
+      /* ❄️ 스노우볼 건 — 3인칭(로비·멀티 상대) 모델, 필요할 때만 보인다 */
+      this.snowRifle = this.buildSnowRifle();
+      this.snowRifle.visible = false;
+      this.gunKind = 'm4a1';
+
       /* soft ground shadow */
       this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05),
         new THREE.MeshBasicMaterial({ map: U.tex.shadow(), transparent: true, depthWrite: false, opacity: 0.55 }));
@@ -213,6 +218,57 @@
       this.setAim(true);
       this.baseY = 0;
       this.phase = Math.random() * 10;
+    }
+
+    /* 3인칭 스노우볼 건 — 하얀 원통 + 검은 총구 테 + 총구 속 눈덩이 + 뒤 당김대 */
+    buildSnowRifle() {
+      const g = new THREE.Group();
+      g.position.set(0.10, 0.34, 0.20);
+      this.torso.add(g);
+      const white = U.flat(0xf1f4f7);
+      const whiteDk = U.flat(0xd3dce4);
+      const black = U.flat(0x15181c);
+      const black2 = U.flat(0x2a2f36);
+      const ball = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x333b45 });
+      const add = (geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z); g.add(m); return m;
+      };
+      /* 몸통 */
+      const body = add(new THREE.CylinderGeometry(0.042, 0.044, 0.42, 14), white, 0, 0, 0.14);
+      body.rotation.x = Math.PI / 2;
+      add(new THREE.BoxGeometry(0.024, 0.016, 0.26), whiteDk, 0, -0.050, 0.15);
+      /* 앞 검은 테 + 눈덩이 */
+      const nose = add(new THREE.CylinderGeometry(0.040, 0.045, 0.045, 14), black, 0, 0, 0.36);
+      nose.rotation.x = Math.PI / 2;
+      const ring = add(new THREE.TorusGeometry(0.046, 0.010, 6, 16), black2, 0, 0, 0.378);
+      const snowball = add(new THREE.SphereGeometry(0.060, 12, 10), ball, 0, 0, 0.415);
+      snowball.scale.set(1, 1, 1.05);
+      /* 옆 검은 레일 · 위 검은 덮개 */
+      add(new THREE.BoxGeometry(0.012, 0.032, 0.20), black, 0.045, 0.002, 0.14);
+      add(new THREE.BoxGeometry(0.012, 0.032, 0.16), black, -0.045, 0.002, 0.12);
+      add(new THREE.BoxGeometry(0.024, 0.010, 0.10), black, 0, 0.043, -0.01);
+      /* 손잡이 · 방아쇠울 */
+      const grip = add(new THREE.BoxGeometry(0.038, 0.10, 0.05), white, 0, -0.075, -0.01);
+      grip.rotation.x = 0.28;
+      add(new THREE.BoxGeometry(0.042, 0.048, 0.016), black, 0, -0.105, -0.026).rotation.x = 0.28;
+      add(new THREE.BoxGeometry(0.020, 0.007, 0.055), black, 0, -0.042, -0.045);
+      /* 뒤 당김대 + T 핸들 */
+      const rod = add(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 8), black, 0, 0, -0.14);
+      rod.rotation.x = Math.PI / 2;
+      const bar = add(new THREE.CylinderGeometry(0.011, 0.011, 0.085, 8), black2, 0, 0, -0.205);
+      bar.rotation.z = Math.PI / 2;
+      add(new THREE.SphereGeometry(0.015, 6, 5), black2, 0.042, 0, -0.205);
+      add(new THREE.SphereGeometry(0.015, 6, 5), black2, -0.042, 0, -0.205);
+      return g;
+    }
+
+    /* 어떤 무기를 들었는지 (3인칭) */
+    setGun(kind) {
+      this.gunKind = kind === 'snowball' ? 'snowball' : 'm4a1';
+      const sb = this.gunKind === 'snowball';
+      if (this.rifle) this.rifle.visible = !sb;
+      if (this.snowRifle) this.snowRifle.visible = sb;
     }
 
     setName(n, color) {

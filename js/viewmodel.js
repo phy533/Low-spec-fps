@@ -6,6 +6,9 @@
 
   const SIGHT_Y = 0.118;   // 기계식 가늠쇠·가늠자 조준선 높이
   const SIGHT_Z = -0.655;  // 삼각뿔 가늠쇠 앞뒤 위치
+  const SNOW_AIM_Y = 0.078; // 스노우볼 건 조준선(몸통 위) 높이
+  const SNOW_SCALE = 0.92;  // 뷰모델 전체 크기 (사진 비율은 그대로, 화면만 살짝 작게)
+  const smooth = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 
   function mesh(geo, mat, x, y, z) {
     const m = new THREE.Mesh(geo, mat);
@@ -50,10 +53,17 @@
 
       this.buildGun();
       this.buildXmasDeco();
+      this.buildSnowballGun();
       this.lean = 0;
       this.skin = 'default';
-      this.poseHip = { x: 0.205, y: -0.24, z: -0.35, rx: 0.03, ry: 0.075, rz: -0.05 };
-      this.adsPos = { x: 0, y: -SIGHT_Y, z: -0.18 };
+      this.weapon = 'm4a1';
+      this.poseHipM4 = { x: 0.205, y: -0.24, z: -0.35, rx: 0.03, ry: 0.075, rz: -0.05 };
+      this.adsM4 = { x: 0, y: -SIGHT_Y, z: -0.18 };
+      this.poseHip = Object.assign({}, this.poseHipM4);
+      this.adsPos = Object.assign({}, this.adsM4);
+      this.reloadDurM4 = 2.95;
+      this.reloadDurSnow = 1.15;
+      this.setWeapon('m4a1');
     }
 
     buildGun() {
@@ -331,10 +341,210 @@
       this.muzzleLight = new THREE.PointLight(0xffc070, 0, 2.0);
       this.muzzleLight.position.set(0, 0.012, -0.92);
       g.add(this.muzzleLight);
+      /* 무기 전환 때 쓰려고 M4A1 전용 총구·도트를 따로 들고 있는다 */
+      this.muzzleM4 = this.muzzle;
+      this.muzzleLightM4 = this.muzzleLight;
 
       /* ---- shell brass ---- */
       this.shellGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.022, 5);
       this.shellMat = new THREE.MeshBasicMaterial({ color: 0xd7b25a });
+    }
+
+    /* ============================================================
+       ❄️ 스노우볼 건 — 하얀 원통 몸통 + 검은 총구 테 + 총구 속 큰 눈덩이
+       + 아래 피카티니 레일 + 하얀 손잡이/검은 방아쇠 + 옆 검은 레일
+       + 뒤 검은 당김대(T 핸들). 사진 그대로, 위쪽 스코프는 없다.
+       ============================================================ */
+    buildSnowballGun() {
+      const g = new THREE.Group();
+      g.visible = false;
+      g.scale.setScalar(SNOW_SCALE);
+      this.snowGun = g;
+      this.scene.add(g);
+
+      const white = U.flat(0xf2f5f8);
+      const whiteDk = U.flat(0xd3dce4);
+      const whiteHi = U.flat(0xffffff);
+      const black = U.flat(0x14171b);
+      const black2 = U.flat(0x24292f);
+      const blackRib = U.flat(0x363c44);
+      const sleeve = U.flat(0x363a40);
+      const glove = U.flat(0x1b1f24);
+      const fingerMat = U.flat(0x2a2f36);
+      const knuckleMat = U.flat(0x414750);
+      const ballMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x38414c });
+
+      /* ---- 하얀 원통 몸통 ---- */
+      const body = mesh(new THREE.CylinderGeometry(0.056, 0.059, 0.40, 18), white, 0, 0, -0.19);
+      body.rotation.x = Math.PI / 2; g.add(body);
+      const bodyRear = mesh(new THREE.CylinderGeometry(0.052, 0.057, 0.05, 16), whiteDk, 0, 0, 0.02);
+      bodyRear.rotation.x = Math.PI / 2; g.add(bodyRear);
+      /* 몸통 위/옆 완만한 하이라이트 띠 (흰 원통이 밋밋하지 않게) */
+      const hi = mesh(new THREE.BoxGeometry(0.055, 0.004, 0.36), whiteHi, 0, 0.055, -0.19);
+      g.add(hi);
+
+      /* ---- 앞 검은 총구 테 ----- */
+      const nose = mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.05, 16), black, 0, 0, -0.405);
+      nose.rotation.x = Math.PI / 2; g.add(nose);
+      g.add(mesh(new THREE.TorusGeometry(0.060, 0.012, 8, 22), black2, 0, 0, -0.432));
+      g.add(mesh(new THREE.TorusGeometry(0.061, 0.006, 6, 22), blackRib, 0, 0, -0.426));
+
+      /* ---- 총구에 딱 물려 있는 커다란 눈덩이 ---- */
+      this.snowBall = mesh(new THREE.SphereGeometry(0.077, 16, 12), ballMat, 0, 0, -0.474);
+      this.snowBall.scale.set(1, 1, 1.02);
+      g.add(this.snowBall);
+      /* 눈덩이 표면 결 (살짝 울퉁불퉁) */
+      const bumpMat = new THREE.MeshLambertMaterial({ color: 0xf4f8fc });
+      [[0.05, 0.045, -0.44], [-0.045, 0.035, -0.5], [0.01, -0.05, -0.5], [-0.03, -0.02, -0.42]].forEach((p) => {
+        const b = mesh(new THREE.SphereGeometry(0.026, 8, 6), bumpMat, p[0], p[1], p[2]);
+        b.scale.set(1, 0.85, 1);
+        g.add(b);
+      });
+
+      /* ---- 아래 하얀 피카티니 레일 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.030, 0.020, 0.30), white, 0, -0.062, -0.185));
+      for (let i = 0; i < 9; i++) {
+        g.add(mesh(new THREE.BoxGeometry(0.036, 0.008, 0.014), whiteDk, 0, -0.073, -0.055 - i * 0.033));
+      }
+
+      /* ---- 옆면 검은 레일/스트랩 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.014, 0.042, 0.27), black, 0.058, 0.002, -0.20));
+      for (let i = 0; i < 7; i++) {
+        g.add(mesh(new THREE.BoxGeometry(0.008, 0.030, 0.013), blackRib, 0.067, 0.002, -0.10 - i * 0.033));
+      }
+      g.add(mesh(new THREE.BoxGeometry(0.014, 0.042, 0.20), black, -0.058, 0.002, -0.22));
+      for (let i = 0; i < 5; i++) {
+        g.add(mesh(new THREE.BoxGeometry(0.008, 0.030, 0.013), blackRib, -0.067, 0.002, -0.16 - i * 0.033));
+      }
+      /* 위쪽 뒤 검은 레일 조각 (스코프 아님 — 사진의 짧은 검은 덮개) */
+      g.add(mesh(new THREE.BoxGeometry(0.030, 0.010, 0.100), black, 0, 0.049, 0.055));
+      for (let i = 0; i < 3; i++) {
+        g.add(mesh(new THREE.BoxGeometry(0.034, 0.005, 0.010), blackRib, 0, 0.055, 0.025 + i * 0.028));
+      }
+
+      /* ---- 하얀 손잡이 + 검은 방아쇠/그립 인셋 ---- */
+      const grip = mesh(new THREE.BoxGeometry(0.050, 0.135, 0.062), white, 0, -0.115, -0.045);
+      grip.rotation.x = 0.30; g.add(grip);
+      const gripIn = mesh(new THREE.BoxGeometry(0.054, 0.062, 0.018), black, 0, -0.155, -0.062);
+      gripIn.rotation.x = 0.30; g.add(gripIn);
+      g.add(mesh(new THREE.BoxGeometry(0.024, 0.008, 0.070), black, 0, -0.072, -0.098));
+      const trig = mesh(new THREE.BoxGeometry(0.006, 0.028, 0.008), blackRib, 0, -0.058, -0.088);
+      trig.rotation.x = 0.18; g.add(trig);
+
+      /* ---- 뒤 검은 당김대 + T 핸들 (땡겼다 놓으면 앞으로!) ---- */
+      const pull = new THREE.Group();
+      pull.position.set(0, 0.004, 0.055);   /* 기본 = 땡겨진 상태 */
+      g.add(pull);
+      this.pullGroup = pull;
+      const rod = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.17, 10), black, 0, 0, 0.105);
+      rod.rotation.x = Math.PI / 2; pull.add(rod);
+      const rodSleeve = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.030, 10), black2, 0, 0, 0.035);
+      rodSleeve.rotation.x = Math.PI / 2; pull.add(rodSleeve);
+      const bar = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.100, 10), black2, 0, -0.012, 0.198);
+      bar.rotation.z = Math.PI / 2; pull.add(bar);
+      pull.add(mesh(new THREE.SphereGeometry(0.016, 8, 6), blackRib, 0.050, -0.012, 0.198));
+      pull.add(mesh(new THREE.SphereGeometry(0.016, 8, 6), blackRib, -0.050, -0.012, 0.198));
+      for (let i = 0; i < 3; i++) {
+        pull.add(mesh(new THREE.BoxGeometry(0.012, 0.020, 0.012), blackRib, 0, 0, 0.075 + i * 0.028));
+      }
+
+      /* ---- 손 / 팔 ---- */
+      const addSeg = (a, b, rA, rB, mat, parent) => {
+        const A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]);
+        const dir = new THREE.Vector3().subVectors(B, A);
+        const len = dir.length();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 12), mat);
+        m.position.copy(A).addScaledVector(dir, 0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        (parent || g).add(m);
+        return m;
+      };
+      /* 왼손 = 앞 몸통을 감싸 받치는 손 */
+      /* 팔꿈치는 카메라 뒤(클리핑)에서 시작해야 화면을 덮지 않는다 */
+      addSeg([-0.400, -0.760, 0.150], [-0.028, -0.045, -0.270], 0.034, 0.028, sleeve);
+      addSeg([-0.062, -0.068, -0.150], [-0.030, -0.042, -0.265], 0.038, 0.036, glove);
+      g.add(mesh(new THREE.BoxGeometry(0.034, 0.042, 0.070), glove, -0.062, -0.010, -0.285));
+      for (let i = 0; i < 4; i++) {
+        const f = mesh(new THREE.CylinderGeometry(0.0085, 0.0090, 0.088, 8), fingerMat, -0.018, 0.030 - i * 0.019, -0.262 - i * 0.016);
+        f.rotation.z = Math.PI / 2; g.add(f);
+      }
+      g.add(mesh(new THREE.BoxGeometry(0.030, 0.026, 0.024), knuckleMat, -0.030, 0.038, -0.300));
+      const thumb = mesh(new THREE.CylinderGeometry(0.0090, 0.0095, 0.062, 8), fingerMat, -0.046, -0.010, -0.225);
+      thumb.rotation.set(1.35, 0, -0.25); g.add(thumb);
+
+      /* 오른손 = 손잡이를 쥔 방아쇠 손 */
+      addSeg([0.400, -0.780, 0.180], [0.026, -0.150, -0.030], 0.036, 0.030, sleeve);
+      addSeg([0.056, -0.172, -0.010], [0.022, -0.138, -0.045], 0.042, 0.040, glove);
+      const palmR = mesh(new THREE.BoxGeometry(0.050, 0.080, 0.060), glove, 0.010, -0.128, -0.052);
+      palmR.rotation.x = 0.30; g.add(palmR);
+      g.add(mesh(new THREE.BoxGeometry(0.014, 0.062, 0.024), knuckleMat, 0.036, -0.125, -0.070));
+      const trigF = mesh(new THREE.CylinderGeometry(0.0072, 0.0076, 0.052, 8), fingerMat, 0.012, -0.076, -0.086);
+      trigF.rotation.x = 1.32; g.add(trigF);
+      for (let i = 0; i < 3; i++) {
+        const fr = mesh(new THREE.CylinderGeometry(0.0080, 0.0084, 0.048, 8), fingerMat, -0.014, -0.106 - i * 0.020, -0.068);
+        fr.rotation.z = Math.PI / 2; g.add(fr);
+      }
+      const thR = mesh(new THREE.CylinderGeometry(0.0085, 0.0090, 0.044, 8), fingerMat, -0.022, -0.092, -0.024);
+      thR.rotation.set(0.6, 0.3, 0.4); g.add(thR);
+
+      /* ---- 총구 눈보라 ---- */
+      this.snowPuff = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.smoke(), color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.9
+      }));
+      this.snowPuff.position.set(0, 0.005, -0.545);
+      this.snowPuff.scale.setScalar(0.20);
+      this.snowPuff.visible = false;
+      g.add(this.snowPuff);
+      this.snowMuzzle = this.snowPuff;
+
+      /* 조준 기준점 (조준하면 몸통 위가 화면 중앙에 온다) */
+      this.snowDot = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.dot(), color: 0x7fd3ff, transparent: true, opacity: 0.0, depthWrite: false
+      }));
+      this.snowDot.scale.setScalar(0.004);
+      this.snowDot.position.set(0, SNOW_AIM_Y, -0.44);
+      g.add(this.snowDot);
+
+      this.pullT = 0;
+      this.snowReloadBall = 0;
+      this.snowBallPop = 0;
+      this.snowPuffT = 0;
+    }
+
+    /* 지금 들고 있는 무기의 3D 그룹 (자세·반동은 이 그룹에만 준다) */
+    activeGun() { return this.weapon === 'snowball' ? this.snowGun : this.gun; }
+    /* 사망 연출 등으로 손에 든 총을 보이거나 감춘다 */
+    setShown(on) {
+      const a = this.activeGun();
+      const other = this.weapon === 'snowball' ? this.gun : this.snowGun;
+      if (other) other.visible = false;
+      if (a) a.visible = !!on;
+    }
+
+    /* 어떤 무기를 들고 있는지에 따라 총·조준 위치·도트를 바꾼다 */
+    setWeapon(kind) {
+      const sb = kind === 'snowball';
+      this.weapon = sb ? 'snowball' : 'm4a1';
+      if (!this.dotM4) this.dotM4 = this.dot;
+      if (this.gun) this.gun.visible = !sb;
+      if (this.snowGun) this.snowGun.visible = sb;
+      this.muzzle = sb ? this.snowMuzzle : this.muzzleM4;
+      this.dot = sb ? this.snowDot : this.dotM4;
+      this.reloadDur = sb ? (this.reloadDurSnow || 1.15) : (this.reloadDurM4 || 2.95);
+      if (sb) {
+        this.poseHip = { x: 0.225, y: -0.235, z: -0.660, rx: -0.130, ry: 0.115, rz: -0.050 };
+        this.adsPos = { x: 0, y: -SNOW_AIM_Y * SNOW_SCALE, z: -0.760 };
+      } else {
+        this.poseHip = Object.assign({}, this.poseHipM4);
+        this.adsPos = Object.assign({}, this.adsM4);
+      }
+      this.reloadT = -1;
+      this.pullT = 0;
+      this.snowPuffT = 0;
+      if (this.snowBall) { this.snowBall.visible = true; this.snowBall.scale.setScalar(1); }
+      if (this.snowPuff) this.snowPuff.visible = false;
+      if (this.pullGroup) this.pullGroup.position.z = 0.055;
+      if (this.muzzle) this.muzzle.visible = false;
     }
 
     /* ============================================================
@@ -451,6 +661,24 @@
 
     shoot(kickMul = 1) {
       this.fireHoldT = 0.28;
+      if (this.weapon === 'snowball') {
+        /* ❄️ 눈덩이 발사 — 당김대가 앞으로 튀고, 총구에 눈보라가 피어오른다 */
+        this.fireHoldT = 0.32;
+        this.kick = Math.min(1.5, this.kick + 0.52 * kickMul);
+        this.kickRot = Math.min(1.5, this.kickRot + 0.46 * kickMul);
+        this.kickRoll = U.rand(-1, 1) * 0.5 * kickMul;
+        this.pullT = 0.0001;
+        this.snowReloadBall = 0.34;
+        if (this.snowBall) this.snowBall.visible = false;
+        if (this.snowPuff) {
+          this.snowPuff.visible = true;
+          this.snowPuff.material.opacity = 0.9;
+          this.snowPuff.material.rotation = Math.random() * 6.28;
+          this.snowPuff.scale.setScalar(U.rand(0.17, 0.26));
+        }
+        this.snowPuffT = 0.11;
+        return;
+      }
       this.kick = Math.min(1.8, this.kick + 0.95 * kickMul);
       this.kickRot = Math.min(1.8, this.kickRot + 0.95 * kickMul);
       this.kickRoll = U.rand(-1, 1) * kickMul;
@@ -507,7 +735,22 @@
         rlRy = 0.24 * tilt;
         rlRz = -0.36 * tilt;
 
-        if (p < 0.27) {
+        if (this.weapon === 'snowball') {
+          /* ❄️ 스노우볼 건 장전 — 당김대를 땡겼다 앞으로 놓고, 총구에 새 눈덩이를
+             동그랗게 만들어 끼워 넣는다 (M4A1 탄창 교체 동작 대신) */
+          if (this.pullGroup) {
+            const pull = p < 0.42 ? smooth(p / 0.42) : (p < 0.60 ? 1 : 1 - smooth((p - 0.60) / 0.22));
+            this.pullGroup.position.z = 0.055 + 0.048 * pull;
+          }
+          if (this.snowBall) {
+            if (p < 0.58) this.snowBall.visible = false;
+            else {
+              this.snowBall.visible = true;
+              this.snowBall.scale.setScalar(U.lerp(0.22, 1, smooth((p - 0.58) / 0.36)));
+            }
+          }
+          this.snowReloadBall = 0;
+        } else if (p < 0.27) {
           // Stage 1: rigid left arm reaches mag, pulls old mag down & out (0.80s)
           const k = sstep(p / 0.27);
           const pull = sstep(Math.max(0, (p - 0.10) / 0.17));
@@ -564,6 +807,41 @@
         if (this.reloadT >= this.reloadDur) this.reloadT = -1;
       }
 
+      /* ❄️ 당김대 · 새 눈덩이 · 총구 눈보라 — 스노우볼 건 전용 연출 */
+      if (this.weapon === 'snowball') {
+        if (this.pullT > 0) {
+          this.pullT += dt;
+          const t = this.pullT;
+          let pz;
+          if (t < 0.055) pz = U.lerp(0.055, -0.020, smooth(t / 0.055));   /* 발사와 함께 앞으로 '탁' */
+          else if (t < 0.13) pz = -0.020;
+          else if (t < 0.52) pz = U.lerp(-0.020, 0.055, smooth((t - 0.13) / 0.39)); /* 다시 천천히 땡긴다 */
+          else pz = 0.055;
+          if (this.pullGroup) this.pullGroup.position.z = pz;
+          if (t > 0.54) this.pullT = 0;
+        }
+        if (this.snowReloadBall > 0) {
+          this.snowReloadBall -= dt;
+          if (this.snowReloadBall <= 0 && this.reloadT < 0) {
+            this.snowBall.visible = true;
+            this.snowBall.scale.setScalar(0.55);
+            this.snowBallPop = 0.18;
+          }
+        }
+        if (this.snowBallPop > 0) {
+          this.snowBallPop -= dt;
+          const k = 1 - Math.max(0, this.snowBallPop) / 0.18;
+          this.snowBall.scale.setScalar(0.55 + 0.45 * k);
+        }
+        if (this.snowPuffT > 0) {
+          this.snowPuffT -= dt;
+          const k = Math.max(0, this.snowPuffT) / 0.11;
+          this.snowPuff.material.opacity = k * 0.9;
+          this.snowPuff.scale.multiplyScalar(1 + dt * 7);
+          if (this.snowPuffT <= 0) this.snowPuff.visible = false;
+        }
+      }
+
       /* bob + sprint pose */
       if (this.fireHoldT > 0) this.fireHoldT = Math.max(0, this.fireHoldT - dt);
       const wantSprintPose = this.sprinting && this.reloadT < 0 && a < 0.1 && this.fireHoldT <= 0;
@@ -581,12 +859,15 @@
       const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) + rlY - sp * 0.042 + this.kick * 0.012 * (1 - a * 0.4) - Math.abs(ln) * 0.035 * leanK;
       const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.068 * (1 - a * 0.35) + rlZ + sp * 0.018;
 
-      this.gun.position.set(x, y, z);
-      this.gun.rotation.set(
-        U.lerp(p.rx, 0, a) + this.kickRot * 0.11 * (1 - a * 0.4) + this.swayY * 0.5 * (1 - a * 0.7) + rlRx - sp * 0.14,
-        U.lerp(p.ry, 0, a) + this.swayX * 0.6 * (1 - a * 0.7) + rlRy + sp * 0.36,
-        U.lerp(p.rz, 0, a) + this.kickRoll * 0.028 * (1 - a * 0.35) + rlRz + sp * 0.16 - ln * 0.16 * leanK
-      );
+      const AG = this.activeGun();
+      if (AG) {
+        AG.position.set(x, y, z);
+        AG.rotation.set(
+          U.lerp(p.rx, 0, a) + this.kickRot * 0.11 * (1 - a * 0.4) + this.swayY * 0.5 * (1 - a * 0.7) + rlRx - sp * 0.14,
+          U.lerp(p.ry, 0, a) + this.swayX * 0.6 * (1 - a * 0.7) + rlRy + sp * 0.36,
+          U.lerp(p.rz, 0, a) + this.kickRoll * 0.028 * (1 - a * 0.35) + rlRz + sp * 0.16 - ln * 0.16 * leanK
+        );
+      }
 
       /* magazine + bolt catch + rigid left arm follow */
       if (this.magMesh) {

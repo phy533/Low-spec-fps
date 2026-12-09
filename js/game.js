@@ -12,6 +12,19 @@
   const REVIVE_HP = 75;       // 부활 시 체력 (최대의 절반)
   const REVIVE_RANGE = 2.6;   // 살리기 버튼이 뜨는 거리
   const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.95, body: 20, head: 45, limb: 15 };
+  /* ❄️ 무기별 성능 — M4A1 은 그대로, 스노우볼 건은 한 발씩 땡겨 쏘는 눈덩이 */
+  const WEAPONS = {
+    m4a1: {
+      id: 'm4a1', name: 'M4A1', ammo: '5.56×45mm', snow: false, auto: true,
+      mag: WPN.mag, reserve: WPN.reserve, rate: WPN.rate, reload: WPN.reload,
+      body: WPN.body, head: WPN.head, limb: WPN.limb
+    },
+    snowball: {
+      id: 'snowball', name: '스노우볼 건', ammo: '눈덩이', snow: true, auto: false,
+      mag: 8, reserve: 64, rate: 0.62, reload: 1.15,
+      body: 55, head: 95, limb: 35
+    }
+  };
   const ENEMY_HP = 150;       // 일반 AI 적 체력
   const LEAN_ANGLE = 0.314;  // ≈ 18°
   const ROOM_CHARS = '0123456789';
@@ -53,7 +66,7 @@
     { kind: 'coin', n: 10 },
     { kind: 'coin', n: 15 },
     { kind: 'coin', n: 15 },
-    { kind: 'coin', n: 20 },
+    { kind: 'weapon', id: 'snowball' },
     { kind: 'coin', n: 20 },
     { kind: 'coin', n: 25 },
     { kind: 'coin', n: 25 },
@@ -152,12 +165,13 @@
 
       this.settings = {
         sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', skin: 'default', btnPos: {}, map: 'arena',
-        aimAssist: true, autoFire: true
+        aimAssist: true, autoFire: true, weapon: 'm4a1'
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
         deaths: 0, wins: 0,
-        claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0
+        claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
+        snowballUnlocked: false
       };
       /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
@@ -172,6 +186,7 @@
       }
       this.updateMenuProfile();
       this.applySkin();
+      this.applyWeapon();
       this.syncMapUI();
       this.syncAttendPill();
 
@@ -309,6 +324,32 @@
         const p = JSON.parse(localStorage.getItem('lsfps_web_profile') || '{}');
         Object.assign(this.profile, p);
       } catch (e) {}
+      /* 7일차를 이미 지난 사람은 스노우볼 건을 그대로 갖고 시작한다 */
+      if (this.claimedDays() >= 7) this.profile.snowballUnlocked = true;
+      this.seasonReset();
+    }
+    /* ============================================================
+       ❄️ 시즌 리셋 (ALPHA v1.8.3) — 이 기기에 남은 예전 출석·크리스마스 코인·
+       스킨·무기를 한 번만 지운다. 서버 fps_sync 가 greatest 로 값을 올리기 때문에
+       서버를 먼저 비우고, 이 기기도 동시에 비워야 예전 값이 다시 올라가지 않는다.
+       ============================================================ */
+    seasonReset() {
+      const KEY = 'lsfps_season_reset_1';
+      try {
+        if (localStorage.getItem(KEY) === '1') return false;
+        this.profile.coins = 0;
+        this.profile.claimedDays = 0;
+        this.profile.lastClaimDate = '';
+        this.profile.xmasSkinUnlocked = false;
+        this.profile.snowballUnlocked = false;
+        this.settings.skin = 'default';
+        this.settings.weapon = 'm4a1';
+        this.weapon = 'm4a1';
+        localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile));
+        localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings));
+        localStorage.setItem(KEY, '1');
+        return true;
+      } catch (e) { return false; }
     }
     saveSettings(noCloud) {
       try { localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings)); } catch (e) {}
@@ -350,6 +391,63 @@
       if (id !== 'xmas') return true;
       return !!this.profile.xmasSkinUnlocked || !!this.devUnlocked;
     }
+    /* ============================================================
+       ❄️ 무기 (M4A1 · 스노우볼 건)
+       ============================================================ */
+    /* 이 무기를 지금 들 수 있는지 — 눈싸움 모드에서는 누구나, 개발자 모드에서도 */
+    weaponAllowed(id) {
+      if (id !== 'snowball') return true;
+      return this.mode === 'sb' || this._sbForce || !!this.profile.snowballUnlocked || !!this.devUnlocked;
+    }
+    /* 지금 들고 있는 무기의 성능표 */
+    wpn() { return WEAPONS[this.weapon] || WEAPONS.m4a1; }
+    applyWeapon() {
+      let w = this.settings.weapon === 'snowball' ? 'snowball' : 'm4a1';
+      if (this.mode === 'sb' || this._sbForce) w = 'snowball';
+      if (w === 'snowball' && !this.weaponAllowed('snowball')) w = 'm4a1';
+      const changed = this.weapon !== w;
+      this.weapon = w;
+      if (this.vm && this.vm.setWeapon) this.vm.setWeapon(w);
+      const W = this.wpn();
+      if (changed && this.P) {
+        this.P.ammo = W.mag;
+        this.P.reserve = W.reserve;
+        this.P.reloading = false; this.P.reloadT = 0;
+      }
+      const lab = $('ammoLab');
+      if (lab) lab.textContent = W.ammo + ' · 장전됨';
+      const wn = $('wname');
+      if (wn) wn.innerHTML = W.snow ? '스노우볼 건 <em>· 한 발씩</em>' : 'M4A1 <em>· 연사</em>';
+      if ($('ammoBox')) $('ammoBox').classList.toggle('snow', !!W.snow);
+      this.updateLobbySkinName();
+      this.refreshLobbySkin();
+      if ($('invGrid')) this.renderInventory();
+    }
+    updateLobbySkinName() {
+      const el = $('lbSkinName');
+      if (!el) return;
+      if (this.weapon === 'snowball') el.textContent = '스노우볼 건 · 눈덩이 발사';
+      else el.textContent = this.settings.skin === 'xmas' ? 'M4A1 크리스마스 스킨' : 'M4A1 기본 스킨';
+    }
+    /* 인벤토리에서 무기를 고른다 (개발자 모드면 소유 기록 없이도 들 수 있다) */
+    equipWeapon(id) {
+      const want = id === 'snowball' ? 'snowball' : 'm4a1';
+      if (want === 'snowball' && !this.weaponAllowed('snowball')) {
+        this.toast('❄️ 스노우볼 건은 7일 출석 보상으로 열려요!', 2600);
+        this.openAttendance('invModal');
+        return;
+      }
+      if (this.mode === 'sb') {
+        this.toast('눈싸움 모드에서는 모두 스노우볼 건을 씁니다', 2200);
+        this.audio.ui();
+        return;
+      }
+      this.settings.weapon = want;
+      this.applyWeapon();
+      this.saveSettings();
+      this.audio.ui();
+      this.toast(want === 'snowball' ? '❄️ 스노우볼 건을 들었습니다!' : 'M4A1 을 들었습니다', 1800);
+    }
     applySkin() {
       const owned = !!this.profile.xmasSkinUnlocked;
       const unlocked = this.skinAllowed('xmas');
@@ -372,7 +470,7 @@
       }
       if ($('invGrid')) this.renderInventory();
       /* 로비에 서 있는 캐릭터의 총 스킨도 바로 바꿔 준다 */
-      if ($('lbSkinName')) $('lbSkinName').textContent = s === 'xmas' ? 'M4A1 크리스마스 스킨' : 'M4A1 기본 스킨';
+      this.updateLobbySkinName();
       this.refreshLobbySkin();
     }
 
@@ -395,6 +493,44 @@
       if (!grid) return;
       this.syncCoinChips();
       if ($('invAttendNote')) $('invAttendNote').textContent = '🎄 출석 ' + this.claimedDays() + ' / ' + ATTEND_MAX + '일';
+
+      /* ---- 무기 (M4A1 · 스노우볼 건) ---- */
+      const wgrid = $('invWpnGrid');
+      if (wgrid) {
+        const sbOwned = !!this.profile.snowballUnlocked;
+        const sbOpen = this.weaponAllowed('snowball');
+        const sbDev = sbOpen && !sbOwned;
+        const curW = this.weapon || 'm4a1';
+        const wcards = [
+          {
+            id: 'm4a1', icon: '🔫', name: 'M4A1', locked: false,
+            desc: '제식 카본 블랙 M4A1 · 연사 30발 · 처음부터 보유'
+          },
+          {
+            id: 'snowball', icon: sbOpen ? '❄️' : '🔒', name: '스노우볼 건', locked: !sbOpen,
+            desc: sbOpen
+              ? (sbDev
+                ? '하얀 원통 몸통 · 총구 속 눈덩이 · 당김대로 한 발씩 · <b>개발자 모드로 열림</b> (7일 출석 보상은 아니에요)'
+                : '하얀 원통 몸통 · 총구 속 눈덩이 · 당김대로 한 발씩 · <b>출석 7일 보상</b>')
+              : '🔒 <b>7일 출석</b> 보상으로 해금'
+          }
+        ];
+        wgrid.innerHTML = '';
+        for (const c of wcards) {
+          const on = c.id === curW && !c.locked;
+          const d = document.createElement('div');
+          d.className = 'inv-card' + (on ? ' on' : '') + (c.locked ? ' locked' : '');
+          let foot;
+          if (c.locked) foot = '<button class="go ghost" data-inv-attend="1" type="button">🎄 출석 보러 가기</button>';
+          else if (on) foot = '<span class="inv-tag">장착 중</span>';
+          else foot = '<button class="go" data-inv-weapon="' + c.id + '" type="button">장착하기</button>';
+          d.innerHTML = '<span class="inv-ic">' + c.icon + '</span>' +
+            '<span class="inv-name">' + c.name + '</span>' +
+            '<span class="inv-desc">' + c.desc + '</span>' + foot;
+          wgrid.appendChild(d);
+        }
+      }
+
       const unlocked = this.skinAllowed('xmas');
       const devOnly = unlocked && !this.profile.xmasSkinUnlocked;
       const cur = (this.settings.skin === 'xmas' && unlocked) ? 'xmas' : 'default';
@@ -568,9 +704,11 @@
           const isToday = canClaim && day === claimed + 1;
           const el = document.createElement('div');
           el.className = 'attend-day' + (done ? ' done' : isToday ? ' today' : ' locked') +
-            (r.kind === 'skin' ? ' final' : '');
-          const icon = r.kind === 'skin' ? (done ? '🎁' : '🎄') : COIN_SVG;
-          const txt = r.kind === 'skin' ? 'M4A1 크리스마스 스킨' : (r.n + ' 코인');
+            (r.kind === 'skin' ? ' final' : '') + (r.kind === 'weapon' ? ' weapon' : '');
+          const icon = r.kind === 'skin' ? (done ? '🎁' : '🎄')
+            : (r.kind === 'weapon' ? '❄️' : COIN_SVG);
+          const txt = r.kind === 'skin' ? 'M4A1 크리스마스 스킨'
+            : (r.kind === 'weapon' ? '스노우볼 건' : (r.n + ' 코인'));
           el.innerHTML = '<small>' + (isToday ? 'TODAY' : 'DAY ' + day) + '</small>' +
             '<i>' + icon + '</i><span>' + txt + '</span>' +
             (done ? '<em class="chk">✓</em>' : '');
@@ -584,8 +722,10 @@
       if (note) {
         if (claimed >= ATTEND_MAX) note.textContent = '🎉 14일 완주! M4A1 크리스마스 스킨을 받았어요.';
         else if (!canClaim) note.textContent = '오늘은 이미 출석했어요. 내일 또 오시면 DAY ' + (claimed + 1) + ' 보상!';
-        else note.innerHTML = '오늘 출석하면 DAY ' + (claimed + 1) +
-          (ATTEND[claimed].kind === 'skin' ? ' · M4A1 크리스마스 스킨 해금!' : ' · ' + coinHTML(ATTEND[claimed].n) + ' 코인!');
+        else note.innerHTML = '오늘 출석하시면 DAY ' + (claimed + 1) +
+          (ATTEND[claimed].kind === 'skin' ? ' · M4A1 크리스마스 스킨 해금!'
+            : ATTEND[claimed].kind === 'weapon' ? ' · ❄️ 스노우볼 건 해금!'
+            : ' · ' + coinHTML(ATTEND[claimed].n) + ' 코인!');
       }
       if (btn) {
         btn.disabled = !canClaim;
@@ -611,12 +751,17 @@
         this.profile.xmasSkinUnlocked = true;
         this.settings.skin = 'xmas';
         msg = '🎉 DAY 14 완주! M4A1 크리스마스 스킨 해금!';
+      } else if (r.kind === 'weapon') {
+        this.profile.snowballUnlocked = true;
+        this.settings.weapon = 'snowball';
+        msg = '❄️ DAY ' + day + ' 출석! 스노우볼 건 해금!';
       } else {
         this.addCoins(r.n, true);
         msg = '🎄 DAY ' + day + ' 출석! 🪙 +' + r.n + ' 코인';
       }
       this.saveSettings();
       this.applySkin();
+      this.applyWeapon();
       this.renderAttendance();
       if (r.kind === 'skin') this.audio.kill(); else this.audio.ui();
       this.toast(msg, 3200);
@@ -715,8 +860,17 @@
       /* 스킨을 하나도 모르는 기기에서 서버의 착용 스킨을 끄지 않도록 */
       if (this.profile.xmasSkinUnlocked) {
         st.skin = this.settings.skin === 'xmas' ? 'xmas' : 'default';
-        st.skins = ['default', 'xmas'];
       }
+      /* ❄️ 보유한 무기·스킨을 한 배열로 올린다 (owned_skins jsonb 를 그대로 재사용) */
+      const owned = ['default'];
+      if (this.profile.xmasSkinUnlocked) owned.push('xmas');
+      if (this.profile.snowballUnlocked) owned.push('snowball');
+      if (owned.length > 1) {
+        st.skins = owned;
+        if (this.settings.skin === 'xmas' && this.profile.xmasSkinUnlocked) st.skin = 'xmas';
+      }
+      /* 들고 있는 무기 (서버가 아직 무기 칸을 모르면 무시된다 — 기기 설정에 남는다) */
+      st.equipped_weapon = this.settings.weapon === 'snowball' ? 'snowball' : 'm4a1';
       return st;
     }
     /* 서버 프로필을 이 기기에 반영 */
@@ -739,6 +893,9 @@
       }
       const skins = Array.isArray(p.owned_skins) ? p.owned_skins : [];
       if (skins.indexOf('xmas') >= 0) this.profile.xmasSkinUnlocked = true;
+      if (skins.indexOf('snowball') >= 0) this.profile.snowballUnlocked = true;
+      if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked) this.settings.weapon = 'snowball';
+      if (p.equipped_weapon === 'm4a1') this.settings.weapon = 'm4a1';
       if (p.display_name && String(p.display_name).trim()) {
         this.settings.name = String(p.display_name).slice(0, 12);
         this.P.name = this.settings.name;
@@ -746,6 +903,7 @@
       if (p.equipped_skin) this.settings.skin = p.equipped_skin === 'xmas' ? 'xmas' : 'default';
       this.saveSettings(true);
       this.applySkin();
+      this.applyWeapon();
       this.syncAttendPill();
       this.updateMenuProfile();
       this.syncAccountUI();
@@ -1184,6 +1342,14 @@
         invGrid.addEventListener('click', (e) => {
           const eq = e.target.closest('[data-inv-equip]');
           if (eq) { this.equipSkin(eq.getAttribute('data-inv-equip')); return; }
+          if (e.target.closest('[data-inv-attend]')) this.openAttendance('invModal');
+        });
+      }
+      const invWpnGrid = $('invWpnGrid');
+      if (invWpnGrid) {
+        invWpnGrid.addEventListener('click', (e) => {
+          const eq = e.target.closest('[data-inv-weapon]');
+          if (eq) { this.equipWeapon(eq.getAttribute('data-inv-weapon')); return; }
           if (e.target.closest('[data-inv-attend]')) this.openAttendance('invModal');
         });
       }
@@ -1950,11 +2116,14 @@
       if (m === this.lobbyMode) return;
       if (this.netRole) this.leaveRoom(true);
       this.lobbyMode = m;
-      this.mode = (m === 'coop' || m === 'dm') ? m : 'solo';
+      this.mode = (m === 'coop' || m === 'dm' || m === 'sb') ? m : 'solo';
       this.audio.ui();
       this.syncLobbyModeUI();
       this.syncLobbyRoom();
       this.syncLobbyStartButton();
+      this.applyWeapon();
+      this.updateLobbySkinName();
+      this.refreshLobbySkin();
     }
 
     syncLobbyModeUI() {
@@ -1974,9 +2143,16 @@
       const slot = $('lobbyRoom');
       if (slot) slot.classList.toggle('hidden', this.lobbyMode === 'solo' || this.lobbyMode === 'sandbox');
       if (inRoom && $('lobbyMode')) {
-        $('lobbyMode').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격' : '협동 웨이브 · 같이 방어';
+        $('lobbyMode').textContent = this.modeLabel();
       }
       this.syncLobbyStartButton();
+    }
+
+    /* 지금 모드 이름 (방 안•로비 공통) */
+    modeLabel() {
+      if (this.mode === 'dm') return '데스매치 · 서로 사격';
+      if (this.mode === 'sb') return '❄️ 눈싸움 · 스노우볼 건 대전';
+      return '협동 웨이브 · 같이 방어';
     }
 
     syncLobbyStartButton() {
@@ -1985,7 +2161,7 @@
       let label = '▶ 게임 시작';
       let dis = false;
       if (this.lobbyMode === 'sandbox') label = '▶ 샌드박스 시작';
-      else if (this.lobbyMode === 'coop' || this.lobbyMode === 'dm') {
+      else if (this.lobbyMode === 'coop' || this.lobbyMode === 'dm' || this.lobbyMode === 'sb') {
         if (!this.netRole) label = '＋ 방 만들고 시작';
         else if (this.netRole === 'client') { label = '방장을 기다리는 중…'; dis = true; }
         else label = (this.players.size > 1 ? '▶ 게임 시작 · ' + this.players.size + '명' : '▶ 게임 시작');
@@ -2160,6 +2336,50 @@
       });
       gx.visible = false;
       L.gunDefault = gd; L.gunXmas = gx;
+      /* ❄️ 스노우볼 건도 미리 만들어 두고 장착한 것만 보여 준다 */
+      const gsn = this.makeLobbySnowGun();
+      gsn.position.set(0.10, 0.33, 0.20);
+      gsn.rotation.x = 0.03;
+      gsn.visible = false;
+      sol.torso.add(gsn);
+      L.gunSnow = gsn;
+    }
+
+    /* 로비용 스노우볼 건 — 하얀 원통 · 검은 총구 테 · 총구 속 눈덩이 · 뒤 당김대 */
+    makeLobbySnowGun() {
+      const g = new THREE.Group();
+      const white = U.flat(0xf1f4f7);
+      const whiteDk = U.flat(0xd3dce4);
+      const black = U.flat(0x15181c);
+      const black2 = U.flat(0x2a2f36);
+      const ball = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x333b45 });
+      const add = (geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z); g.add(m); return m;
+      };
+      const body = add(new THREE.CylinderGeometry(0.042, 0.045, 0.42, 14), white, 0, 0, 0.14);
+      body.rotation.x = Math.PI / 2;
+      add(new THREE.BoxGeometry(0.024, 0.016, 0.26), whiteDk, 0, -0.052, 0.15);
+      const nose = add(new THREE.CylinderGeometry(0.040, 0.046, 0.045, 14), black, 0, 0, 0.36);
+      nose.rotation.x = Math.PI / 2;
+      add(new THREE.TorusGeometry(0.046, 0.010, 6, 16), black2, 0, 0, 0.378);
+      const snowball = add(new THREE.SphereGeometry(0.062, 12, 10), ball, 0, 0, 0.415);
+      snowball.scale.set(1, 1, 1.05);
+      add(new THREE.BoxGeometry(0.012, 0.032, 0.20), black, 0.046, 0.002, 0.14);
+      add(new THREE.BoxGeometry(0.012, 0.032, 0.16), black, -0.046, 0.002, 0.12);
+      add(new THREE.BoxGeometry(0.024, 0.010, 0.10), black, 0, 0.044, -0.01);
+      const grip = add(new THREE.BoxGeometry(0.038, 0.10, 0.05), white, 0, -0.078, -0.01);
+      grip.rotation.x = 0.28;
+      const gripIn = add(new THREE.BoxGeometry(0.042, 0.048, 0.016), black, 0, -0.108, -0.026);
+      gripIn.rotation.x = 0.28;
+      add(new THREE.BoxGeometry(0.020, 0.007, 0.055), black, 0, -0.044, -0.045);
+      const rod = add(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 8), black, 0, 0, -0.14);
+      rod.rotation.x = Math.PI / 2;
+      const bar = add(new THREE.CylinderGeometry(0.011, 0.011, 0.085, 8), black2, 0, 0, -0.205);
+      bar.rotation.z = Math.PI / 2;
+      add(new THREE.SphereGeometry(0.015, 6, 5), black2, 0.042, 0, -0.205);
+      add(new THREE.SphereGeometry(0.015, 6, 5), black2, -0.042, 0, -0.205);
+      return g;
     }
 
     /* 로비용 M4A1 — 스킨 색을 입혀 캐릭터 손에 쥐여 준다 */
@@ -2219,10 +2439,19 @@
     refreshLobbySkin() {
       const L = this.lobby;
       if (!L || !L.gunDefault) return;
-      const xmas = this.settings.skin === 'xmas' && this.skinAllowed('xmas');
-      L.gunDefault.visible = !xmas;
+      const sb = this.lobbyWeapon() === 'snowball';
+      const xmas = !sb && this.settings.skin === 'xmas' && this.skinAllowed('xmas');
+      L.gunDefault.visible = !sb && !xmas;
       L.gunXmas.visible = xmas;
+      if (L.gunSnow) L.gunSnow.visible = sb;
       if (L.self) L.self.setName(this.settings.name || '플레이어', '#7dd3fc');
+    }
+
+    /* 로비에서 캐릭터가 들 무기 — 눈싸움 모드면 무조건 스노우볼 건 */
+    lobbyWeapon() {
+      if (this.lobbyMode === 'sb' || this.mode === 'sb') return 'snowball';
+      if (this.settings.weapon === 'snowball' && (this.profile.snowballUnlocked || this.devUnlocked)) return 'snowball';
+      return 'm4a1';
     }
 
     /* 방에 같이 있는 친구들을 내 옆에 나란히 세운다 (닉네임 머리 위) */
@@ -2319,7 +2548,7 @@
       if (this.netRole) { this.toast('이미 방에 있어요'); return; }
       this.audio.init(); this.audio.ui();
       this.setNicknameFromInputs();
-      if (this.lobbyMode !== 'coop' && this.lobbyMode !== 'dm') this.lobbyMode = 'coop';
+      if (this.lobbyMode !== 'coop' && this.lobbyMode !== 'dm' && this.lobbyMode !== 'sb') this.lobbyMode = 'coop';
       this.mode = this.lobbyMode;
       this.netRole = 'host';
       const st = $('mpStatus');
@@ -2333,7 +2562,7 @@
       this.players.clear();
       this.players.set('H', { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
       if ($('roomCode')) $('roomCode').textContent = code;
-      if ($('lobbyMode')) $('lobbyMode').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격' : '협동 웨이브 · 같이 방어';
+      if ($('lobbyMode')) $('lobbyMode').textContent = this.modeLabel();
       const st = $('mpStatus');
       if (st) { st.classList.remove('err'); st.textContent = ''; }
       this.syncMapUI();
@@ -2353,7 +2582,7 @@
       const code = (($('joinCode') && $('joinCode').value) || '').trim();
       if (!/^\d{4}$/.test(code)) { this.toast('4자리 방 코드를 입력해 주세요'); return; }
       this.netRole = 'client';
-      this.mode = this.lobbyMode === 'dm' ? 'dm' : 'coop';
+      this.mode = (this.lobbyMode === 'dm' || this.lobbyMode === 'sb') ? this.lobbyMode : 'coop';
       const st = $('mpStatus');
       if (st) { st.classList.remove('err'); st.textContent = '방 ' + code + '에 접속하는 중…'; }
       this.net.join(code);
@@ -2650,6 +2879,9 @@
       this.isAuthority = authority;
       /* 샌드박스가 아닌 모든 판(싱글·협동·데스매치)에서는 개발 치트를 끈다 */
       if (this.mode !== 'sandbox') this.resetDevOpts();
+      /* ❄️ 모드에 맞는 무기를 손에 쥔다 (눈싸움 모드면 모두 스노우볼 건) */
+      this.applyWeapon();
+      const W0 = this.wpn();
       if (!this.world || this.world.mapId !== this.mapId) this.loadMap(this.mapId, false);
       this.profile.gamesPlayed++;
       this.saveSettings();
@@ -2658,7 +2890,7 @@
       this.waveQueue = []; this.waveBreak = 0;
       if ($('waveNum')) $('waveNum').textContent = '준비';
       this.syncHurtBorder();
-      this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+      this.P.ammo = W0.mag; this.P.reserve = W0.reserve;
       this.P.hp = MAXHP; this.P.stamina = 100; this.P.sprint = false;
       this.stamDelay = 0; this.pantT = 0;
       if ($('btnSprint')) $('btnSprint').classList.remove('on');
@@ -2685,8 +2917,8 @@
       $('touch').classList.toggle('hidden', !U.isTouch());
       $('cross').classList.remove('ads');
       $('respawn').classList.add('hidden');
-      $('matchBox').classList.toggle('hidden', this.mode !== 'dm');
-      $('waveBox').classList.toggle('hidden', this.mode === 'dm');
+      $('matchBox').classList.toggle('hidden', !(this.mode === 'dm' || this.mode === 'sb'));
+      $('waveBox').classList.toggle('hidden', this.mode === 'dm' || this.mode === 'sb');
       /* 모드 칩 — 싱글일 때는 '싱글' 표시 없이 숨겨서 탄약 박스가 체력 바에 밀착 */
       const chips = $('hudChips');
       if (chips) chips.classList.toggle('hidden', this.mode === 'solo');
@@ -2975,7 +3207,7 @@
     }
 
     updateWaves(dt) {
-      if (this.mode === 'dm') return;
+      if (this.mode === 'dm' || this.mode === 'sb') return;
       if (this.mode === 'sandbox' && !this.sandboxWaves) return;
       if (!this.isAuthority) return;
       for (let i = this.waveQueue.length - 1; i >= 0; i--) {
@@ -3124,7 +3356,7 @@
               p.dead = true; p.hp = 0; p.deaths++;
               this.checkCoopWipe();
             }
-            this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp, msg.l);
+            this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp, msg.l, msg.w);
           }
           break;
         }
@@ -3133,17 +3365,22 @@
           if (r && !r.dead) r.s.muzzle();
           if (msg.a && msg.b) {
             const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
-            this.spawnTracer(a, b, 0xffb060);
-            this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
+            if (msg.k) { this.spawnSnowballShot(a, b); this.audio.enemySnowShot(); }
+            else {
+              this.spawnTracer(a, b, 0xffb060);
+              this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
+            }
           }
-          this.net.broadcast({ t: 'fire', i: from, a: msg.a, b: msg.b });
+          this.net.broadcast({ t: 'fire', i: from, k: msg.k, a: msg.a, b: msg.b });
           break;
         }
         case 'ehit': {
           if (this.mode === 'dm' || !this.isAuthority) break;
           const e = this.enemies.get(msg.i);
           if (!e || !e.alive) break;
-          this.damageEnemy(e, msg.part, from);
+          const wd = msg.w === 'snowball' ? WEAPONS.snowball : WEAPONS.m4a1;
+          const part = msg.part === 'head' ? 'head' : (msg.part === 'limb' ? 'limb' : 'body');
+          this.damageEnemy(e, part, from, wd[part]);
           break;
         }
         case 'dmg': {
@@ -3152,7 +3389,7 @@
           break;
         }
         case 'respawn': {
-          if (this.mode !== 'dm') break;
+          if (this.mode !== 'dm' && this.mode !== 'sb') break;
           this.respawnPlayer(from);
           break;
         }
@@ -3160,7 +3397,7 @@
           if (!this.isAuthority || !this.world) break;
           const b = this.world.barrels[msg.i];
           if (!b || !b.live) break;
-          this.damageBarrel(b, 1, from);
+          this.damageBarrel(b, clamp(Math.round(Number(msg.d) || 1), 1, 3), from);
           break;
         }
         case 'chat': break;
@@ -3181,7 +3418,7 @@
           this.players.clear();
           (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false }));
           if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
-          $('lobbyMode').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격' : '협동 웨이브 · 같이 방어';
+          $('lobbyMode').textContent = this.modeLabel();
           this.updateLobbyList();
           break;
         case 'lobby':
@@ -3236,7 +3473,8 @@
             $('hurt').style.opacity = 0;
             $('dmgdir').innerHTML = '';
             $('gl').classList.remove('dead-blur');
-            this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+            const WR = this.wpn();
+            this.P.ammo = WR.mag; this.P.reserve = WR.reserve;
             this.updateHP(); this.updateAmmo();
             $('respawn').classList.add('hidden');
           } else {
@@ -3267,11 +3505,16 @@
         case 'fire': {
           if (msg.i === this.myId) break;
           const r = this.remotes.get(msg.i);
-          if (r && !r.dead) { r.s.muzzle(); this.audio.enemyShot(); }
+          if (msg.k) {
+            if (r && !r.dead) this.audio.enemySnowShot();
+          } else if (r && !r.dead) { r.s.muzzle(); this.audio.enemyShot(); }
           if (msg.a && msg.b) {
             const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
-            this.spawnTracer(a, b, 0xffb060);
-            this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
+            if (msg.k) this.spawnSnowballShot(a, b);
+            else {
+              this.spawnTracer(a, b, 0xffb060);
+              this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
+            }
           }
           break;
         }
@@ -3308,8 +3551,10 @@
       return r;
     }
 
-    applyRemoteState(id, x, y, z, a, p, c, dead, hp, lean) {
+    applyRemoteState(id, x, y, z, a, p, c, dead, hp, lean, gun) {
       const r = this.ensureRemote(id);
+      /* 상대가 무슨 총을 들었는지도 함께 맞춘다 (3인칭 모델) */
+      if (gun && r.s.setGun && r.s.gunKind !== gun) r.s.setGun(gun);
       r.target.set(x, y, z);
       if (!r.inited) { r.pos.set(x, y, z); r.s.group.position.copy(r.pos); r.inited = true; }
       r.tyaw = a; r.pitch = p || 0;
@@ -3329,7 +3574,7 @@
         $('waveNum').textContent = msg.w;
         $('enemyLeft').textContent = '적 ' + (msg.l || 0);
         if ($('scoreNum')) $('scoreNum').textContent = msg.s || 0;
-        if (this.mode === 'dm') {
+        if (this.mode === 'dm' || this.mode === 'sb') {
           const mine = this.P.kills || 0;
           let best = 0;
           for (const [id, p] of this.players) if (id !== this.myId) best = Math.max(best, p.kills || 0);
@@ -3348,7 +3593,7 @@
           this.P.kills = rec.kills; this.P.deaths = rec.deaths;
           return;
         }
-        this.applyRemoteState(p.i, p.x, p.y, p.z, p.a, p.p, p.c, !!p.dd, p.h ?? 100, p.l);
+        this.applyRemoteState(p.i, p.x, p.y, p.z, p.a, p.p, p.c, !!p.dd, p.h ?? 100, p.l, p.w);
       });
       if (msg.e) {
         const seen = new Set();
@@ -3390,10 +3635,10 @@
         if (me) { me.hp = this.P.hp; me.kills = this.P.kills; me.deaths = this.P.deaths; me.dead = this.P.dead; }
         for (const [id, p] of this.players) {
           if (id === 'H') {
-            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead });
+            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead, w: this.weapon });
           } else {
             const st = (this.remoteState || {})[id];
-            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? Number(st.c) || 1 : 0, l: st ? r2(st.l || 0) : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead });
+            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? Number(st.c) || 1 : 0, l: st ? r2(st.l || 0) : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead, w: st ? st.w : undefined });
           }
         }
         const es = [];
@@ -3407,7 +3652,8 @@
       } else if (this.netRole === 'client') {
         this.net.send({
           t: 'p', x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z),
-          a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), dd: this.P.dead
+          a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), dd: this.P.dead,
+          w: this.weapon
         });
       }
     }
@@ -3528,7 +3774,8 @@
         $('hurt').style.opacity = 0;
         $('dmgdir').innerHTML = '';
         $('gl').classList.remove('dead-blur');
-        this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+        const WQ = this.wpn();
+        this.P.ammo = WQ.mag; this.P.reserve = WQ.reserve;
         $('respawn').classList.add('hidden');
       }
       this.net.broadcast({ t: 'hp', i: id, h: MAXHP });
@@ -3636,7 +3883,8 @@
         $('hurt').style.opacity = 0;
         $('dmgdir').innerHTML = '';
         $('gl').classList.remove('dead-blur');
-        this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+        const WV = this.wpn();
+        this.P.ammo = WV.mag; this.P.reserve = WV.reserve;
         $('respawn').classList.add('hidden');
         this.updateHP(); this.updateAmmo();
       } else {
@@ -3717,7 +3965,7 @@
     updatePlayer(dt) {
       const P = this.P;
       if (P.dead) {
-        if (this.mode === 'dm' && P.respawnT > 0) {
+        if ((this.mode === 'dm' || this.mode === 'sb') && P.respawnT > 0) {
           P.respawnT -= dt;
           $('respawnT').textContent = Math.max(0, P.respawnT).toFixed(1);
           if (P.respawnT <= 0) {
@@ -3836,20 +4084,21 @@
       else if (this.settings.autoFire && !P.reloading && !P.sprint && this.gunCool <= 0 && this.autoFireTarget()) this.fire();
 
       if (P.reloading) {
+        const WRD = this.wpn();
         P.reloadT -= dt;
-        const prog = 1 - Math.max(0, P.reloadT) / WPN.reload;
-        if (!this._magDropped && prog >= 0.17) { this._magDropped = true; this.dropMagazine(); }
+        const prog = 1 - Math.max(0, P.reloadT) / WRD.reload;
+        if (!WRD.snow && !this._magDropped && prog >= 0.17) { this._magDropped = true; this.dropMagazine(); }
         if (P.reloadT <= 0) {
           if (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox') {
-            P.ammo = WPN.mag;
+            P.ammo = WRD.mag;
           } else {
-            const need = WPN.mag - P.ammo;
+            const need = WRD.mag - P.ammo;
             const take = Math.min(need, P.reserve);
             P.ammo += take; P.reserve -= take;
           }
           P.reloading = false;
           $('ammoBox').classList.remove('reloading');
-          $('ammoLab').textContent = '5.56×45mm · 장전됨';
+          $('ammoLab').textContent = WRD.ammo + ' · 장전됨';
           this.updateAmmo();
         }
       }
@@ -3983,7 +4232,7 @@
       const recY = shakeOn ? this.recY : 0;
       const recP = shakeOn ? this.recP : 0;
       if (P.dead) P.eye = damp(P.eye, 0.22, 1.9, dt);
-      this.vm.gun.visible = !P.dead;
+      if (this.vm.setShown) this.vm.setShown(!P.dead); else this.vm.gun.visible = !P.dead;
       /* 몸 기울이기 — 시야를 옆으로 옮기고 화면을 18°(0.314rad)까지 기울인다 */
       const leanSide = P.dead ? 0 : this.leanAmount();
       const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
@@ -4014,7 +4263,7 @@
         const sc = e.boss ? 1.8 : 1;
         out.push({ obj: e, isPlayer: false, chest: e.pos.y + 1.26 * sc, head: e.pos.y + 1.58 * sc, x: e.pos.x, z: e.pos.z });
       }
-      if (this.mode === 'dm') {
+      if (this.mode === 'dm' || this.mode === 'sb') {
         for (const [id, r] of this.remotes) {
           if (r.dead) continue;
           out.push({ obj: id, isPlayer: true, chest: r.pos.y + 1.26, head: r.pos.y + 1.56, x: r.pos.x, z: r.pos.z });
@@ -4084,7 +4333,7 @@
         const hits = this.ray.intersectObjects(e.s.hitMeshes, false);
         if (hits.length && hits[0].distance < bestD) { bestD = hits[0].distance; best = e; }
       }
-      if (this.mode === 'dm') {
+      if (this.mode === 'dm' || this.mode === 'sb') {
         for (const [id, r] of this.remotes) {
           if (r.dead) continue;
           if (r.s.group.parent) r.s.group.updateMatrixWorld(true);
@@ -4098,6 +4347,7 @@
 
     fire() {
       const P = this.P;
+      const W = this.wpn();
       if (P.reloading || P.dead || this.state !== 'playing') return;
       if (P.ammo <= 0) {
         this.audio.empty();
@@ -4111,13 +4361,13 @@
         P.sprint = false;
         if ($('btnSprint')) $('btnSprint').classList.remove('on');
       }
-      this.gunCool = WPN.rate;
-      this.audio.shot();
+      this.gunCool = W.rate;
+      if (W.snow) this.audio.snowShot(); else this.audio.shot();
       const tiredPre = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
       this.vm.shoot(1 + tiredPre * 0.7);
-      this.ejectShell();
+      if (!W.snow) this.ejectShell();
       this.updateAmmo();
-      $('ammoBox').classList.toggle('low', P.ammo <= 6);
+      $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 2 : 6));
 
       /* stamina drain + fatigue recoil & spread */
       if (!this.devOn('infStam')) {
@@ -4126,11 +4376,11 @@
       this.stamDelay = 1.6;
       const tired = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
 
-      /* recoil */
+      /* recoil — 눈덩이는 묵직하게 한 발씩 */
       const adsK = (P.ads ? 0.55 : 1) * (1 + tired * 1.15);
-      this.recP += 0.011 * adsK + Math.random() * 0.004 * (1 + tired);
-      this.recY += (Math.random() - 0.5) * (0.008 + tired * 0.014) * adsK;
-      if (this.settings.shake) this.shake = Math.min(0.35, this.shake + 0.05 * adsK);
+      this.recP += (W.snow ? 0.024 : 0.011) * adsK + Math.random() * 0.004 * (1 + tired);
+      this.recY += (Math.random() - 0.5) * ((W.snow ? 0.012 : 0.008) + tired * 0.014) * adsK;
+      if (this.settings.shake) this.shake = Math.min(0.35, this.shake + (W.snow ? 0.075 : 0.05) * adsK);
 
       /* direction */
       const spd = Math.hypot(P.vel.x, P.vel.z);
@@ -4157,7 +4407,7 @@
           bestD = hits[0].distance; best = e; bestPart = hits[0].object.userData.part || 'body';
         }
       }
-      const canHurtPlayers = (this.mode === 'dm');
+      const canHurtPlayers = (this.mode === 'dm' || this.mode === 'sb');
       if (canHurtPlayers) {
         for (const [id, r] of this.remotes) {
           if (r.dead) continue;
@@ -4175,11 +4425,14 @@
       const muzzle = origin.clone().addScaledVector(mdir, Math.min(1.15, hitDist * 0.6));
       const endPoint = best ? origin.clone().addScaledVector(dir, bestD) : wPoint;
 
-      this.spawnTracer(muzzle, endPoint, 0xffd79a);
+      /* ❄️ 눈덩이는 실제로 날아가는 3D 공, M4A1 은 예광탄 */
+      const snow = !!W.snow;
+      if (snow) this.spawnSnowballShot(muzzle, endPoint);
+      else this.spawnTracer(muzzle, endPoint, 0xffd79a);
       /* 다른 플레이어 화면에도 내 탄환이 날아가는 게 보이도록 위치를 같이 보낸다 */
       if (this.netRole === 'host' || this.netRole === 'client') {
         const fm = {
-          t: 'fire', i: this.myId,
+          t: 'fire', i: this.myId, k: snow ? 1 : 0,
           a: [r2(muzzle.x), r2(muzzle.y), r2(muzzle.z)],
           b: [r2(endPoint.x), r2(endPoint.y), r2(endPoint.z)]
         };
@@ -4190,21 +4443,24 @@
         ? { hit: typeof best === 'string' ? 'player' : 'enemy', dist: r2(bestD), part: bestPart }
         : (wHits.length ? { hit: 'world', dist: r2(wDist) } : { hit: 'none' });
 
+      const dmgOf = (part) => (part === 'head' ? W.head : part === 'limb' ? W.limb : W.body);
+      const hitFX = (point, part) => (snow ? this.snowBurst(point, part === 'head' ? 16 : 11)
+        : this.bloodBurst(point, part === 'head' ? 10 : 6));
       if (best) {
         if (typeof best === 'string') {
           /* remote player hit */
-          const dmg = bestPart === 'head' ? WPN.head : bestPart === 'limb' ? WPN.limb : WPN.body;
+          const dmg = dmgOf(bestPart);
           this.hitFeedback(bestPart === 'head');
           if (this.netRole === 'host') this.damagePlayer(best, dmg, this.myId);
           else this.net.send({ t: 'dmg', i: best, d: dmg, h: bestPart === 'head' ? 1 : 0 });
-          this.addEffect(this.bloodBurst(endPoint, bestPart === 'head' ? 10 : 6));
+          this.addEffect(hitFX(endPoint, bestPart));
+          if (snow) this.audio.snowHit();
         } else {
           this.hitFeedback(bestPart === 'head');
-          if (this.isAuthority) this.damageEnemy(best, bestPart, this.myId);
-          else {
-            this.net.send({ t: 'ehit', i: best.id, part: bestPart });
-            if (bestPart === 'head' || true) this.addEffect(this.bloodBurst(endPoint, 5));
-          }
+          if (this.isAuthority) this.damageEnemy(best, bestPart, this.myId, dmgOf(bestPart));
+          else this.net.send({ t: 'ehit', i: best.id, part: bestPart, w: this.weapon });
+          this.addEffect(snow ? this.snowBurst(endPoint, bestPart === 'head' ? 14 : 9) : this.bloodBurst(endPoint, 5));
+          if (snow) this.audio.snowHit();
         }
       } else if (wHits.length) {
         let hitN = V3(0, 1, 0);
@@ -4214,9 +4470,15 @@
           if (hitN.lengthSq() < 0.0001) hitN.set(0, 1, 0);
           hitN.normalize();
         }
-        this.addEffect(this.sparkBurst(wPoint, hitN));
-        if (wBarrel && wBarrel.live) this.hitBarrel(wBarrel, wPoint);
-        else this.addImpact(wPoint, hitN);
+        if (snow) {
+          this.addEffect(this.snowBurst(wPoint, 10));
+          this.audio.snowHit();
+          if (wBarrel && wBarrel.live) this.hitBarrel(wBarrel, wPoint, 2);
+        } else {
+          this.addEffect(this.sparkBurst(wPoint, hitN));
+          if (wBarrel && wBarrel.live) this.hitBarrel(wBarrel, wPoint);
+          else this.addImpact(wPoint, hitN);
+        }
       }
 
       if (P.ammo === 0 && (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox' || P.reserve > 0)) this.reload();
@@ -4224,14 +4486,15 @@
 
     reload() {
       const P = this.P;
+      const W = this.wpn();
       if (P.reloading || P.dead || this.state !== 'playing') return;
-      if (this.mode !== 'sandbox' && P.ammo >= WPN.mag) return;
+      if (this.mode !== 'sandbox' && P.ammo >= W.mag) return;
       if (this.mode !== 'solo' && this.mode !== 'coop' && this.mode !== 'sandbox' && P.reserve <= 0) return;
       P.reloading = true;
-      P.reloadT = WPN.reload;
+      P.reloadT = W.reload;
       this._magDropped = false;
       this.vm.reload();
-      this.audio.reload();
+      if (W.snow) this.audio.reloadSnow(); else this.audio.reload();
       $('ammoBox').classList.add('reloading');
       $('ammoLab').textContent = '장전 중…';
       this.vm.setADS(false);
@@ -4880,6 +5143,73 @@
       return g;
     }
 
+    /* ❄️ 눈덩이가 날아가는 모습 — 살짝 포물선을 그리며 빠르게 날아간다 */
+    spawnSnowballShot(a, b) {
+      const dir = b.clone().sub(a);
+      const dist = dir.length();
+      if (dist < 0.25) return null;
+      dir.normalize();
+      if (!this._sballGeo) this._sballGeo = new THREE.SphereGeometry(0.105, 12, 10);
+      const mat = new THREE.MeshLambertMaterial({ color: 0xf4faff, emissive: 0x8fb4d2 });
+      const m = new THREE.Mesh(this._sballGeo, mat);
+      m.position.copy(a);
+      /* 날아가는 동안 뒤로 눈가루 꼬리를 끌고 간다 (흰 눈밭에서도 잘 보이게) */
+      m.quaternion.setFromUnitVectors(V3(0, 0, 1), dir);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.smoke(), color: 0xcfeaff, transparent: true, depthWrite: false,
+        opacity: 0.42, blending: THREE.AdditiveBlending
+      }));
+      glow.scale.setScalar(0.55);
+      m.add(glow);
+      for (let i = 0; i < 3; i++) {
+        const ts = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: U.tex.smoke(), color: 0xffffff, transparent: true, depthWrite: false,
+          opacity: 0.5 - i * 0.12
+        }));
+        ts.position.set(0, 0, -0.30 - i * 0.34);
+        ts.scale.setScalar(0.13 - i * 0.028);
+        m.add(ts);
+      }
+      this.scene.add(m);
+      const speed = 44;                          /* 눈으로 따라갈 수 있는 눈덩이 속도 */
+      const dur = Math.min(1.4, dist / speed + 0.02);
+      const e = {
+        obj: m, kind: 'sball', life: dur + 0.01, max: dur + 0.01,
+        a: a.clone(), dir, dist, speed, t: 0, dur, drop: 3.4, burst: 0
+      };
+      this.effects.push(e);
+      return m;
+    }
+
+    /* ❄️ 눈이 터지는 연출 — 흰 눈가루 + 굵은 눈덩이 부스러기 */
+    snowBurst(point, n) {
+      const g = new THREE.Group();
+      const count = n || 10;
+      for (let i = 0; i < count; i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: U.tex.smoke(), color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.95
+        }));
+        s.position.copy(point);
+        s.scale.setScalar(U.rand(0.08, 0.20));
+        s.userData.v = V3(U.rand(-2.6, 2.6), U.rand(0.4, 3.0), U.rand(-2.6, 2.6));
+        s.userData.g = 9;
+        g.add(s);
+      }
+      /* 뭉치던 눈 덩어리가 툭툭 떨어지는 알갱이 */
+      for (let i = 0; i < 7; i++) {
+        const ch = new THREE.Mesh(new THREE.IcosahedronGeometry(U.rand(0.022, 0.042), 0),
+          new THREE.MeshLambertMaterial({ color: 0xf7fbff, emissive: 0x5b768c }));
+        ch.position.copy(point);
+        ch.userData.v = V3(U.rand(-1.8, 1.8), U.rand(0.8, 3.2), U.rand(-1.8, 1.8));
+        ch.userData.g = 10;
+        ch.userData.spin = U.rand(-8, 8);
+        g.add(ch);
+      }
+      this.scene.add(g);
+      this.effects.push({ obj: g, life: 0.62, max: 0.62, kind: 'snow' });
+      return g;
+    }
+
     bloodBurst(point, n) {
       const g = new THREE.Group();
       for (let i = 0; i < (n || 6); i++) {
@@ -4899,16 +5229,17 @@
     /* ============================================================
        🛢️ 드럼통 피격 · 폭발
        ============================================================ */
-    /* 총알이 드럼통에 맞았다 */
-    hitBarrel(b, point) {
+    /* 총알·눈덩이가 드럼통에 맞았다 */
+    hitBarrel(b, point, dmg) {
       if (!b || !b.live) return;
+      const d = clamp(Math.round(Number(dmg) || 1), 1, 3);
       this.audio.metal();
       this.addEffect(this.smokePuff(V3(b.x, b.y + 0.78, b.z), 2, 0x9fb6c6));
       if (this.netRole === 'host' || this.netRole === 'client') {
-        if (this.isAuthority) this.damageBarrel(b, 1, this.myId);
-        else this.net.send({ t: 'bhit', i: b.id });
+        if (this.isAuthority) this.damageBarrel(b, d, this.myId);
+        else this.net.send({ t: 'bhit', i: b.id, d: d });
       } else {
-        this.damageBarrel(b, 1, this.myId);
+        this.damageBarrel(b, d, this.myId);
       }
     }
 
@@ -5079,6 +5410,16 @@
           e.obj.position.copy(e.a).addScaledVector(e.dir, (head + tail) * 0.5);
           e.obj.material.opacity = 0.95 * Math.min(1, k * 3);
           if (e.travel - e.trail > e.len) e.life = 0;
+        } else if (e.kind === 'sball') {
+          /* ❄️ 눈덩이 비행 — 날아가다 살짝 떨어지고, 명중하면 눈이 터진다 */
+          e.t += dt;
+          const d = Math.min(e.dist, e.speed * e.t);
+          e.obj.position.copy(e.a).addScaledVector(e.dir, d);
+          e.obj.position.y -= 0.5 * e.drop * e.t * e.t;
+          if (e.t >= e.dur) {
+            e.life = 0;
+            if (!e.burst) { e.burst = 1; this.addEffect(this.snowBurst(e.obj.position.clone(), 11)); }
+          }
         } else if (e.kind === 'shock') {
           const p = 1 - k;
           const sc = 1 + p * e.grow;
@@ -5212,8 +5553,9 @@
           '<td>' + (id === this.myId ? Math.max(0, Math.round(this.P.hp)) : (p.dead ? 0 : (p.hp ?? MAXHP))) + '</td>';
         body.appendChild(tr);
       }
-      $('sbFoot').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격 가능' :
-        this.mode === 'solo' ? '싱글 웨이브' : '협동 웨이브';
+      $('sbFoot').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격 가능'
+        : this.mode === 'sb' ? '눈싸움 · 스노우볼 건 대전'
+        : this.mode === 'solo' ? '싱글 웨이브' : '협동 웨이브';
     }
     updateScoreboard(list) {
       list.forEach(p => {
@@ -5298,14 +5640,15 @@
         this.lastHud = performance.now();
         this.updateHP();
         this.updateAmmo();
+        const WH = this.wpn();
         if (this.P.reloading) {
-          $('ammoLab').textContent = '장전 중… ' + Math.max(0, this.P.reloadT).toFixed(1) + 's';
-        } else if (this.P.ammo <= 6) {
-          $('ammoLab').textContent = this.P.ammo === 0 ? '탄창 비었음 · R' : '탄약 부족';
+          $('ammoLab').textContent = (WH.snow ? '눈덩이 뭉치는 중… ' : '장전 중… ') + Math.max(0, this.P.reloadT).toFixed(1) + 's';
+        } else if (this.P.ammo <= (WH.snow ? 2 : 6)) {
+          $('ammoLab').textContent = this.P.ammo === 0 ? (WH.snow ? '눈덩이 없음 · R' : '탄창 비었음 · R') : '탄약 부족';
         } else {
-          $('ammoLab').textContent = '5.56×45mm · 장전됨';
+          $('ammoLab').textContent = WH.ammo + ' · 장전됨';
         }
-        if (this.mode === 'dm') {
+        if (this.mode === 'dm' || this.mode === 'sb') {
           $('teamB').textContent = this.P.kills;
           let best = 0;
           for (const [id, p] of this.players) if (id !== this.myId) best = Math.max(best, p.kills || 0);
@@ -5372,8 +5715,9 @@
         game.input.ads = !!on;
         game.vm.lock = on ? 1 : 0;
         game.vm.ads = on ? 1 : 0; game.vm.adsTarget = on ? 1 : 0;
-        game.vm.gun.position.set(game.vm.adsPos.x, game.vm.adsPos.y, game.vm.adsPos.z);
-        game.vm.gun.rotation.set(0, 0, 0);
+        const AG = game.vm.activeGun ? game.vm.activeGun() : game.vm.gun;
+        AG.position.set(game.vm.adsPos.x, game.vm.adsPos.y, game.vm.adsPos.z);
+        AG.rotation.set(0, 0, 0);
         game.camera.fov = on ? 44 : 63; game.camera.updateProjectionMatrix();
         game.P.ads = !!on;
         game.vm.scene.updateMatrixWorld(true);
@@ -5395,7 +5739,22 @@
       tick: (n, dt) => { n = n || 1; dt = dt || 0.05; for (let i = 0; i < n; i++) game.update(dt); game.render(); },
       lastShot: () => game.lastShot,
       enemies: () => [...game.enemies.values()].map(e => ({ id: e.id, hp: e.hp, alive: e.alive, pos: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)] })),
-      invuln: (on) => { game.P.hp = MAXHP; }
+      invuln: (on) => { game.P.hp = MAXHP; },
+      /* ❄️ 무기·눈싸움 확인용 */
+      setWeapon: (k) => {
+        game.settings.weapon = k === 'snowball' ? 'snowball' : 'm4a1';
+        game.applyWeapon();
+        return game.weapon;
+      },
+      unlockSnowball: () => { game.profile.snowballUnlocked = true; game.settings.weapon = 'snowball'; game.applyWeapon(); return game.weapon; },
+      login: (on) => { game.isLoggedIn = () => !!on; },
+      setLobbyMode: (m) => { game.setLobbyMode(m); return { lobby: game.lobbyMode, mode: game.mode, weapon: game.weapon }; },
+      weaponInfo: () => ({
+        mode: game.mode, lobbyMode: game.lobbyMode, weapon: game.weapon,
+        lobbyWeapon: game.lobbyWeapon(), ammo: game.P.ammo, mag: game.wpn().mag,
+        ball: game.vm.snowBall ? game.vm.snowBall.visible : null,
+        pull: game.vm.pullGroup ? +game.vm.pullGroup.position.z.toFixed(3) : null
+      })
     };
     window.__lsfReady = true;
   }

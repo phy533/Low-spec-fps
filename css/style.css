@@ -128,6 +128,9 @@ input,select{font-family:inherit}
 .attend-day.today small{color:var(--amber)}
 .attend-day.locked{opacity:.44}
 .attend-day.final{border-color:rgba(255,120,120,.5)}
+.attend-day.weapon{border-color:rgba(126,206,255,.55);background:rgba(10,26,38,.8)}
+.attend-day.weapon small{color:#7fd3ff}
+.attend-day.weapon.done{border-color:rgba(126,206,255,.6);background:rgba(11,32,45,.85)}
 .attend-day .chk{position:absolute;top:3px;right:5px;font-size:11px;color:var(--green);font-style:normal}
 .attend-foot{display:flex;align-items:center;gap:12px;margin-top:14px}
 .attend-note{flex:1;font-size:11.5px;color:var(--dim);line-height:1.45}
@@ -498,6 +501,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   color:#aebbc9;background:rgba(17,22,29,.9);border:1px solid rgba(255,255,255,.12);transition:.15s}
 .lb-mode:hover{color:#fff;border-color:var(--line2)}
 .lb-mode.on{color:#171206;background:var(--amber);border-color:var(--amber);font-weight:900}
+.lb-mode.sb.on{color:#06131c;background:#8fe3ff;border-color:#8fe3ff}
+.lb-mode.sb:not(.on){border-color:rgba(143,227,255,.45);color:#9fdcf5}
 .lb-mode.dev{border-color:rgba(251,191,36,.5);color:#fbbf24}
 .lb-mode.dev.on{color:#171206;background:#f5b942}
 .lb-maps{display:flex;flex-direction:column;gap:5px;margin:0}

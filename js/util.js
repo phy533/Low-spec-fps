@@ -926,6 +926,26 @@ window.LSF = window.LSF || {};
       this._tone(135, 38, 0.11, 0.34, 'sawtooth');
     }
     enemyShot() { this._noise(0.14, 0.24, 'bandpass', 1700, 1.1, 280); }
+    /* ❄️ 스노우볼 건 — 공기를 가르는 휙 + 묵직한 퍽 */
+    snowShot() {
+      this._noise(0.16, 0.44, 'bandpass', 900, 0.8, 380);
+      this._noise(0.09, 0.28, 'highpass', 2600, 0.9, 1400);
+      this._tone(180, 70, 0.10, 0.22, 'triangle');
+      this._tone(92, 48, 0.16, 0.16, 'sine');
+    }
+    enemySnowShot() { this._noise(0.14, 0.17, 'bandpass', 820, 0.9, 340); }
+    /* 눈덩이가 맞으며 부서지는 소리 */
+    snowHit() {
+      this._noise(0.15, 0.34, 'bandpass', 1500, 0.6, 500);
+      this._noise(0.06, 0.20, 'highpass', 3200, 0.8, 2200);
+      this._tone(150, 92, 0.06, 0.11, 'triangle');
+    }
+    /* 눈덩이 새로 뭉쳐 끼우는 소리 */
+    reloadSnow() {
+      setTimeout(() => { this._tone(520, 260, 0.045, 0.14, 'triangle'); this._noise(0.07, 0.16, 'bandpass', 1900, 1.3, 900); }, 120);
+      setTimeout(() => { this._noise(0.10, 0.22, 'bandpass', 1100, 0.9, 700); }, 560);
+      setTimeout(() => { this._tone(300, 440, 0.05, 0.12, 'square'); this._noise(0.06, 0.14, 'highpass', 2400, 1.1, 1400); }, 940);
+    }
     hit() { this._tone(1400, 1000, 0.05, 0.12, 'square'); }
     headshot() { this._tone(2200, 1500, 0.09, 0.16, 'sawtooth'); }
     kill() { this._tone(700, 1400, 0.12, 0.13, 'triangle'); }

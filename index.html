@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=234">
+<link rel="stylesheet" href="css/style.css?v=235">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -42,7 +42,7 @@
           <span class="chip net" id="netChip">싱글</span>
         </div>
         <div id="ammoBox">
-          <div class="wname">M4A1 <em>· 연사</em></div>
+          <div class="wname" id="wname">M4A1 <em>· 연사</em></div>
           <div class="ammo"><b id="ammoNum">30</b><span id="ammoRes">/120</span></div>
           <div class="wsub" id="ammoLab">5.56×45mm · 장전됨</div>
         </div>
@@ -126,7 +126,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.2</span>
+      <span class="ver" id="verTag">ALPHA v1.8.3</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -169,6 +169,7 @@
           <button class="lb-mode on" data-mode="solo" type="button">싱글 웨이브</button>
           <button class="lb-mode" data-mode="coop" type="button">협동</button>
           <button class="lb-mode" data-mode="dm" type="button">데스매치</button>
+          <button class="lb-mode sb" data-mode="sb" type="button">❄️ 눈싸움</button>
           <button class="lb-mode dev hidden" data-mode="sandbox" data-dev-only="1" type="button">개발</button>
         </div>
       </div>
@@ -213,7 +214,7 @@
   <section class="screen" id="attendModal">
     <div class="panel wide attend-panel">
       <header><h2>🎄 크리스마스 출석 보상</h2><button class="x" id="attendClose" type="button">✕</button></header>
-      <p class="attend-sub">하루에 한 번 출석 체크! <b>14일</b>을 채우면 <b>M4A1 크리스마스 스킨</b>이 열려요.</p>
+      <p class="attend-sub">하루에 한 번 출석 체크! <b>7일</b>을 채우면 <b>❄️ 스노우볼 건</b>, <b>14일</b>을 채우면 <b>M4A1 크리스마스 스킨</b>이 열려요.</p>
       <div class="attend-progress"><i id="attendBar"></i><b id="attendCount">0 / 14일</b></div>
       <div class="attend-grid" id="attendGrid"></div>
       <div class="attend-foot">
@@ -233,10 +234,12 @@
         <span class="inv-gold-chip" id="invGold" title="일반 골드 코인">0</span>
         <small id="invAttendNote">🎄 출석 0 / 14일</small>
       </div>
+      <div class="inv-sec">무기</div>
+      <div class="inv-grid" id="invWpnGrid"></div>
       <div class="inv-sec">총기 스킨</div>
       <div class="inv-grid" id="invGrid"></div>
       <div class="attend-foot">
-        <span class="attend-note" id="invNote">스킨 카드를 누르면 바로 장착되고 인게임 총에도 적용돼요.</span>
+        <span class="attend-note" id="invNote">카드를 누르면 바로 장착되고 인게임 무기에 적용돼요.</span>
         <button class="go alt" id="invGoAttend" type="button">🎄 출석 보러 가기</button>
       </div>
     </div>
@@ -247,6 +250,18 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.3</div>
+          <ul>
+            <li>❄️ <b>스노우볼 건</b>을 추가했습니다 — 하얀 원통 몸통, 검은 총구 테, 총구에 딱 물린 <b>커다란 눈덩이</b>, 아래 피카티니 레일, 하얀 손잡이, 뒤쪽 <b>당김대</b>까지 3D로 만들었습니다. 스코프는 없습니다</li>
+            <li>🎄 <b>출석 7일 보상이 스노우볼 건</b>으로 바뀌었습니다 (출석 14일 보상은 그대로 M4A1 크리스마스 스킨) — 이미 7일을 지나셨다면 바로 들어 있습니다</li>
+            <li>🎒 <b>인벤토리에 [무기] 칸</b>이 생겼습니다 — M4A1 ↔ 스노우볼 건을 골라 장착하면 로비 3D 캐릭터도 그 무기를 들고 서 있습니다</li>
+            <li>❄️ 눈덩이가 <b>실제로 날아갑니다</b> — 살짝 포물선을 그리며 날아가 적·상대 플레이어·드럼통에 맞으면 <b>눈보라가 터지고</b> 서걱서걱한 눈 뭉개지는 소리가 납니다 (몸통 55 · 머리 95 · 팔·다리 35, 한 탄창에 8개, 장전 1.15초)</li>
+            <li>🖐️ <b>당김대 연출</b> — 사격할 때 뒤쪽 검은 손잡이가 <b>앞으로 탁 튀고 다시 천천히 땡겨지며</b> 새 눈덩이가 총구에 동글게 끼어듭니다</li>
+            <li>❄️ <b>멀티 눈싸움 모드</b>를 추가했습니다 — 로비 모드에서 [❄️ 눈싸움]을 고르고 방을 만들면, 방에 들어온 <b>모두가 스노우볼 건</b>으로 눈싸움을 합니다 (출석을 안 하셨어도 됩니다 · 서로 맞히고 쓰러지면 3초 뒤 다시 나옵니다)</li>
+            <li>☁ 스노우볼 건 보유 기록도 계정에 저장됩니다 (출석 7일 보상을 받으면 서버에 함께 기록)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.2</div>
           <ul>
@@ -863,14 +878,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=234"></script>
-<script src="js/map_anyang.js?v=234"></script>
-<script src="js/world.js?v=234"></script>
-<script src="js/soldier.js?v=234"></script>
-<script src="js/viewmodel.js?v=234"></script>
-<script src="js/net.js?v=234"></script>
-<script src="js/db.js?v=234"></script>
-<script src="js/game.js?v=234"></script>
+<script src="js/util.js?v=235"></script>
+<script src="js/map_anyang.js?v=235"></script>
+<script src="js/world.js?v=235"></script>
+<script src="js/soldier.js?v=235"></script>
+<script src="js/viewmodel.js?v=235"></script>
+<script src="js/net.js?v=235"></script>
+<script src="js/db.js?v=235"></script>
+<script src="js/game.js?v=235"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
