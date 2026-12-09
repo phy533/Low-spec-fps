@@ -1386,19 +1386,21 @@
         this.door(x0, ddz + doorW / 2, 'z', halfW, -Math.PI + 1.25);
       }
 
-      const steps = 14, rise = 0.47, run = 0.8;
+      /* 계단·참 — 마지막 발판과 옥상 바닥을 같은 높이로 맞춰 틈 없이 이어진다 */
+      const roofTop = H + 0.15;
+      const steps = 14, rise = roofTop / steps, run = 0.8;
       if (o.stair === 'south') {
         const sx = x1 + 0.55, sz = z1 + 1.7;
         this.stairs(sx, sz, -1, 0, steps, rise, run, 2.1, 'concreteDark');
         this.railing(sx, sz - 1.1, sx - steps * run, sz - 1.1, 0.2, 1.0);
         this.railing(sx, sz + 1.1, sx - steps * run, sz + 1.1, 0.2, 1.0);
-        this.box(2.9, 0.3, 2.3, x0 + 2.2, H + 0.15, z1 + 1.15, this.texMat('metal', 1, 1), { kind: 'landing' });
+        this.box(2.9, 0.3, 2.5, x0 + 2.2, H, z1 + 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       } else {
         const sx = x0 - 0.55, sz = z0 - 1.7;
         this.stairs(sx, sz, 1, 0, steps, rise, run, 2.1, 'concreteDark');
         this.railing(sx, sz - 1.1, sx + steps * run, sz - 1.1, 0.2, 1.0);
         this.railing(sx, sz + 1.1, sx + steps * run, sz + 1.1, 0.2, 1.0);
-        this.box(2.9, 0.3, 2.3, x1 - 2.2, H + 0.15, z0 - 1.15, this.texMat('metal', 1, 1), { kind: 'landing' });
+        this.box(2.9, 0.3, 2.5, x1 - 2.2, H, z0 - 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       }
     }
 
