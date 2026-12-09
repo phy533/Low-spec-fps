@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=207">
+<link rel="stylesheet" href="css/style.css?v=208">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -90,6 +90,7 @@
         <button class="dev-btn" id="devSpawnEnemy" type="button">+적 1명</button>
         <button class="dev-btn" id="devSpawnMed" type="button">+힐 템</button>
         <button class="dev-btn" id="devSpawnStam" type="button">+드링크</button>
+        <button class="dev-btn" id="devWaveBtn" type="button">웨이브 시작</button>
         <button class="dev-btn" id="devClearEnemies" type="button">적 정리</button>
       </div>
     </div>
@@ -110,6 +111,7 @@
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
+      <span class="coin-chip" id="coinChip">🪙 0</span>
       <button class="menu-acct-pill" id="btnMenuAcct" type="button">플레이어</button>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
@@ -156,6 +158,14 @@
             <li>기력 자연 회복 속도 상향 (정지 초당 7 / 이동 초당 4)</li>
             <li>웨이브별 적 수 조정 (1웨이브 1명 시작, 웨이브마다 1명씩 증가)</li>
             <li>10웨이브마다 거대 보스(HP 600) 등장</li>
+            <li>메드킷·에너지 드링크 생성 속도와 최대 개수 상향</li>
+            <li>웅크린 상태에서 한 번 더 누르면 엎드리기 · 달리는 중 앉기 버튼은 슬라이드</li>
+            <li>탄피와 탄창이 바닥에 떨어져 잠시 남고, 벽·바닥에 탄흔이 남도록</li>
+            <li>10웨이브마다 맵 가운데에 보급품(힐·드링크) 투하</li>
+            <li>코인 재화 추가 (처치·웨이브 클리어·보스 처치로 획득, 메인 화면·계정 정보에 표시)</li>
+            <li>건물 입구에 문 설치 및 건물 내부 계단 제거</li>
+            <li>조작 버튼 위치 편집에서 버튼 크기 조절 추가</li>
+            <li>10웨이브 보스 등장 시 게임이 멈추고 메인 화면으로 돌아가던 문제 수정</li>
           </ul>
         </div>
         <div class="log-item">
@@ -479,12 +489,19 @@
   <!-- ============ HUD LAYOUT EDITOR ============ -->
   <section class="screen" id="hudEditor">
     <div class="ed-bar">
-      <span>버튼을 손가락으로 드래그하세요</span>
+      <span>버튼을 끌어 옮기고, 눌러서 크기를 조절하세요</span>
       <div class="ed-actions">
         <button class="ed-act" id="edReset" type="button">초기화</button>
         <button class="ed-act" id="edCancel" type="button">취소</button>
         <button class="ed-act save" id="edSave" type="button">저장</button>
       </div>
+    </div>
+    <div class="ed-scale off" id="edScaleBox">
+      <span class="ed-scale-lab">크기</span>
+      <button class="ed-act" id="edScaleDown" type="button">−</button>
+      <input type="range" id="edScaleRange" min="60" max="180" step="5" value="100">
+      <button class="ed-act" id="edScaleUp" type="button">+</button>
+      <b id="edScaleVal">100%</b>
     </div>
     <div class="ed-stage" id="edStage">
       <div class="tbtn fire ed-btn" data-id="btnFire"><span>발사</span></div>
@@ -582,12 +599,12 @@
     </div>
   </section>
 
-<script src="js/util.js?v=207"></script>
-<script src="js/world.js?v=207"></script>
-<script src="js/soldier.js?v=207"></script>
-<script src="js/viewmodel.js?v=207"></script>
-<script src="js/net.js?v=207"></script>
-<script src="js/game.js?v=207"></script>
+<script src="js/util.js?v=208"></script>
+<script src="js/world.js?v=208"></script>
+<script src="js/soldier.js?v=208"></script>
+<script src="js/viewmodel.js?v=208"></script>
+<script src="js/net.js?v=208"></script>
+<script src="js/game.js?v=208"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

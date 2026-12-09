@@ -43,7 +43,11 @@
       this.enemies = new Map();
       this.effects = [];
       this.medkits = [];
-      this.medkitSpawnT = 6.0;
+      this.medkitSpawnT = 4.0;
+      this.shellsW = [];      // 세계 좌표에 떨어진 탄피
+      this.magDrops = [];     // 바닥에 떨어진 탄창
+      this.decals = [];       // 벽·바닥 탄흔
+      this.sandboxWaves = false;
       this.feedTimers = [];
       this.devUnlocked = localStorage.getItem('lsfps_dev') === '1' || new URLSearchParams(location.search).get('dev') === '5968';
       this.devOpts = { god: true, infAmmo: true, infStam: false, freezeAi: false };
@@ -74,14 +78,15 @@
         sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', btnPos: {}
       };
       this.profile = {
-        bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0
+        bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0
       };
       this.loadSettings();
       this.updateMenuProfile();
 
       this.P = {
         pos: V3(0, 0, 20), vel: V3(0, 0, 0), yaw: 0, pitch: 0,
-        crouch: false, sprint: false, stamina: 100, onGround: true, hp: 100, ammo: WPN.mag, reserve: WPN.reserve,
+        crouch: false, prone: false, slide: { t: 0, dx: 0, dz: 0 },
+        sprint: false, stamina: 100, onGround: true, hp: 100, ammo: WPN.mag, reserve: WPN.reserve,
         reloadT: 0, reloading: false, dead: false, respawnT: 0, eye: 1.62,
         kills: 0, deaths: 0, name: this.settings.name
       };
@@ -206,11 +211,31 @@
       try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
       this.updateMenuProfile();
     }
+    coins() { return Math.max(0, Math.floor(Number(this.profile.coins) || 0)); }
+    addCoins(n, quiet) {
+      const add = Math.floor(Number(n) || 0);
+      if (!add) return;
+      this.profile.coins = this.coins() + add;
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
+      const cc = $('coinChip');
+      if (cc) cc.textContent = '🪙 ' + this.coins();
+      if (!quiet) this.flashCoins(add);
+    }
+    flashCoins(add) {
+      const c = $('coinChip');
+      if (!c) return;
+      c.classList.add('gain');
+      clearTimeout(this._coinT);
+      this._coinT = setTimeout(() => c.classList.remove('gain'), 600);
+      if (add > 0) this.toast('🪙 +' + add + ' 코인', 1100);
+    }
     updateMenuProfile() {
       const btn = $('btnMenuAcct');
       if (btn) btn.textContent = this.settings.name || '플레이어';
       const st = $('acctStats');
-      if (st) st.textContent = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬`;
+      if (st) st.textContent = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬 · 🪙 ${this.coins()}`;
+      const cc = $('coinChip');
+      if (cc) cc.textContent = '🪙 ' + this.coins();
     }
     encodeAccountCode() {
       const payload = {
@@ -245,6 +270,7 @@
         this.profile.bestScore = Math.max(0, Math.floor(Number(data.p.bestScore) || 0));
         this.profile.totalKills = Math.max(0, Math.floor(Number(data.p.totalKills) || 0));
         this.profile.gamesPlayed = Math.max(0, Math.floor(Number(data.p.gamesPlayed) || 0));
+        this.profile.coins = Math.max(0, Math.floor(Number(data.p.coins) || 0));
         this.P.name = this.settings.name;
         this.audio.on = this.settings.sound;
         this.saveSettings();
@@ -317,10 +343,10 @@
         this.syncDevUI();
       });
       go('devSpawnEnemy', () => {
-        const s = this.world.randomSpawn(10, this.P.pos);
-        this.makeEnemy(s);
+        this.spawnEnemyNear(6, 10);
         this.pushFeed('적 1명 스폰', 'wave');
       });
+      go('devWaveBtn', () => this.toggleSandboxWaves());
       go('devSpawnMed', () => {
         const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
         const p = this.P.pos.clone().addScaledVector(fwd, 3.2);
@@ -350,8 +376,7 @@
       if ($('devCmdX')) $('devCmdX').addEventListener('click', closeDevCmd);
       if ($('devCmdInput')) $('devCmdInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runDevCmd(); });
       go('devClearEnemies', () => {
-        for (const e of this.enemies.values()) this.scene.remove(e.s.group);
-        this.enemies.clear();
+        this.clearEnemies();
         this.pushFeed('적 전체 제거', 'wave');
       });
       go('btnSettings', () => { this.enterFullscreen(); this.openSettings('menu'); });
@@ -387,7 +412,22 @@
       go('edReset', () => {
         this._edDraft = {};
         document.querySelectorAll('#edStage .ed-btn').forEach((el) => { el.style.transform = ''; });
+        this.updateEdScaleUI();
       });
+      go('edScaleDown', () => this.setEdScale(-0.1));
+      go('edScaleUp', () => this.setEdScale(0.1));
+      const edRange = $('edScaleRange');
+      if (edRange) {
+        edRange.addEventListener('input', () => {
+          if (!this._edSel) return;
+          const cur = Object.assign({ x: 0, y: 0, scale: 1 }, this._edDraft[this._edSel] || {});
+          cur.scale = clamp(Number(edRange.value) / 100, 0.6, 1.8);
+          this._edDraft[this._edSel] = cur;
+          const el = document.querySelector('#edStage .ed-btn[data-id="' + this._edSel + '"]');
+          if (el) this.edApply(el, cur);
+          this.updateEdScaleUI();
+        });
+      }
       go('edCancel', () => {
         $('hudEditor').classList.remove('on');
         $('settings').classList.add('on');
@@ -405,16 +445,17 @@
         el.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           const id = el.dataset.id;
-          const cur = (this._edDraft && this._edDraft[id]) || { x: 0, y: 0 };
-          drag = { id, sx: e.clientX, sy: e.clientY, bx: cur.x, by: cur.y };
+          this.edSelect(el);
+          const cur = Object.assign({ x: 0, y: 0, scale: 1 }, (this._edDraft && this._edDraft[id]) || {});
+          drag = { id, sx: e.clientX, sy: e.clientY, bx: cur.x || 0, by: cur.y || 0, scale: Number(cur.scale) || 1 };
           try { el.setPointerCapture(e.pointerId); } catch (_) {}
         });
         el.addEventListener('pointermove', (e) => {
           if (!drag) return;
           const nx = Math.round(drag.bx + (e.clientX - drag.sx));
           const ny = Math.round(drag.by + (e.clientY - drag.sy));
-          this._edDraft[drag.id] = { x: nx, y: ny };
-          el.style.transform = `translate(${nx}px, ${ny}px)`;
+          this._edDraft[drag.id] = { x: nx, y: ny, scale: drag.scale };
+          this.edApply(el, this._edDraft[drag.id]);
         });
         const endDrag = () => { drag = null; };
         el.addEventListener('pointerup', endDrag);
@@ -540,21 +581,52 @@
       $('muteBtn').textContent = this.settings.sound ? '🔊' : '🔇';
       this.saveSettings();
     }
+    btnTransform(p) {
+      const x = Math.round((p && p.x) || 0), y = Math.round((p && p.y) || 0);
+      const s = clamp(Number(p && p.scale) || 1, 0.6, 1.8);
+      return `translate(${x}px, ${y}px) scale(${s.toFixed(2)})`;
+    }
     applyBtnPos() {
       const bp = this.settings.btnPos || {};
       ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnSprint'].forEach((id) => {
         const el = $(id);
         if (!el) return;
         const p = bp[id];
-        el.style.transform = p ? `translate(${p.x || 0}px, ${p.y || 0}px)` : '';
+        el.style.transform = p ? this.btnTransform(p) : '';
       });
+    }
+    edApply(el, p) { if (el) el.style.transform = this.btnTransform(p || {}); }
+    edSelect(el) {
+      this._edSel = el.dataset.id;
+      document.querySelectorAll('#edStage .ed-btn').forEach((b) => b.classList.toggle('sel', b.dataset.id === this._edSel));
+      this.updateEdScaleUI();
+    }
+    updateEdScaleUI() {
+      const p = (this._edDraft && this._edSel && this._edDraft[this._edSel]) || null;
+      const s = clamp(Number(p && p.scale) || 1, 0.6, 1.8);
+      if ($('edScaleVal')) $('edScaleVal').textContent = Math.round(s * 100) + '%';
+      if ($('edScaleRange')) $('edScaleRange').value = Math.round(s * 100);
+      if ($('edScaleBox')) $('edScaleBox').classList.toggle('off', !this._edSel);
+    }
+    setEdScale(delta) {
+      if (!this._edSel) { this.toast('먼저 버튼을 눌러 선택해 줘'); return; }
+      const id = this._edSel;
+      const cur = Object.assign({ x: 0, y: 0, scale: 1 }, this._edDraft[id] || {});
+      cur.scale = clamp((Number(cur.scale) || 1) + delta, 0.6, 1.8);
+      this._edDraft[id] = cur;
+      const el = document.querySelector('#edStage .ed-btn[data-id="' + id + '"]');
+      this.edApply(el, cur);
+      this.updateEdScaleUI();
     }
     openHudEditor() {
       this._edDraft = JSON.parse(JSON.stringify(this.settings.btnPos || {}));
+      this._edSel = null;
       document.querySelectorAll('#edStage .ed-btn').forEach((el) => {
         const p = this._edDraft[el.dataset.id];
-        el.style.transform = p ? `translate(${p.x || 0}px, ${p.y || 0}px)` : '';
+        el.classList.remove('sel');
+        el.style.transform = p ? this.btnTransform(p) : '';
       });
+      this.updateEdScaleUI();
       $('settings').classList.remove('on');
       $('hudEditor').classList.add('on');
     }
@@ -737,11 +809,54 @@
     }
     tryJump() {
       if (this.state !== 'playing' || this.P.dead) return;
+      /* 앉거나 엎드린 상태에서 점프하면 먼저 일어난다 */
+      if (this.P.crouch || this.P.prone) {
+        this.P.crouch = false; this.P.prone = false;
+        this.syncStanceUI();
+        return;
+      }
       if (this.P.onGround) { this.P.vel.y = 5.4; this.P.onGround = false; }
     }
+    stanceCode() {
+      return this.P.prone ? 2 : (this.P.crouch ? 1 : 0);
+    }
+    syncStanceUI() {
+      const b = $('btnCrouch');
+      if (!b) return;
+      const sp = b.querySelector('span');
+      b.classList.toggle('on', this.P.crouch || this.P.prone);
+      b.classList.toggle('prone', !!this.P.prone);
+      if (sp) sp.textContent = this.P.prone ? '▬' : '▼';
+    }
     toggleCrouch() {
-      this.P.crouch = !this.P.crouch;
-      $('btnCrouch').classList.toggle('on', this.P.crouch);
+      if (this.state !== 'playing' || this.P.dead) return;
+      const P = this.P;
+      if (P.prone) {
+        P.prone = false; P.crouch = false;
+      } else if (P.crouch) {
+        P.crouch = false; P.prone = true;
+      } else {
+        if (this.startSlide()) return;   // 달리는 중이면 슬라이드
+        P.slide.t = 0;
+        P.crouch = true; P.prone = false;
+      }
+      this.syncStanceUI();
+    }
+    startSlide() {
+      const P = this.P;
+      if (P.dead || !P.onGround || P.ads) return false;
+      const spd = Math.hypot(P.vel.x, P.vel.z);
+      const sprinting = P.sprint || !!this.keys['ShiftLeft'] || this.stick.y < -0.8;
+      if (!sprinting || spd < 3.4) return false;
+      const len = spd || 1;
+      P.slide.t = 0.68;
+      P.slide.dx = P.vel.x / len;
+      P.slide.dz = P.vel.z / len;
+      P.sprint = false; P.crouch = false; P.prone = false;
+      if ($('btnSprint')) $('btnSprint').classList.remove('on');
+      this.audio.ui();
+      this.syncStanceUI();
+      return true;
     }
 
     /* ============================================================
@@ -934,16 +1049,37 @@
       this.myId = 'H';
       this.devOpts = { god: true, infAmmo: true, infStam: false, freezeAi: false };
       this.freezeAI = false;
-      this.beginMatch();
+      this.sandboxWaves = false;
+      this.beginMatch(true);   // 샌드박스도 권한을 가져야 적이 실제로 움직인다
       this.wave = 0;
+      this.waveQueue = [];
+      this.waveBreak = 0;
       if ($('waveNum')) $('waveNum').textContent = 'DEV';
+      if ($('enemyLeft')) $('enemyLeft').textContent = '샌드박스';
       $('devBar').classList.remove('hidden');
       $('devBar').classList.add('open');
       this.syncDevUI();
       this.updateAmmo();
-      this.makeEnemy(this.world.randomSpawn(12, this.P.pos));
-      this.makeEnemy(this.world.randomSpawn(14, this.P.pos));
+      this.spawnEnemyNear(9, 13);
+      this.spawnEnemyNear(9, 13);
       this.pushFeed('🛠 개발자 샌드박스 시작 (무적·무한탄 ON)', 'wave');
+    }
+
+    toggleSandboxWaves() {
+      if (this.mode !== 'sandbox') { this.toast('샌드박스에서만 쓸 수 있어'); return; }
+      this.sandboxWaves = !this.sandboxWaves;
+      if (this.sandboxWaves) {
+        this.waveQueue = [];
+        this.waveBreak = 0;
+        this.startWave(Math.max(1, this.wave + 1));
+      } else {
+        this.waveQueue = [];
+        this.waveBreak = 0;
+        if ($('waveNum')) $('waveNum').textContent = 'DEV';
+        if ($('enemyLeft')) $('enemyLeft').textContent = '샌드박스';
+        this.pushFeed('웨이브 모드 중지', 'wave');
+      }
+      this.syncDevUI();
     }
 
     syncDevUI() {
@@ -952,6 +1088,11 @@
       if (inf) { inf.textContent = '무한탄 ' + (this.devOpts.infAmmo ? 'ON' : 'OFF'); inf.classList.toggle('on', this.devOpts.infAmmo); }
       if (ist) { ist.textContent = '기력무한 ' + (this.devOpts.infStam ? 'ON' : 'OFF'); ist.classList.toggle('on', this.devOpts.infStam); }
       if (frz) { frz.textContent = 'AI정지 ' + (this.devOpts.freezeAi ? 'ON' : 'OFF'); frz.classList.toggle('on', this.devOpts.freezeAi); }
+      const wv = $('devWaveBtn');
+      if (wv) {
+        wv.textContent = this.sandboxWaves ? '웨이브 중지' : '웨이브 시작';
+        wv.classList.toggle('on', !!this.sandboxWaves);
+      }
     }
 
     execDevCmd(raw) {
@@ -960,8 +1101,11 @@
       const arg = Number(parts[1]);
       if (cmd === 'spawn') {
         const n = clamp(isNaN(arg) ? 1 : Math.round(arg), 1, 20);
-        for (let i = 0; i < n; i++) this.makeEnemy(this.world.randomSpawn(10, this.P.pos));
+        for (let i = 0; i < n; i++) this.spawnEnemyNear(7, 12);
         this.pushFeed('적 ' + n + '명 스폰', 'wave');
+      } else if (cmd === 'clear') {
+        this.clearEnemies();
+        this.pushFeed('적 전체 정리', 'wave');
       } else if (cmd === 'wave' && !isNaN(arg)) {
         this.wave = clamp(Math.round(arg), 1, 99);
         $('waveNum').textContent = this.wave;
@@ -999,10 +1143,6 @@
         const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
         this.makeEnemy(this.P.pos.clone().addScaledVector(fwd, 7.0), true);
         this.pushFeed('보스 스폰', 'wave');
-      } else if (cmd === 'clear') {
-        for (const e of this.enemies) this.scene.remove(e.s.root);
-        this.enemies = [];
-        this.pushFeed('적 전체 정리', 'wave');
       } else {
         this.pushFeed('알 수 없는 명령어: ' + cmd, 'wave');
       }
@@ -1036,8 +1176,10 @@
       if ($('btnSprint')) $('btnSprint').classList.remove('on');
       this.P.dead = false; this.P.respawnT = 0;
       this.P.reloading = false; this.P.reloadT = 0;
-      this.P.crouch = false; this.P.ads = false; this.P.pitch = 0;
+      this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
+      this.P.ads = false; this.P.pitch = 0;
       this.P.eye = 1.65; this.input.ads = false;
+      this.syncStanceUI();
       $('btnAds').classList.remove('on');
       clearTimeout(this._hurtT);
       $('hurt').style.opacity = 0;
@@ -1055,7 +1197,8 @@
       $('matchBox').classList.toggle('hidden', this.mode !== 'dm');
       $('waveBox').classList.toggle('hidden', this.mode === 'dm');
       $('netChip').textContent = this.mode === 'solo' ? '싱글'
-        : (this.netRole === 'host' ? 'HOST' : 'GUEST');
+        : this.mode === 'sandbox' ? 'DEV'
+          : (this.netRole === 'host' ? 'HOST' : 'GUEST');
       $('nickChip').textContent = this.P.name;
       $('muteBtn').textContent = this.settings.sound ? '🔊' : '🔇';
       if ($('scoreNum')) $('scoreNum').textContent = '0';
@@ -1086,16 +1229,29 @@
       }
     }
 
-    clearActors() {
-      for (const e of this.enemies.values()) this.scene.remove(e.s.group);
+    clearEnemies() {
+      for (const e of this.enemies.values()) if (e && e.s && e.s.group) this.scene.remove(e.s.group);
       this.enemies.clear();
+      this.waveQueue = [];
+    }
+
+    clearActors() {
+      this.clearEnemies();
       for (const r of this.remotes.values()) this.scene.remove(r.s.group);
       this.remotes.clear();
       for (const f of this.effects) this.scene.remove(f.obj);
       this.effects.length = 0;
       for (const m of this.medkits) this.scene.remove(m.mesh);
       this.medkits.length = 0;
-      this.medkitSpawnT = 6.0;
+      for (const s of this.shellsW) this.scene.remove(s.m);
+      this.shellsW.length = 0;
+      for (const m of this.magDrops) this.scene.remove(m.m);
+      this.magDrops.length = 0;
+      for (const d of this.decals) this.scene.remove(d);
+      this.decals.length = 0;
+      this.medkitSpawnT = 3.5;
+      this.sandboxWaves = false;
+      if ($('devWaveBtn')) $('devWaveBtn').classList.remove('on');
     }
 
     quitMatch() {
@@ -1166,6 +1322,21 @@
       this.pushFeed(isBossWave ? ('⚠ 웨이브 ' + n + ' · 보스 등장!') : ('웨이브 ' + n + ' 시작'), 'wave');
       this.showWaveBanner(isBossWave ? ('⚠ 웨이브 ' + n + ' · 보스 등장!') : ('웨이브 ' + n + ' 시작'));
       $('waveNum').textContent = n;
+      if (isBossWave) this.dropSupply();
+    }
+
+    /* 10웨이브마다 맵 가운데에 보급품(힐·드링크)을 떨군다 */
+    dropSupply() {
+      const spots = [[0, 0], [1.7, 1.3], [-1.7, 1.3], [0, -2.2], [-1.5, -1.8], [1.5, -1.8]];
+      let heal = 0, stam = 0;
+      spots.forEach((p, i) => {
+        const y = this.surfaceBelow(p[0], 2.0, p[1]);
+        const kind = i % 2 === 0 ? 'heal' : 'stam';
+        this.spawnMedkitAt({ x: p[0], y, z: p[1] }, kind);
+        if (kind === 'heal') heal++; else stam++;
+      });
+      this.pushFeed('📦 보급품 투하! 힐 ' + heal + ' · 드링크 ' + stam, 'wave');
+      this.toast('📦 맵 가운데에 보급품이 떨어졌어', 2200);
     }
 
     showWaveBanner(text, isDead) {
@@ -1186,7 +1357,8 @@
     }
 
     updateWaves(dt) {
-      if (this.mode === 'dm' || this.mode === 'sandbox') return;
+      if (this.mode === 'dm') return;
+      if (this.mode === 'sandbox' && !this.sandboxWaves) return;
       if (!this.isAuthority) return;
       for (let i = this.waveQueue.length - 1; i >= 0; i--) {
         const q = this.waveQueue[i];
@@ -1199,7 +1371,9 @@
         if (!this.waveBreak) {
           this.waveBreak = 10.0;
           if (this.wave > 0) {
-            this.pushFeed('웨이브 ' + this.wave + ' 클리어!', 'wave');
+            const coinGain = 10 + this.wave * 5;
+            this.addCoins(coinGain, true);
+            this.pushFeed('웨이브 ' + this.wave + ' 클리어! · 🪙 +' + coinGain, 'wave');
             this.showWaveBanner('웨이브 ' + this.wave + ' 클리어!');
             this.audio.wave();
             if (this.mode === 'coop') {
@@ -1234,6 +1408,34 @@
       this.makeEnemy(pos, isBoss);
     }
 
+    /* 플레이어 앞쪽 가까운 곳에 적을 세운다 (데브 소환용) */
+    spawnEnemyNear(minD, maxD) {
+      const P = this.P;
+      for (let i = 0; i < 18; i++) {
+        const a = P.yaw + U.rand(-1.0, 1.0) + (Math.random() < 0.25 ? Math.PI : 0);
+        const d = U.rand(minD || 7, maxD || 12);
+        const x = P.pos.x - Math.sin(a) * d;
+        const z = P.pos.z - Math.cos(a) * d;
+        if (Math.abs(x) > 42 || Math.abs(z) > 46) continue;
+        if (!this.world.pointFree(x, z, 0.7)) continue;
+        const y = this.surfaceBelow(x, P.pos.y + 2.5, z);
+        return this.makeEnemy(V3(x, y + 0.02, z), false);
+      }
+      const s = this.world.randomSpawn(minD || 7, P.pos);
+      return this.makeEnemy(V3(s.x, s.y + 0.02, s.z), false);
+    }
+
+    /* 그 지점 아래에서 가장 높은 바닥면 */
+    surfaceBelow(x, y, z) {
+      let top = 0.02;
+      const cs = this.world.colliders;
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i];
+        if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && c.maxY <= y + 0.05 && c.maxY > top) top = c.maxY;
+      }
+      return top;
+    }
+
     makeEnemy(pos, isBoss) {
       const id = 'e' + (this.enemySeq++);
       const boss = !!isBoss;
@@ -1242,7 +1444,7 @@
       sol.group.position.copy(pos);
       if (boss) {
         sol.group.scale.setScalar(1.85);
-        sol.setTag('BOSS');
+        try { sol.setTag('BOSS'); } catch (e) { console.warn('boss tag', e); }
       }
       this.scene.add(sol.group);
       const maxHp = boss ? 600 : 100;
@@ -1373,6 +1575,7 @@
             this.P.dead = false; this.P.hp = 100;
             this.P.yaw = msg.a !== undefined ? msg.a : this.P.yaw;
             this.P.eye = 1.65; this.camera.rotation.z = 0;
+            this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0; this.syncStanceUI();
             clearTimeout(this._hurtT);
             $('hurt').style.opacity = 0;
             $('dmgdir').innerHTML = '';
@@ -1417,7 +1620,7 @@
       this.scene.add(sol.group);
       r = {
         s: sol, pos: V3(0, 0, 0), target: V3(0, 0, 0), yaw: 0, tyaw: 0, pitch: 0,
-        name: name || (p && p.name) || '플레이어', dead: false, crouch: false, inited: false
+        name: name || (p && p.name) || '플레이어', dead: false, crouch: false, prone: false, inited: false
       };
       this.remotes.set(id, r);
       return r;
@@ -1427,7 +1630,10 @@
       const r = this.ensureRemote(id);
       r.target.set(x, y, z);
       if (!r.inited) { r.pos.set(x, y, z); r.s.group.position.copy(r.pos); r.inited = true; }
-      r.tyaw = a; r.pitch = p || 0; r.crouch = !!c;
+      r.tyaw = a; r.pitch = p || 0;
+      const stance = typeof c === 'number' ? c : (c ? 1 : 0);
+      r.crouch = stance === 1;
+      r.prone = stance === 2;
       if (dead && !r.dead) { r.dead = true; r.s.die(); }
       if (!dead && r.dead) { r.dead = false; r.pos.copy(r.target); r.s.group.position.copy(r.pos); r.s.respawn(); }
       if (hp !== undefined) r.s.setHP(hp);
@@ -1470,8 +1676,7 @@
             const boss = !!e.b;
             const sol = new LSF.Soldier(boss ? 'boss' : 'red');
             sol.group.position.set(e.x, e.y, e.z);
-            if (boss) { sol.group.scale.setScalar(1.85); sol.setTag('BOSS'); }
-            this.scene.add(sol.group);
+            if (boss) { sol.group.scale.setScalar(1.85); try { sol.setTag('BOSS'); } catch (err) {} this.scene.add(sol.group); } else this.scene.add(sol.group);
             en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, maxHp: e.m || (boss ? 600 : 100), boss, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
             this.enemies.set(e.i, en);
           }
@@ -1502,10 +1707,10 @@
         if (me) { me.hp = this.P.hp; me.kills = this.P.kills; me.deaths = this.P.deaths; me.dead = this.P.dead; }
         for (const [id, p] of this.players) {
           if (id === 'H') {
-            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.P.crouch ? 1 : 0, h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead });
+            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead });
           } else {
             const st = (this.remoteState || {})[id];
-            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? 1 : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead });
+            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? Number(st.c) || 1 : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead });
           }
         }
         const es = [];
@@ -1519,7 +1724,7 @@
       } else if (this.netRole === 'client') {
         this.net.send({
           t: 'p', x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z),
-          a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.P.crouch ? 1 : 0, dd: this.P.dead
+          a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), dd: this.P.dead
         });
       }
     }
@@ -1538,6 +1743,8 @@
         e.s.die();
         const killerId = byId || this.myId;
         this.score += 100 + (this.wave * 10);
+        const coinGain = e.boss ? 120 : (3 + Math.floor(this.wave / 2));
+        this.addCoins(coinGain, true);
         if ($('scoreNum')) $('scoreNum').textContent = this.score;
         if (this.score > this.profile.bestScore) this.profile.bestScore = this.score;
         if (killerId === this.myId) {
@@ -1548,7 +1755,7 @@
           this.saveSettings();
           this.showKillMark();
           this.audio.kill();
-          this.pushFeed('적 처치' + (part === 'head' ? ' · 헤드샷' : ''), 'kill');
+          this.pushFeed('적 처치' + (part === 'head' ? ' · 헤드샷' : '') + ' · 🪙 +' + coinGain, 'kill');
         } else {
           const p = this.players.get(killerId);
           if (p) p.kills++;
@@ -1627,6 +1834,7 @@
         this.P.pos.set(s.x, s.y + 0.02, s.z); this.P.vel.set(0, 0, 0);
         this.P.dead = false; this.P.hp = 100; this.P.yaw = yaw;
         this.P.eye = 1.65; this.camera.rotation.z = 0;
+        this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0; this.syncStanceUI();
         clearTimeout(this._hurtT);
         $('hurt').style.opacity = 0;
         $('dmgdir').innerHTML = '';
@@ -1641,6 +1849,7 @@
       if (this.P.dead) return;
       this.P.dead = true;
       this.P.hp = 0;
+      this.P.slide.t = 0;
       this.input.ads = false;
       $('btnAds').classList.remove('on');
       this.audio.hurt();
@@ -1732,7 +1941,7 @@
       /* ads + sprint + stamina */
       const wantAds = this.input.ads && !P.reloading && !P.dead;
       P.ads = wantAds;
-      const wantSprint = (P.sprint || !!keys['ShiftLeft']) && mag > 0.15 && !P.ads && !P.crouch && !P.reloading && P.stamina > 0;
+      const wantSprint = (P.sprint || !!keys['ShiftLeft']) && mag > 0.15 && !P.ads && !P.crouch && !P.prone && !P.reloading && P.stamina > 0;
       if (P.stamina <= 0 && P.sprint) {
         P.sprint = false;
         if ($('btnSprint')) $('btnSprint').classList.remove('on');
@@ -1764,14 +1973,26 @@
       if (wantSprint) speed = 4.9 + (P.stamina / 100) * 2.8;
       if (P.ads) speed = 2.9 - walkFatigue * 0.4;
       if (P.crouch) speed = 2.2 - walkFatigue * 0.3;
+      if (P.prone) speed = 1.15 - walkFatigue * 0.2;
       const moveX = (ix * Math.cos(P.yaw) + iz * Math.sin(P.yaw));
       const moveZ = (-ix * Math.sin(P.yaw) + iz * Math.cos(P.yaw));
       // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw); iz=-1 is forward
-      const tx = moveX * speed;
-      const tz = moveZ * speed;
+      let tx = moveX * speed;
+      let tz = moveZ * speed;
+      let accel = P.onGround ? 14 : 3.5;
 
-      P.vel.x = damp(P.vel.x, tx, P.onGround ? 14 : 3.5, dt);
-      P.vel.z = damp(P.vel.z, tz, P.onGround ? 14 : 3.5, dt);
+      /* 슬라이드 — 정해진 방향으로 빠르게 미끄러지며 감속 */
+      if (P.slide.t > 0) {
+        P.slide.t = Math.max(0, P.slide.t - dt);
+        const k = P.slide.t / 0.68;
+        const slideSpd = 3.0 + 6.2 * k * k;
+        tx = P.slide.dx * slideSpd;
+        tz = P.slide.dz * slideSpd;
+        accel = 7;
+      }
+
+      P.vel.x = damp(P.vel.x, tx, accel, dt);
+      P.vel.z = damp(P.vel.z, tz, accel, dt);
 
       if (this.input.jump || keys['Space']) { this.tryJump(); this.input.jump = false; }
       if (keys['ControlLeft'] || keys['KeyC']) { if (!this._crouchHeld) { this.toggleCrouch(); this._crouchHeld = true; } }
@@ -1781,7 +2002,7 @@
       this.moveWithCollision(dt);
 
       /* eye height + camera */
-      const eyeTarget = P.crouch ? 1.06 : 1.62;
+      const eyeTarget = P.slide.t > 0 ? 0.92 : P.prone ? 0.52 : P.crouch ? 1.06 : 1.62;
       P.eye = damp(P.eye, eyeTarget, 14, dt);
       this.applyCamera(dt);
 
@@ -1792,6 +2013,8 @@
 
       if (P.reloading) {
         P.reloadT -= dt;
+        const prog = 1 - Math.max(0, P.reloadT) / WPN.reload;
+        if (!this._magDropped && prog >= 0.17) { this._magDropped = true; this.dropMagazine(); }
         if (P.reloadT <= 0) {
           if (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox') {
             P.ammo = WPN.mag;
@@ -1921,6 +2144,7 @@
       this.audio.shot();
       const tiredPre = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
       this.vm.shoot(1 + tiredPre * 0.7);
+      this.ejectShell();
       if (this.netRole === 'host') this.net.broadcast({ t: 'fire', i: 'H' });
       else if (this.netRole === 'client') this.net.send({ t: 'fire', i: this.myId });
       this.updateAmmo();
@@ -2003,7 +2227,15 @@
           }
         }
       } else if (wHits.length) {
-        this.addEffect(this.sparkBurst(wPoint, wHits[0].face ? wHits[0].face.normal : V3(0, 1, 0)));
+        let hitN = V3(0, 1, 0);
+        if (wHits[0].face) {
+          hitN = wHits[0].face.normal.clone();
+          if (wHits[0].object && wHits[0].object.matrixWorld) hitN.transformDirection(wHits[0].object.matrixWorld);
+          if (hitN.lengthSq() < 0.0001) hitN.set(0, 1, 0);
+          hitN.normalize();
+        }
+        this.addEffect(this.sparkBurst(wPoint, hitN));
+        this.addImpact(wPoint, hitN);
       }
 
       if (P.ammo === 0 && (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox' || P.reserve > 0)) this.reload();
@@ -2016,6 +2248,7 @@
       if (this.mode !== 'solo' && this.mode !== 'coop' && this.mode !== 'sandbox' && P.reserve <= 0) return;
       P.reloading = true;
       P.reloadT = WPN.reload;
+      this._magDropped = false;
       this.vm.reload();
       this.audio.reload();
       $('ammoBox').classList.add('reloading');
@@ -2207,7 +2440,11 @@
           r.s.group.rotation.y = r.yaw;
           const d = r.pos.distanceTo(r.target);
           r.s.animate(dt, Math.min(4.5, d * 11), true);
-          if (r.crouch) r.s.group.position.y = r.pos.y - 0.02;
+          /* 앉기·엎드리기 자세를 원격 캐릭터에도 반영 */
+          const hipsY = r.prone ? 0.34 : r.crouch ? 0.62 : 0.92;
+          r.s.hips.position.y = hipsY + Math.abs(Math.cos(r.s.phase * 2.2)) * 0.02 * Math.min(1, d * 11 / 4.2);
+          if (r.prone) r.s.group.rotation.x = -0.35;
+          else if (!r.dead) r.s.group.rotation.x = 0;
         } else {
           r.s.animate(dt, 0, false);
         }
@@ -2252,11 +2489,11 @@
     }
 
     updateMedkits(dt) {
-      if (this.wave > 0) {
+      if (this.wave > 0 || this.mode === 'sandbox') {
         this.medkitSpawnT -= dt;
         if (this.medkitSpawnT <= 0) {
-          this.medkitSpawnT = U.rand(9.0, 14.0);
-          if (this.medkits.length < 3) this.spawnMedkit();
+          this.medkitSpawnT = U.rand(3.5, 6.5);
+          if (this.medkits.length < 6) this.spawnMedkit();
         }
       }
       for (let i = this.medkits.length - 1; i >= 0; i--) {
@@ -2294,6 +2531,94 @@
           this.medkits.splice(i, 1);
         }
       }
+    }
+
+    /* ============================================================
+       떨어지는 탄피 · 탄창 · 탄흔
+       ============================================================ */
+    ejectShell() {
+      const cam = this.camera;
+      const right = V3(1, 0, 0).applyQuaternion(cam.quaternion);
+      const up = V3(0, 1, 0).applyQuaternion(cam.quaternion);
+      const fwd = V3(0, 0, -1).applyQuaternion(cam.quaternion);
+      const p = cam.position.clone().addScaledVector(right, 0.24).addScaledVector(up, -0.03).addScaledVector(fwd, 0.42);
+      if (!this._shellGeo) {
+        this._shellGeo = new THREE.CylinderGeometry(0.0075, 0.0075, 0.028, 6);
+        this._shellMat = new THREE.MeshBasicMaterial({ color: 0xd9b25a });
+      }
+      const m = new THREE.Mesh(this._shellGeo, this._shellMat);
+      m.position.copy(p);
+      const rY = U.rand(0, 6.28);
+      m.rotation.set(Math.PI / 2, rY, 0);
+      this.scene.add(m);
+      const v = V3(
+        right.x * U.rand(1.7, 2.7) + up.x * U.rand(0.9, 1.7) + fwd.x * U.rand(0.2, 0.6),
+        right.y * U.rand(1.7, 2.7) + up.y * U.rand(0.9, 1.7) + fwd.y * U.rand(0.2, 0.6),
+        right.z * U.rand(1.7, 2.7) + up.z * U.rand(0.9, 1.7) + fwd.z * U.rand(0.2, 0.6)
+      );
+      this.shellsW.push({ m, v, life: 5.0, floor: false, flat: [Math.PI / 2, rY, 0] });
+      while (this.shellsW.length > 40) { const o = this.shellsW.shift(); this.scene.remove(o.m); }
+    }
+
+    dropMagazine() {
+      const cam = this.camera;
+      const right = V3(1, 0, 0).applyQuaternion(cam.quaternion);
+      const up = V3(0, 1, 0).applyQuaternion(cam.quaternion);
+      const fwd = V3(0, 0, -1).applyQuaternion(cam.quaternion);
+      const p = cam.position.clone().addScaledVector(fwd, 0.5).addScaledVector(right, 0.04).addScaledVector(up, -0.22);
+      if (!this._magGeo) {
+        this._magGeo = new THREE.BoxGeometry(0.05, 0.17, 0.08);
+        this._magMat = new THREE.MeshLambertMaterial({ color: 0x2e333a });
+      }
+      const m = new THREE.Mesh(this._magGeo, this._magMat);
+      m.position.copy(p);
+      const rY = U.rand(0, 6.28);
+      m.rotation.set(0, rY, Math.PI / 2);
+      this.scene.add(m);
+      const v = fwd.clone().multiplyScalar(0.55).addScaledVector(right, -0.5).addScaledVector(up, -0.5);
+      this.magDrops.push({ m, v, life: 6.0, floor: false, flat: [0, rY, Math.PI / 2] });
+      while (this.magDrops.length > 5) { const o = this.magDrops.shift(); this.scene.remove(o.m); }
+    }
+
+    addImpact(point, normal) {
+      if (!this._decalGeo) {
+        this._decalGeo = new THREE.PlaneGeometry(0.1, 0.1);
+        this._decalMat = new THREE.MeshBasicMaterial({
+          map: U.tex.hole(), transparent: true, depthWrite: false, opacity: 0.92,
+          polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+        });
+      }
+      const m = new THREE.Mesh(this._decalGeo, this._decalMat);
+      m.position.copy(point).addScaledVector(normal, 0.015);
+      m.lookAt(point.clone().add(normal));
+      m.renderOrder = 2;
+      this.scene.add(m);
+      this.decals.push(m);
+      while (this.decals.length > 60) { const o = this.decals.shift(); this.scene.remove(o); }
+    }
+
+    _updateDropList(list, dt) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const d = list[i], m = d.m;
+        if (!d.floor) {
+          d.v.y -= 12 * dt;
+          m.position.addScaledVector(d.v, dt);
+          m.rotation.x += dt * 14;
+          m.rotation.z += dt * 9;
+          const top = this.surfaceBelow(m.position.x, m.position.y, m.position.z);
+          if (m.position.y <= top + 0.012) {
+            m.position.y = top + 0.012;
+            d.floor = true;
+            if (d.flat) m.rotation.set(d.flat[0], d.flat[1], d.flat[2]);
+          }
+        }
+        d.life -= dt;
+        if (d.life <= 0) { this.scene.remove(m); list.splice(i, 1); }
+      }
+    }
+    updateDrops(dt) {
+      this._updateDropList(this.shellsW, dt);
+      this._updateDropList(this.magDrops, dt);
     }
 
     /* ============================================================
@@ -2543,6 +2868,7 @@
       this.updateWaves(dt);
       this.updateMedkits(dt);
       this.updateEffects(dt);
+      this.updateDrops(dt);
       this.onSnapshotTick(dt);
       this.vm.update(dt, Math.min(1, Math.hypot(this.P.vel.x, this.P.vel.z) / 4.0), this.mouseDX || 0, this.mouseDY || 0);
       this.mouseDX = 0; this.mouseDY = 0;

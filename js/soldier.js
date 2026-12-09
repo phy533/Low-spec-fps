@@ -173,8 +173,9 @@
 
       const hbBg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x101418, transparent: true, opacity: 0.8, depthTest: false }));
       hbBg.scale.set(0.72, 0.075, 1); hbBg.position.set(0, 1.98, 0); root.add(hbBg);
+      this.hpW = 0.7;
       this.hpBar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff5a4a, transparent: true, depthTest: false }));
-      this.hpBar.scale.set(0.7, 0.05, 1); this.hpBar.position.set(0, 1.98, 0.001); root.add(this.hpBar);
+      this.hpBar.scale.set(this.hpW, 0.05, 1); this.hpBar.position.set(0, 1.98, 0.001); root.add(this.hpBar);
       this.hpBar.visible = false; hbBg.visible = false;
       this.hpBg = hbBg;
 
@@ -221,11 +222,21 @@
 
     setHP(hp, maxHp) {
       const f = U.clamp(hp / (maxHp || 100), 0, 1);
+      const w = this.hpW || 0.7;
       this.hpBar.material.color.setHex(f > 0.6 ? 0x65e08a : f > 0.3 ? 0xffc247 : 0xff5a4a);
-      this.hpBar.scale.x = 0.7 * f;
-      this.hpBar.position.x = -0.35 * (1 - f);
+      this.hpBar.scale.x = w * f;
+      this.hpBar.position.x = -(w / 2) * (1 - f);
       this.hpBar.visible = f < 0.999;
       this.hpBg.visible = this.hpBar.visible;
+    }
+
+    /* 보스 등 표식 — 이름표를 붙이고 머리 위로 올린다 (없으면 웨이브 시작이 예외로 멈춘다) */
+    setTag(text, color) {
+      const label = (text === undefined || text === null || text === '') ? 'BOSS' : String(text);
+      this.setName(label, color || '#ffc247');
+      this.tag.position.set(0, 2.06, 0);
+      this.tag.visible = true;
+      return this;
     }
 
     setAim(aiming) { this.aiming = aiming; }

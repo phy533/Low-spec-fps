@@ -357,21 +357,7 @@
         const old = this.shells.shift();
         this.scene.remove(old);
       }
-      this.gun.updateMatrixWorld(true);
-      const m = new THREE.Mesh(this.shellGeo, this.shellMat);
-      const pos = new THREE.Vector3(0.030, 0.024, -0.215);
-      this.gun.localToWorld(pos);
-      m.position.copy(pos);
-      const q = new THREE.Quaternion();
-      this.gun.getWorldQuaternion(q);
-      m.quaternion.copy(q);
-      m.rotateX(Math.PI / 2);
-      const vel = new THREE.Vector3(U.rand(0.85, 1.35), U.rand(0.55, 1.0), U.rand(0.18, 0.48));
-      vel.applyQuaternion(q);
-      m.userData.v = vel;
-      m.userData.life = 0.75;
-      this.scene.add(m);
-      this.shells.push(m);
+      /* 탄피는 게임 세계 좌표로 떨어뜨린다 (game.js ejectShell) — 뷰모델 안에서는 만들지 않는다 */
     }
 
     update(dt, moving, swayDX, swayDY) {

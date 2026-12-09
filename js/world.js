@@ -240,6 +240,40 @@
       return g;
     }
 
+    /* 문 — 경첩에 매달린 금속 문짝. 열린 각도로 세워 두고 충돌체는 넣지 않아 출입이 막히지 않는다 */
+    door(x, z, axis, leafW, ry) {
+      const h = 2.3;
+      const mat = new THREE.MeshLambertMaterial({ map: U.tex.metal(), color: 0x7d858c });
+      const edge = U.flat(0x3d4348);
+      const g = new THREE.Group();
+      const leaf = axis === 'x'
+        ? new THREE.Mesh(new THREE.BoxGeometry(leafW, h, 0.055), mat)
+        : new THREE.Mesh(new THREE.BoxGeometry(0.055, h, leafW), mat);
+      if (axis === 'x') leaf.position.set(leafW / 2, h / 2, 0);
+      else leaf.position.set(0, h / 2, leafW / 2);
+      g.add(leaf);
+      // 문짝 테두리 + 손잡이
+      const rim = axis === 'x'
+        ? new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.06, 0.075), edge)
+        : new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.06, leafW), edge);
+      rim.position.set(axis === 'x' ? leafW / 2 : 0, 0.03, axis === 'x' ? 0 : leafW / 2);
+      g.add(rim);
+      const knob = axis === 'x'
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.09), U.flat(0xcfd6dc))
+        : new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.05), U.flat(0xcfd6dc));
+      knob.position.set(
+        axis === 'x' ? leafW - 0.12 : 0.06,
+        1.05,
+        axis === 'x' ? 0.06 : leafW - 0.12
+      );
+      g.add(knob);
+      g.position.set(x, 0, z);
+      g.rotation.y = ry || 0;
+      this.scene.add(g);
+      g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
+      return g;
+    }
+
     /* ============================================================
        BUILD
        ============================================================ */
@@ -405,11 +439,8 @@
       this.wallSeg(x0, z0, x1, z0, 0, H, matF, t);
       this.wallSeg(x1, z0, x1, z1, 0, H, matF, t);
 
-      /* second floor slab with the stair opening */
-      const hole = o.door === 'south'
-        ? { x0: x0 + 0.5, x1: x0 + 3.6, z0: z1 - 9.4, z1: z1 - 5.6 }
-        : { x0: x0 + 5.0, x1: x0 + 8.2, z0: z1 - 3.4, z1: z1 - 0.5 };
-      this.slab(x0, x1, z0, z1, fh, 0.26, hole);
+      /* second floor slab — 내부 계단을 없앴으므로 구멍 없이 통짜로 깐다 */
+      this.slab(x0, x1, z0, z1, fh, 0.26, null);
 
       /* roof slab */
       this.box(x1 - x0, 0.3, z1 - z0, (x0 + x1) / 2, H, (z0 + z1) / 2,
@@ -449,13 +480,16 @@
       const midX = (x0 + x1) / 2 + 1.5;
       this.box(0.24, fh, (z1 - z0) * 0.5, midX, fh / 2, z0 + (z1 - z0) * 0.28, this.texMat('concreteDark', 1, 1));
 
-      /* interior stair up through the slab opening */
+      /* 입구 문 — 양문을 활짝 열어 둔다 (출입 그대로 가능) */
+      const halfW = doorW / 2 - 0.02;
       if (o.door === 'south') {
-        this.stairs(x0 + 2.2, z1 - 1.4, 0, -1, 10, 0.32, 0.62, 2.0, 'metal');
-        this.railing(x0 + 1.2, z1 - 1.4, x0 + 1.2, z1 - 7.8, 0.15, 0.95);
+        const ddx = (x0 + x1) / 2 - 3.0;
+        this.door(ddx - doorW / 2, z1, 'x', halfW, 1.25);
+        this.door(ddx + doorW / 2, z1, 'x', halfW, Math.PI - 1.25);
       } else {
-        this.stairs(x0 + 1.6, z1 - 2.2, 1, 0, 10, 0.32, 0.62, 2.0, 'metal');
-        this.railing(x0 + 1.6, z1 - 1.2, x0 + 7.8, z1 - 1.2, 0.15, 0.95);
+        const ddz = (z0 + z1) / 2 + 2.0;
+        this.door(x0, ddz - doorW / 2, 'z', halfW, -1.25);
+        this.door(x0, ddz + doorW / 2, 'z', halfW, -Math.PI + 1.25);
       }
 
       /* external concrete stair up to the roof */
