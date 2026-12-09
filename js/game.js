@@ -589,7 +589,7 @@
     }
     updateMenuProfile() {
       const btn = $('btnMenuAcct');
-      if (btn) btn.textContent = this.cloud && this.cloud.on ? ('@' + this.cloud.username) : (this.settings.name || '플레이어');
+      if (btn) btn.textContent = this.cloud && this.cloud.on ? ('계정 · @' + this.cloud.username) : '계정 · 로그인';
       if ($('lbNick')) $('lbNick').textContent = this.settings.name || '플레이어';
       const st = $('acctStats');
       if (st) st.innerHTML = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬 · ${coinHTML(this.coins())}`;
@@ -764,7 +764,7 @@
         if ($('acctWave')) $('acctWave').textContent = Math.max(0, Math.floor(Number(this.profile.bestWave) || 0));
       }
       const btn = $('btnMenuAcct');
-      if (btn) btn.textContent = on ? ('@' + this.cloud.username) : (this.settings.name || '플레이어');
+      if (btn) btn.textContent = on ? ('계정 · @' + this.cloud.username) : '계정 · 로그인';
       this.syncMailDot();
     }
     openAccount() {

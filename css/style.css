@@ -38,7 +38,7 @@ input,select{font-family:inherit}
   background:radial-gradient(70% 60% at 32% 50%,rgba(255,194,71,.07),transparent 70%)}
 .menu-top-right{position:absolute;top:calc(12px + var(--safeT));right:calc(14px + var(--safeR));display:flex;align-items:center;gap:8px;z-index:3}
 .menu-bottom-right{position:absolute;bottom:calc(12px + var(--safeB));right:calc(14px + var(--safeR));z-index:3}
-.menu-acct-pill{display:inline-block;font-family:var(--mono);font-size:10.5px;color:#cbd5e1;background:rgba(8,10,14,.65);border:1px solid rgba(255,255,255,.16);padding:5px 10px;border-radius:3px;letter-spacing:.04em}
+.menu-acct-pill{display:inline-block;max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:10.5px;color:#cbd5e1;background:rgba(8,10,14,.65);border:1px solid rgba(255,255,255,.16);padding:5px 10px;border-radius:3px;letter-spacing:.04em}
 .coin-chip{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:700;color:#ffd465;background:rgba(8,10,14,.65);border:1px solid rgba(255,194,71,.45);padding:5px 10px;border-radius:3px;letter-spacing:.06em;transition:transform .18s ease,box-shadow .18s ease}
 .coin-chip.gain{transform:scale(1.12);box-shadow:0 0 12px rgba(255,194,71,.55)}
 /* 🪙 크리스마스 코인 (인라인 SVG) */
