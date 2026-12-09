@@ -276,11 +276,12 @@
       const g = new THREE.Group();
       const b = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.6, 6.1), mat);
       b.position.y = 1.3; g.add(b);
-      /* 앞뒤 골조만 남기고 rib는 텍스처로 대신한다 */
-      const frame = U.flat(0x2c3136);
-      [-3.02, 3.02].forEach((zz) => {
-        const f = new THREE.Mesh(new THREE.BoxGeometry(2.56, 2.66, 0.12), frame);
-        f.position.set(0, 1.3, zz); g.add(f);
+      /* 모서리 기둥 4개만 (앞뒤 판을 깔면 통짜로 검게 보임) */
+      const frame = U.flat(0x3b4247);
+      const postG = new THREE.BoxGeometry(0.14, 2.6, 0.14);
+      [[-1.24, -3.0], [1.24, -3.0], [-1.24, 3.0], [1.24, 3.0]].forEach((p) => {
+        const f = new THREE.Mesh(postG, frame);
+        f.position.set(p[0], 1.3, p[1]); g.add(f);
       });
       g.position.set(x, 0, z); g.rotation.y = ry || 0;
       this.scene.add(g); g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
