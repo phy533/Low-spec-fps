@@ -7,6 +7,10 @@
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const clamp = U.clamp, lerp = U.lerp, damp = U.damp;
 
+  const MAXHP = 150;          // 플레이어 최대 체력
+  const REVIVE_TIME = 6.0;    // 협동 부활 — 6초간 계속 누르기
+  const REVIVE_HP = 75;       // 부활 시 체력 (최대의 절반)
+  const REVIVE_RANGE = 2.6;   // 살리기 버튼이 뜨는 거리
   const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.95, body: 34, head: 100, limb: 18 };
   const LEAN_ANGLE = 0.61;   // ≈ 35°
   const ROOM_CHARS = '0123456789';
@@ -160,7 +164,7 @@
         pos: V3(0, 0, 20), vel: V3(0, 0, 0), yaw: 0, pitch: 0,
         crouch: false, prone: false, slide: { t: 0, dx: 0, dz: 0 },
         lean: 0, leanA: 0,
-        sprint: false, stamina: 100, onGround: true, hp: 100, ammo: WPN.mag, reserve: WPN.reserve,
+        sprint: false, stamina: 100, onGround: true, hp: MAXHP, ammo: WPN.mag, reserve: WPN.reserve,
         reloadT: 0, reloading: false, dead: false, respawnT: 0, eye: 1.62,
         kills: 0, deaths: 0, name: this.settings.name
       };
@@ -168,6 +172,8 @@
       this.pantT = 0;
 
       this.input = { f: 0, b: 0, l: 0, r: 0, fire: false, ads: false, jump: false, crouch: false, sprint: false, jumpHeld: false, crouchHeld: false };
+      this.revive = { id: null, t: 0 };
+      this.reviveHolding = false;
       this.stick = { active: false, id: -1, x: 0, y: 0, cx: 0, cy: 0 };
       this.look = { id: -1, lx: 0, ly: 0, active: false };
       this.lookInputT = 9;
@@ -688,7 +694,7 @@
       go('devMap', () => this.devToggleMap());
       go('devGod', () => {
         this.devOpts.god = !this.devOpts.god;
-        if (this.devOpts.god) this.P.hp = 100;
+        if (this.devOpts.god) this.P.hp = MAXHP;
         this.syncDevUI();
       });
       go('devInf', () => {
@@ -770,6 +776,22 @@
         });
       }
       go('menuFsBtn', () => this.toggleFullscreen());
+      /* ✚ 협동 부활 — 6초간 계속 누르고 있어야 한다 */
+      const rvBtn = $('btnRevive');
+      if (rvBtn) {
+        const rvStart = (e) => {
+          if (e && e.cancelable) e.preventDefault();
+          if (this.state !== 'playing' || this.P.dead) return;
+          this.reviveHolding = true;
+        };
+        const rvEnd = () => { this.reviveHolding = false; };
+        rvBtn.addEventListener('touchstart', rvStart, { passive: false });
+        rvBtn.addEventListener('touchend', rvEnd);
+        rvBtn.addEventListener('touchcancel', rvEnd);
+        rvBtn.addEventListener('mousedown', rvStart);
+        rvBtn.addEventListener('mouseleave', rvEnd);
+        window.addEventListener('mouseup', rvEnd);
+      }
       $('menu').addEventListener('pointerdown', (e) => {
         if (e.target && e.target.id === 'menuFsBtn') return;
         this.enterFullscreen();
@@ -1098,6 +1120,7 @@
           else if (this.state === 'paused') this.resume();
         }
         if (e.code === 'KeyR' && this.state === 'playing') this.reload();
+        if (e.code === 'KeyF' && this.state === 'playing') this.reviveHolding = true;
         if (this.state === 'playing') {
           if (e.code === 'KeyZ' && !this._proneKHeld) { this._proneKHeld = true; this.toggleProne(); }
           if (e.code === 'KeyQ' && !this._leanKL) { this._leanKL = true; this.leanKeyL = true; this.updateLeanTarget(); this.syncLeanUI(); }
@@ -1108,6 +1131,7 @@
       });
       window.addEventListener('keyup', (e) => {
         this.keys[e.code] = false;
+        if (e.code === 'KeyF') this.reviveHolding = false;
         if (e.code === 'KeyZ') this._proneKHeld = false;
         if (e.code === 'KeyQ') { this._leanKL = false; this.leanKeyL = false; this.updateLeanTarget(); this.syncLeanUI(); }
         if (e.code === 'KeyE') { this._leanKR = false; this.leanKeyR = false; this.updateLeanTarget(); this.syncLeanUI(); }
@@ -1801,7 +1825,7 @@
     onHostReady(code) {
       this.myId = 'H';
       this.players.clear();
-      this.players.set('H', { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
+      this.players.set('H', { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
       if ($('roomCode')) $('roomCode').textContent = code;
       if ($('lobbyMode')) $('lobbyMode').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격' : '협동 웨이브 · 같이 방어';
       const st = $('mpStatus');
@@ -2067,14 +2091,14 @@
         $('waveNum').textContent = this.wave;
         this.pushFeed('WAVE ' + this.wave + ' 설정', 'wave');
       } else if (cmd === 'hp' && !isNaN(arg)) {
-        this.P.hp = clamp(arg, 1, 100);
+        this.P.hp = clamp(arg, 1, MAXHP);
         this.pushFeed('체력 ' + Math.round(this.P.hp), 'wave');
       } else if ((cmd === 'stam' || cmd === 'stamina') && !isNaN(arg)) {
         this.P.stamina = clamp(arg, 0, 100);
         this.pushFeed('기력 ' + Math.round(this.P.stamina), 'wave');
       } else if (cmd === 'god') {
         this.devOpts.god = !this.devOpts.god;
-        if (this.devOpts.god) this.P.hp = 100;
+        if (this.devOpts.god) this.P.hp = MAXHP;
         this.syncDevUI();
       } else if (cmd === 'ammo') {
         this.devOpts.infAmmo = !this.devOpts.infAmmo;
@@ -2111,7 +2135,7 @@
       this.myId = 'H';
       this.resetDevOpts();
       this.players.clear();
-      this.players.set('H', { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
+      this.players.set('H', { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
       this.beginMatch(true);
     }
 
@@ -2128,7 +2152,7 @@
       if ($('waveNum')) $('waveNum').textContent = '준비';
       this.syncHurtBorder();
       this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
-      this.P.hp = 100; this.P.stamina = 100; this.P.sprint = false;
+      this.P.hp = MAXHP; this.P.stamina = 100; this.P.sprint = false;
       this.stamDelay = 0; this.pantT = 0;
       if ($('btnSprint')) $('btnSprint').classList.remove('on');
       this.P.dead = false; this.P.respawnT = 0;
@@ -2182,9 +2206,9 @@
         if (this.isAuthority) {
           this.wave = 0;
           this.waveQueue = [];
-          this.waveBreak = 10.0;
-          $('enemyLeft').textContent = '준비 10초';
-          this.showWaveBanner('전투 준비 10초');
+          this.waveBreak = 15.0;
+          $('enemyLeft').textContent = '준비 15초';
+          this.showWaveBanner('전투 준비 15초');
         }
       }
       if (this.mode === 'coop' && this.netRole === 'client') {
@@ -2455,7 +2479,7 @@
       for (const e of this.enemies.values()) if (e.alive) alive++;
       if (!this.waveQueue.length && alive === 0) {
         if (!this.waveBreak) {
-          this.waveBreak = 10.0;
+          this.waveBreak = 15.0;
           if (this.wave > 0) {
             /* 코인은 아직 표시만 한다 — 획득(지급) 비활성 */
             this.pushFeed('웨이브 ' + this.wave + ' 클리어!', 'wave');
@@ -2570,7 +2594,7 @@
       switch (msg.t) {
         case 'hello': {
           const name = (msg.n || '플레이어').toString().slice(0, 12);
-          this.players.set(from, { name, hp: 100, kills: 0, deaths: 0, dead: false });
+          this.players.set(from, { name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
           this.net.sendTo(from, {
             t: 'welcome', i: from, m: this.mode, mapId: this.mapId,
             p: [...this.players.entries()].map(([i, p]) => ({ i, n: p.name }))
@@ -2632,6 +2656,7 @@
           break;
         }
         case 'chat': break;
+        case 'revive': this.hostRevive(from, msg.i); break;
       }
     }
 
@@ -2646,8 +2671,8 @@
             this.loadMap(msg.mapId, false);
           }
           this.players.clear();
-          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: 100, kills: 0, deaths: 0, dead: false }));
-          if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
+          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false }));
+          if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
           $('lobbyMode').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격' : '협동 웨이브 · 같이 방어';
           this.updateLobbyList();
           break;
@@ -2658,7 +2683,7 @@
             this.loadMap(msg.mapId, false);
           }
           this.players.clear();
-          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: 100, kills: 0, deaths: 0, dead: false }));
+          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false }));
           this.updateLobbyList();
           break;
         case 'go':
@@ -2693,7 +2718,7 @@
           if (msg.i === this.myId) {
             this.P.pos.set(msg.x, msg.y, msg.z);
             this.P.vel.set(0, 0, 0);
-            this.P.dead = false; this.P.hp = 100;
+            this.P.dead = false; this.P.hp = MAXHP;
             this.P.yaw = msg.a !== undefined ? msg.a : this.P.yaw;
             this.P.eye = 1.65; this.camera.rotation.z = 0;
             this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
@@ -2710,11 +2735,12 @@
             const r = this.remotes.get(msg.i);
             if (r) {
               r.pos.set(msg.x, msg.y, msg.z); r.target.copy(r.pos);
-              r.dead = false; r.s.group.position.copy(r.pos); r.s.respawn(); r.s.setHP(100);
+              r.dead = false; r.s.group.position.copy(r.pos); r.s.respawn(); r.s.setHP(MAXHP, MAXHP);
             }
           }
           break;
         case 'feed': this.pushFeed(msg.x || '', msg.k || ''); break;
+        case 'reviveFail': this.toast('너무 멀어 · 쓰러진 팀원 바로 옆에서 눌러 줘', 2200); break;
         case 'over': if (this.state === 'playing' || this.state === 'paused') this.gameOver(); break;
         case 'score': this.updateScoreboard(msg.p || []); break;
         case 'left': {
@@ -2785,7 +2811,7 @@
       r.prone = stance === 2;
       if (dead && !r.dead) { r.dead = true; r.s.die(); }
       if (!dead && r.dead) { r.dead = false; r.pos.copy(r.target); r.s.group.position.copy(r.pos); r.s.respawn(); }
-      if (hp !== undefined) r.s.setHP(hp);
+      if (hp !== undefined) r.s.setHP(hp, MAXHP);
     }
 
     applySnapshot(msg) {
@@ -2804,7 +2830,7 @@
       }
       (msg.p || []).forEach(p => {
         let rec = this.players.get(p.i);
-        if (!rec) { rec = { name: p.n || '플레이어', hp: 100, kills: 0, deaths: 0, dead: false }; this.players.set(p.i, rec); }
+        if (!rec) { rec = { name: p.n || '플레이어', hp: MAXHP, kills: 0, deaths: 0, dead: false }; this.players.set(p.i, rec); }
         rec.name = p.n || rec.name;
         rec.kills = p.k ?? rec.kills;
         rec.deaths = p.d ?? rec.deaths;
@@ -2976,12 +3002,12 @@
       const p = this.players.get(id);
       if (!p) return;
       const s = this.world.randomSpawn(4, this.P.pos);
-      p.dead = false; p.hp = 100;
+      p.dead = false; p.hp = MAXHP;
       const yaw = Math.atan2(-(0 - s.x), -(0 - s.z));
       this.net.broadcast({ t: 'spawn', i: id, x: s.x, y: s.y + 0.02, z: s.z, a: yaw });
       if (id === 'H') {
         this.P.pos.set(s.x, s.y + 0.02, s.z); this.P.vel.set(0, 0, 0);
-        this.P.dead = false; this.P.hp = 100; this.P.yaw = yaw;
+        this.P.dead = false; this.P.hp = MAXHP; this.P.yaw = yaw;
         this.P.eye = 1.65; this.camera.rotation.z = 0;
         this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
         this.P.lean = 0; this.P.leanA = 0; this.leanTap = 0;
@@ -2993,7 +3019,127 @@
         this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
         $('respawn').classList.add('hidden');
       }
-      this.net.broadcast({ t: 'hp', i: id, h: 100 });
+      this.net.broadcast({ t: 'hp', i: id, h: MAXHP });
+    }
+
+    /* ============================================================
+       ✚ 협동 부활 — 쓰러진 팀원 옆에서 6초간 계속 눌러 살린다
+       ============================================================ */
+    deadPosOf(id) {
+      if (id === this.myId) return { x: this.P.pos.x, y: this.P.pos.y, z: this.P.pos.z };
+      const st = this.remoteState && this.remoteState[id];
+      if (st) return { x: st.x, y: st.y, z: st.z };
+      const r = this.remotes.get(id);
+      if (r) return { x: r.pos.x, y: r.pos.y, z: r.pos.z };
+      return null;
+    }
+
+    /* 내 근처에 쓰러진 팀원이 있는지 (가장 가까운 한 명) */
+    nearestDowned() {
+      let best = null, bd = REVIVE_RANGE;
+      for (const [id, r] of this.remotes) {
+        if (!r.dead) continue;
+        const d = Math.hypot(r.pos.x - this.P.pos.x, r.pos.z - this.P.pos.z);
+        if (d < bd) { bd = d; best = { id, r, d }; }
+      }
+      return best;
+    }
+
+    updateRevive(dt) {
+      const box = $('reviveBox'), bar = $('rvBar'), btn = $('btnRevive');
+      const can = this.mode === 'coop' && this.state === 'playing' && !this.P.dead;
+      const tgt = can ? this.nearestDowned() : null;
+      if (!tgt) {
+        if (box) box.classList.add('hidden');
+        if (btn) btn.classList.remove('holding');
+        this.revive.id = null; this.revive.t = 0;
+        this.reviveHolding = false;
+        return;
+      }
+      if (box) box.classList.remove('hidden');
+      if (this.revive.id !== tgt.id) { this.revive.id = tgt.id; this.revive.t = 0; }
+      const nm = ((this.players.get(tgt.id) || {}).name) || tgt.r.name || '팀원';
+      if ($('rvName')) $('rvName').textContent = nm + ' 살리기';
+      if (this.reviveHolding) {
+        this.revive.t = Math.min(REVIVE_TIME, this.revive.t + dt);
+        if (btn) btn.classList.add('holding');
+        if (this.revive.t >= REVIVE_TIME) {
+          const id = tgt.id;
+          this.revive.t = 0; this.revive.id = null; this.reviveHolding = false;
+          if (btn) btn.classList.remove('holding');
+          if (bar) bar.style.width = '0%';
+          this.requestRevive(id);
+          return;
+        }
+      } else {
+        if (btn) btn.classList.remove('holding');
+        this.revive.t = Math.max(0, this.revive.t - dt * 2.5);   // 놓으면 빠르게 초기화
+      }
+      if (bar) bar.style.width = ((this.revive.t / REVIVE_TIME) * 100).toFixed(1) + '%';
+    }
+
+    requestRevive(id) {
+      if (this.netRole === 'host') { this.hostRevive(this.myId, id); return; }
+      this.net.send({ t: 'revive', i: id });
+    }
+
+    /* 호스트 판정 — 요청자가 아직 살아 있고 쓰러진 팀원 가까이 있는지 확인 후 부활 */
+    hostRevive(fromId, targetId) {
+      if (this.mode !== 'coop') return;
+      const target = this.players.get(targetId);
+      if (!target || !target.dead) return;
+      let fx = null, fz = null;
+      if (fromId === this.myId) { fx = this.P.pos.x; fz = this.P.pos.z; }
+      else {
+        const st = this.remoteState[fromId];
+        if (st) { fx = st.x; fz = st.z; }
+      }
+      if (fx === null) return;
+      const dp = this.deadPosOf(targetId);
+      if (!dp) return;
+      if (Math.hypot(fx - dp.x, fz - dp.z) > REVIVE_RANGE + 1.0) {
+        if (fromId !== this.myId) this.net.sendTo(fromId, { t: 'reviveFail' });
+        return;
+      }
+      this.revivePlayer(targetId, REVIVE_HP);
+    }
+
+    revivePlayer(id, hp) {
+      const p = this.players.get(id);
+      if (!p || !p.dead) return;
+      const dp = this.deadPosOf(id) || { x: this.P.pos.x, y: this.P.pos.y, z: this.P.pos.z };
+      const wantHp = clamp(hp || REVIVE_HP, 1, MAXHP);
+      p.dead = false; p.hp = wantHp;
+      this.net.broadcast({ t: 'spawn', i: id, x: r2(dp.x), y: r2(dp.y + 0.02), z: r2(dp.z), a: 0 });
+      this.net.broadcast({ t: 'hp', i: id, h: wantHp });
+      if (id === this.myId) {
+        this.P.pos.set(dp.x, dp.y + 0.02, dp.z);
+        this.P.vel.set(0, 0, 0);
+        this.P.dead = false; this.P.hp = wantHp;
+        this.P.eye = 1.65; this.camera.rotation.z = 0;
+        this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
+        this.P.lean = 0; this.P.leanA = 0; this.P.leanTap = 0;
+        this.syncStanceUI();
+        clearTimeout(this._hurtT);
+        $('hurt').style.opacity = 0;
+        $('dmgdir').innerHTML = '';
+        $('gl').classList.remove('dead-blur');
+        this.P.ammo = WPN.mag; this.P.reserve = WPN.reserve;
+        $('respawn').classList.add('hidden');
+        this.updateHP(); this.updateAmmo();
+      } else {
+        const r = this.remotes.get(id);
+        if (r) {
+          r.dead = false;
+          r.pos.set(dp.x, dp.y + 0.02, dp.z); r.target.copy(r.pos);
+          r.s.group.position.copy(r.pos); r.s.group.rotation.x = 0;
+          r.s.respawn(); r.s.setHP(wantHp, MAXHP);
+        }
+      }
+      const nm = id === this.myId ? this.P.name : (p.name || '팀원');
+      this.pushFeed('✚ ' + nm + ' 부활!', 'wave');
+      if (this.netRole === 'host') this.net.broadcast({ t: 'feed', x: '✚ ' + nm + ' 부활!', k: 'wave' });
+      this.audio.ui();
     }
 
     localDied() {
@@ -3017,7 +3163,7 @@
         $('respawn').classList.remove('hidden');
         $('respawnT').textContent = '대기';
         const sm = $('respawn').querySelector('small');
-        if (sm) sm.textContent = '웨이브 클리어 시 부활';
+        if (sm) sm.textContent = '팀원이 6초간 살려줄 수 있어';
         if (this.isAuthority) this.checkCoopWipe();
       } else {
         this.P.respawnT = 3.0;
@@ -3981,7 +4127,7 @@
           m.mesh.scale.setScalar(s);
         }
         // pickup check
-        const needHeal = m.kind === 'heal' && this.P.hp < 100;
+        const needHeal = m.kind === 'heal' && this.P.hp < MAXHP;
         const needStam = m.kind === 'stam' && this.P.stamina < 100;
         if (!this.P.dead && (needHeal || needStam)) {
           const dx = this.P.pos.x - m.mesh.position.x, dz = this.P.pos.z - m.mesh.position.z;
@@ -3990,7 +4136,7 @@
               this.P.stamina = Math.min(100, this.P.stamina + 35);
               this.pushFeed('에너지 드링크 획득! 기력 +35', 'wave');
             } else {
-              this.P.hp = Math.min(100, this.P.hp + 30);
+              this.P.hp = Math.min(MAXHP, this.P.hp + 30);
               this.syncHurtBorder();
               this.pushFeed('힐 템 획득! 체력 +30', 'wave');
             }
@@ -4477,7 +4623,7 @@
 
     hurtBase() {
       if (this.P.dead) return 0.72;
-      return this.P.hp < 75 ? clamp((75 - this.P.hp) / 75, 0, 1) * 0.68 : 0;
+      return this.P.hp < MAXHP * 0.5 ? clamp((MAXHP * 0.5 - this.P.hp) / (MAXHP * 0.5), 0, 1) * 0.68 : 0;
     }
 
     syncHurtBorder() {
@@ -4518,9 +4664,9 @@
     updateHP() {
       $('hpNum').textContent = Math.max(0, Math.round(this.P.hp));
       const f = $('hpFill');
-      f.style.width = Math.max(0, this.P.hp) + '%';
-      f.classList.toggle('low', this.P.hp <= 60 && this.P.hp > 30);
-      f.classList.toggle('crit', this.P.hp <= 30);
+      f.style.width = clamp((this.P.hp / MAXHP) * 100, 0, 100) + '%';
+      f.classList.toggle('low', this.P.hp <= MAXHP * 0.4 && this.P.hp > MAXHP * 0.2);
+      f.classList.toggle('crit', this.P.hp <= MAXHP * 0.2);
       if ($('stamNum')) $('stamNum').textContent = Math.max(0, Math.round(this.P.stamina));
       const sf = $('stamFill');
       if (sf) {
@@ -4543,7 +4689,7 @@
         if (id === this.myId) tr.className = 'me';
         tr.innerHTML = '<td>' + escapeHtml(p.name || '?') + (id === this.myId ? ' (나)' : '') + '</td>' +
           '<td>' + (p.kills || 0) + '</td><td>' + (p.deaths || 0) + '</td>' +
-          '<td>' + (id === this.myId ? Math.max(0, Math.round(this.P.hp)) : (p.dead ? 0 : (p.hp ?? 100))) + '</td>';
+          '<td>' + (id === this.myId ? Math.max(0, Math.round(this.P.hp)) : (p.dead ? 0 : (p.hp ?? MAXHP))) + '</td>';
         body.appendChild(tr);
       }
       $('sbFoot').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격 가능' :
@@ -4622,6 +4768,7 @@
       this.updateDrops(dt);
       this.updateSupplyDrops(dt);
       this.updateEnemyBullets(dt);
+      this.updateRevive(dt);
       this.onSnapshotTick(dt);
       this.world.updateSnow(dt, this.P.pos.x, this.P.pos.z);
       this.vm.update(dt, Math.min(1, Math.hypot(this.P.vel.x, this.P.vel.z) / 4.0), this.mouseDX || 0, this.mouseDY || 0);
@@ -4692,7 +4839,7 @@
       game,
       state: () => ({
         state: game.state, mode: game.mode, role: game.netRole, myId: game.myId,
-        hp: Math.round(game.P.hp), ammo: game.P.ammo, reserve: game.P.reserve,
+        hp: Math.round(game.P.hp), maxHp: MAXHP, ammo: game.P.ammo, reserve: game.P.reserve,
         ads: game.P.ads, pos: [r2(game.P.pos.x), r2(game.P.pos.y), r2(game.P.pos.z)],
         yaw: r2(game.P.yaw), pitch: r2(game.P.pitch), dead: game.P.dead,
         enemies: game.enemies.size, wave: game.wave, score: game.score,
@@ -4728,7 +4875,7 @@
       tick: (n, dt) => { n = n || 1; dt = dt || 0.05; for (let i = 0; i < n; i++) game.update(dt); game.render(); },
       lastShot: () => game.lastShot,
       enemies: () => [...game.enemies.values()].map(e => ({ id: e.id, hp: e.hp, alive: e.alive, pos: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)] })),
-      invuln: (on) => { game.P.hp = 100; }
+      invuln: (on) => { game.P.hp = MAXHP; }
     };
     window.__lsfReady = true;
   }

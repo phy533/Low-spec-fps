@@ -355,6 +355,20 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #respawn small{font-size:9px;letter-spacing:.14em;color:var(--dim)}
 #pickHint{position:absolute;left:50%;top:62%;transform:translateX(-50%);font-size:11px;color:var(--amber);opacity:0;transition:opacity .2s}
 
+/* ✚ 협동 팀원 살리기 (6초 홓드) */
+#reviveBox{position:absolute;left:50%;bottom:calc(152px + var(--safeB));transform:translateX(-50%);z-index:17;pointer-events:auto}
+#btnRevive{position:relative;display:flex;align-items:center;gap:8px;padding:8px 14px 11px;border-radius:8px;overflow:hidden;
+  background:rgba(8,14,18,.9);border:1px solid rgba(101,224,138,.55);color:#eafff2;
+  box-shadow:0 8px 20px rgba(0,0,0,.5);touch-action:none}
+#btnRevive .rv-ic{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:13px;
+  background:rgba(101,224,138,.16);border:1px solid rgba(101,224,138,.55);color:#9dffc0}
+#btnRevive .rv-t{text-align:left}
+#btnRevive .rv-t b{display:block;font-size:12.5px;letter-spacing:.06em;font-weight:800}
+#btnRevive .rv-t small{display:block;margin-top:1px;font-family:var(--mono);font-size:9px;color:#a9c9b6}
+#btnRevive i{position:absolute;left:0;bottom:0;height:3px;width:0;background:linear-gradient(90deg,#3fbf6d,#9dffb8);transition:width .06s linear}
+#btnRevive.holding{border-color:#65e08a;box-shadow:0 0 0 2px rgba(101,224,138,.3),0 8px 20px rgba(0,0,0,.5)}
+@media (max-height:430px){ #reviveBox{bottom:calc(122px + var(--safeB))} }
+
 /* ---------- touch ---------- */
 .menu-profile{margin-top:8px;font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.04em}
 .acct-box{margin:12px 0 6px;padding:10px 12px;background:rgba(10,12,16,.8);border:1px solid var(--line)}
