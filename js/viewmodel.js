@@ -532,7 +532,7 @@
       this.dot = sb ? this.snowDot : this.dotM4;
       this.reloadDur = sb ? (this.reloadDurSnow || 1.15) : (this.reloadDurM4 || 2.95);
       if (sb) {
-        this.poseHip = { x: 0.225, y: -0.235, z: -0.660, rx: -0.130, ry: 0.115, rz: -0.050 };
+        this.poseHip = { x: 0.170, y: -0.225, z: -0.640, rx: -0.120, ry: 0.095, rz: -0.050 };
         this.adsPos = { x: 0, y: -SNOW_AIM_Y * SNOW_SCALE, z: -0.760 };
       } else {
         this.poseHip = Object.assign({}, this.poseHipM4);
