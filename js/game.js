@@ -11,7 +11,8 @@
   const REVIVE_TIME = 6.0;    // 협동 부활 — 6초간 계속 누르기
   const REVIVE_HP = 75;       // 부활 시 체력 (최대의 절반)
   const REVIVE_RANGE = 2.6;   // 살리기 버튼이 뜨는 거리
-  const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.95, body: 34, head: 100, limb: 18 };
+  const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.95, body: 20, head: 45, limb: 15 };
+  const ENEMY_HP = 150;       // 일반 AI 적 체력
   const LEAN_ANGLE = 0.61;   // ≈ 35°
   const ROOM_CHARS = '0123456789';
 
@@ -2571,7 +2572,7 @@
         try { sol.setTag('BOSS'); } catch (e) { console.warn('boss tag', e); }
       }
       this.scene.add(sol.group);
-      const maxHp = boss ? Math.round(3000 * this.bossHpMul()) : 100;
+      const maxHp = boss ? Math.round(3000 * this.bossHpMul()) : ENEMY_HP;
       const e = {
         id, s: sol, pos: pos.clone(), yaw: 0, hp: maxHp, maxHp, boss, alive: true,
         fireT: U.rand(0.7, 1.8), strafe: U.rand(-1, 1), phase: U.rand(0, 9),
@@ -2852,14 +2853,14 @@
             const sol = new LSF.Soldier(boss ? 'boss' : 'red');
             sol.group.position.set(e.x, e.y, e.z);
             if (boss) { sol.group.scale.setScalar(1.85); try { sol.setTag('BOSS'); } catch (err) {} this.scene.add(sol.group); } else this.scene.add(sol.group);
-            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, maxHp: e.m || (boss ? Math.round(3000 * this.bossHpMul()) : 100), boss, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
+            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, maxHp: e.m || (boss ? Math.round(3000 * this.bossHpMul()) : ENEMY_HP), boss, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
             this.enemies.set(e.i, en);
           }
           en.target.set(e.x, e.y, e.z);
           en.yaw = e.a;
           en.hp = e.h;
           if (e.d && en.alive) { en.alive = false; en.s.die(); en.deadT = 0; }
-          en.s.setHP(e.h, en.maxHp || 100);
+          en.s.setHP(e.h, en.maxHp || ENEMY_HP);
         });
         for (const [id, en] of this.enemies) {
           if (!seen.has(id)) { this.scene.remove(en.s.group); this.enemies.delete(id); }
@@ -2912,7 +2913,7 @@
       const dmg = amount !== undefined ? Math.max(1, Math.round(amount))
         : (part === 'head' ? WPN.head : part === 'limb' ? WPN.limb : WPN.body);
       e.hp -= dmg;
-      e.s.setHP(Math.max(0, e.hp), e.maxHp || 100);
+      e.s.setHP(Math.max(0, e.hp), e.maxHp || ENEMY_HP);
       e.s.muzzleFlash = 0;
       if (e.hp <= 0) {
         e.alive = false; e.deadT = 0;
