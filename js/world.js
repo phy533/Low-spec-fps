@@ -299,20 +299,24 @@
         cap.position.y = y + hh * 0.33; g.add(cap);
       }
 
-      /* 오너먼트 + 전구 */
+      /* 오너먼트 + 전구 (지오메트리 재사용 — 저사양) */
       const cols = [0xd32f2f, 0xf5c518, 0x2f7fd3, 0xf4f1e8, 0x35b06a, 0xd85aa8];
-      for (let i = 0; i < 26; i++) {
+      const ornGeo = new THREE.SphereGeometry(0.078 * s, 6, 5);
+      const lightGeo = new THREE.SphereGeometry(0.045 * s, 5, 4);
+      const ornN = Math.round(24 * Math.min(1, s * 1.1));
+      for (let i = 0; i < ornN; i++) {
         const layer = i % 4;
         const rr = (1.45 - layer * 0.29) * s * (0.55 + Math.random() * 0.42);
         const ang = Math.random() * Math.PI * 2;
-        const o = new THREE.Mesh(new THREE.SphereGeometry(0.078 * s, 6, 5), U.flat(cols[i % cols.length]));
+        const o = new THREE.Mesh(ornGeo, U.flat(cols[i % cols.length]));
         o.position.set(Math.cos(ang) * rr, (1.45 + layer * 0.8 + Math.random() * 0.55) * s, Math.sin(ang) * rr);
         g.add(o);
       }
-      for (let i = 0; i < 12; i++) {
-        const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+      const lightN = Math.round(10 * Math.min(1, s * 1.1));
+      for (let i = 0; i < lightN; i++) {
+        const ang = (i / lightN) * Math.PI * 2 + Math.random() * 0.3;
         const rr = (1.25 - (i % 4) * 0.26) * s;
-        const l = new THREE.Mesh(new THREE.SphereGeometry(0.045 * s, 5, 4), U.glow(0xffe9a8));
+        const l = new THREE.Mesh(lightGeo, U.glow(0xffe9a8));
         l.position.set(Math.cos(ang) * rr, (1.75 + (i % 4) * 0.8) * s, Math.sin(ang) * rr);
         g.add(l);
       }
