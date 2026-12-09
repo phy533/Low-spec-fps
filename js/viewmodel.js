@@ -62,8 +62,121 @@
       this.poseHip = Object.assign({}, this.poseHipM4);
       this.adsPos = Object.assign({}, this.adsM4);
       this.reloadDurM4 = 2.95;
-      this.reloadDurSnow = 1.15;
+      this.reloadDurSnow = 1.35;
       this.setWeapon('m4a1');
+    }
+
+    /* ============================================================
+       팔·손 공용 빌더 — M4A1 과 스노우볼 건이 '똑같은 크기·비율'의 팔·손을 쓰도록
+       형상은 오직 이 두 함수에서만 만든다 (한쪽만 커지거나 작아질 수 없다)
+       ============================================================ */
+    makeLeftArm() {
+      const sleeve = U.flat(0x363a40);
+      const cuffMat = U.flat(0x23262b);
+      const palmMat = U.flat(0x1b1f24);
+      const fingerMat = U.flat(0x2a2f36);
+      const knuckleMat = U.flat(0x414750);
+      const addLocalSeg = (parent, pA, pB, rA, rB, mat) => {
+        const a = new THREE.Vector3(...pA), b = new THREE.Vector3(...pB);
+        const dir = new THREE.Vector3().subVectors(b, a);
+        const len = dir.length();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 14), mat);
+        m.position.copy(a).addScaledVector(dir, 0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        parent.add(m);
+        return m;
+      };
+
+      const leftArmGroup = new THREE.Group();
+      // Rigid forearm + cuff locked to palm/wrist (zero separate wrist bending!)
+      addLocalSeg(leftArmGroup, [-0.194, -0.204, 0.355], [-0.020, -0.010, 0.020], 0.054, 0.038, sleeve);
+      addLocalSeg(leftArmGroup, [-0.062, -0.056, 0.100], [-0.020, -0.010, 0.020], 0.042, 0.039, cuffMat);
+
+      const handL = new THREE.Group();
+      leftArmGroup.add(handL);
+
+      // Palm + knuckle guard on outer-left side so fingers clearly wrap over the handguard
+      handL.add(mesh(new THREE.BoxGeometry(0.034, 0.046, 0.072), palmMat, -0.010, -0.008, 0.004));
+      handL.add(mesh(new THREE.BoxGeometry(0.016, 0.020, 0.068), knuckleMat, -0.022, 0.010, 0.004));
+      // 4 articulated fingers with nested knuckle + mid-joint pivots (unfold cleanly!)
+      const fingers = [];
+      for (let i = 0; i < 4; i++) {
+        const fg = new THREE.Group();
+        fg.position.set(-0.008, 0.014, -0.025 + i * 0.017);
+        const proxPivot = new THREE.Group();
+        proxPivot.rotation.z = -0.95;
+        const prox = mesh(new THREE.CylinderGeometry(0.0072, 0.0078, 0.034, 8), fingerMat, 0, 0.017, 0);
+        proxPivot.add(prox);
+        const distPivot = new THREE.Group();
+        distPivot.position.set(0, 0.032, 0);
+        distPivot.rotation.z = -0.85;
+        const dist = mesh(new THREE.CylinderGeometry(0.0062, 0.0070, 0.032, 8), knuckleMat, 0, 0.016, 0);
+        distPivot.add(dist);
+        proxPivot.add(distPivot);
+        fg.add(proxPivot);
+        fg.userData.prox = proxPivot;
+        fg.userData.dist = distPivot;
+        handL.add(fg);
+        fingers.push(fg);
+      }
+      // Articulated thumb resting along left-side rail
+      const thumbL = new THREE.Group();
+      thumbL.position.set(-0.018, 0.018, -0.016);
+      const th1 = mesh(new THREE.CylinderGeometry(0.0082, 0.0088, 0.034, 8), fingerMat, 0.002, 0.010, -0.014);
+      th1.rotation.set(1.25, 0, -0.20);
+      thumbL.add(th1);
+      const th2 = mesh(new THREE.CylinderGeometry(0.0070, 0.0080, 0.026, 8), knuckleMat, 0.005, 0.014, -0.036);
+      th2.rotation.set(1.45, 0, -0.35);
+      thumbL.add(th2);
+      handL.add(thumbL);
+
+      leftArmGroup.userData.handL = handL;
+      leftArmGroup.userData.fingers = fingers;
+      return leftArmGroup;
+    }
+
+    makeRightArm() {
+      const sleeve = U.flat(0x363a40);
+      const cuffMat = U.flat(0x23262b);
+      const palmMat = U.flat(0x1b1f24);
+      const fingerMat = U.flat(0x2a2f36);
+      const knuckleMat = U.flat(0x414750);
+      const addLocalSeg = (parent, pA, pB, rA, rB, mat) => {
+        const a = new THREE.Vector3(...pA), b = new THREE.Vector3(...pB);
+        const dir = new THREE.Vector3().subVectors(b, a);
+        const len = dir.length();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 14), mat);
+        m.position.copy(a).addScaledVector(dir, 0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        parent.add(m);
+        return m;
+      };
+
+      const arm = new THREE.Group();      // 원점 = 손목
+      addLocalSeg(arm, [0.137, -0.137, 0.180], [0, 0, 0], 0.056, 0.041, sleeve);
+      addLocalSeg(arm, [0.034, -0.034, 0.045], [0, 0, 0], 0.045, 0.042, cuffMat);
+
+      const handR = new THREE.Group();
+      handR.position.set(-0.014, 0.016, -0.009);
+      arm.add(handR);
+      const palmR = mesh(new THREE.BoxGeometry(0.048, 0.072, 0.056), palmMat, 0.008, 0.0, 0.004);
+      palmR.rotation.x = 0.32; handR.add(palmR);
+      handR.add(mesh(new THREE.BoxGeometry(0.014, 0.062, 0.022), knuckleMat, 0.030, 0.005, -0.012));
+      // Trigger finger (index) reaching forward to the trigger
+      const trigF = mesh(new THREE.CylinderGeometry(0.007, 0.0075, 0.052, 8), knuckleMat, 0.016, 0.046, -0.036);
+      trigF.rotation.x = 1.35; trigF.rotation.z = 0.25;
+      handR.add(trigF);
+      // 3 fingers wrapping pistol grip
+      for (let i = 0; i < 3; i++) {
+        const fr = mesh(new THREE.CylinderGeometry(0.0075, 0.008, 0.046, 8), fingerMat, -0.012, 0.016 - i * 0.020, -0.026);
+        fr.rotation.z = Math.PI / 2; handR.add(fr);
+      }
+      // Right thumb
+      const thR = mesh(new THREE.CylinderGeometry(0.008, 0.0085, 0.042, 8), fingerMat, -0.018, 0.032, 0.006);
+      thR.rotation.set(0.6, 0.3, 0.4); handR.add(thR);
+
+      arm.userData.handR = handR;
+      return arm;
     }
 
     buildGun() {
@@ -80,8 +193,6 @@
       const barrelMat = U.flat(0x2c3037);
       const magMat = U.flat(0x2e333a);
       const magRib = U.flat(0x21252b);
-      const glove = U.flat(0x181b1e);
-      const sleeve = U.flat(0x363a40);
       const sightSteel = U.flat(0x2b2f35);   // 가늠쇠·가늠자 (스킨 색을 입히지 않는 부품)
 
       /* ---- upper & lower receiver ---- */
@@ -228,106 +339,20 @@
       }
 
       /* ---- hands / arms (video-accurate C-clamp / side-wrap grip + articulated fingers) ---- */
-      const cuffMat = U.flat(0x23262b);
-      const addSegment = (pA, pB, rA, rB, mat) => {
-        const a = new THREE.Vector3(...pA), b = new THREE.Vector3(...pB);
-        const dir = new THREE.Vector3().subVectors(b, a);
-        const len = dir.length();
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 14), mat);
-        m.position.copy(a).addScaledVector(dir, 0.5);
-        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-        g.add(m);
-        return m;
-      };
-
       // Left support arm: ONE rigid connected group (elbow → cuff → wrist → palm → fingers)
       this.handLRest = new THREE.Vector3(-0.026, -0.016, -0.495);
-      const leftArmGroup = new THREE.Group();
+      const leftArmGroup = this.makeLeftArm();
       leftArmGroup.position.copy(this.handLRest);
       g.add(leftArmGroup);
       this.leftArmGroup = leftArmGroup;
+      this.handL = leftArmGroup.userData.handL;
+      this.fingersL = leftArmGroup.userData.fingers;
 
-      const addLocalSeg = (parent, pA, pB, rA, rB, mat) => {
-        const a = new THREE.Vector3(...pA), b = new THREE.Vector3(...pB);
-        const dir = new THREE.Vector3().subVectors(b, a);
-        const len = dir.length();
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 14), mat);
-        m.position.copy(a).addScaledVector(dir, 0.5);
-        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-        parent.add(m);
-        return m;
-      };
-      // Rigid forearm + cuff locked to palm/wrist (zero separate wrist bending!)
-      addLocalSeg(leftArmGroup, [-0.194, -0.204, 0.355], [-0.020, -0.010, 0.020], 0.054, 0.038, sleeve);
-      addLocalSeg(leftArmGroup, [-0.062, -0.056, 0.100], [-0.020, -0.010, 0.020], 0.042, 0.039, cuffMat);
-
-      const palmMat = U.flat(0x1b1f24);
-      const fingerMat = U.flat(0x2a2f36);
-      const knuckleMat = U.flat(0x414750);
-
-      const handL = new THREE.Group();
-      leftArmGroup.add(handL);
-      this.handL = handL;
-
-      // Palm + knuckle guard on outer-left side so fingers clearly wrap over the handguard
-      handL.add(mesh(new THREE.BoxGeometry(0.034, 0.046, 0.072), palmMat, -0.010, -0.008, 0.004));
-      handL.add(mesh(new THREE.BoxGeometry(0.016, 0.020, 0.068), knuckleMat, -0.022, 0.010, 0.004));
-      // 4 articulated fingers with nested knuckle + mid-joint pivots (unfold cleanly!)
-      this.fingersL = [];
-      for (let i = 0; i < 4; i++) {
-        const fg = new THREE.Group();
-        fg.position.set(-0.008, 0.014, -0.025 + i * 0.017);
-        const proxPivot = new THREE.Group();
-        proxPivot.rotation.z = -0.95;
-        const prox = mesh(new THREE.CylinderGeometry(0.0072, 0.0078, 0.034, 8), fingerMat, 0, 0.017, 0);
-        proxPivot.add(prox);
-        const distPivot = new THREE.Group();
-        distPivot.position.set(0, 0.032, 0);
-        distPivot.rotation.z = -0.85;
-        const dist = mesh(new THREE.CylinderGeometry(0.0062, 0.0070, 0.032, 8), knuckleMat, 0, 0.016, 0);
-        distPivot.add(dist);
-        proxPivot.add(distPivot);
-        fg.add(proxPivot);
-        fg.userData.prox = proxPivot;
-        fg.userData.dist = distPivot;
-        handL.add(fg);
-        this.fingersL.push(fg);
-      }
-      // Articulated thumb resting along left-side rail
-      const thumbL = new THREE.Group();
-      thumbL.position.set(-0.018, 0.018, -0.016);
-      const th1 = mesh(new THREE.CylinderGeometry(0.0082, 0.0088, 0.034, 8), fingerMat, 0.002, 0.010, -0.014);
-      th1.rotation.set(1.25, 0, -0.20);
-      thumbL.add(th1);
-      const th2 = mesh(new THREE.CylinderGeometry(0.0070, 0.0080, 0.026, 8), knuckleMat, 0.005, 0.014, -0.036);
-      th2.rotation.set(1.45, 0, -0.35);
-      thumbL.add(th2);
-      handL.add(thumbL);
-
-      // Right trigger hand & continuous forearm
-      const wristR = [0.018, -0.118, -0.105];
-      const elbowR = [0.155, -0.255, 0.075];
-      addSegment(elbowR, wristR, 0.056, 0.041, sleeve);
-      addSegment([0.052, -0.152, -0.060], wristR, 0.045, 0.042, cuffMat);
-
-      const handR = new THREE.Group();
-      handR.position.set(0.004, -0.102, -0.114);
-      g.add(handR);
-      const palmR = mesh(new THREE.BoxGeometry(0.048, 0.072, 0.056), palmMat, 0.008, 0.0, 0.004);
-      palmR.rotation.x = 0.32; handR.add(palmR);
-      handR.add(mesh(new THREE.BoxGeometry(0.014, 0.062, 0.022), knuckleMat, 0.030, 0.005, -0.012));
-      // Trigger finger (index) reaching forward to the trigger
-      const trigF = mesh(new THREE.CylinderGeometry(0.007, 0.0075, 0.052, 8), knuckleMat, 0.016, 0.046, -0.036);
-      trigF.rotation.x = 1.35; trigF.rotation.z = 0.25;
-      handR.add(trigF);
-      // 3 fingers wrapping pistol grip
-      for (let i = 0; i < 3; i++) {
-        const fr = mesh(new THREE.CylinderGeometry(0.0075, 0.008, 0.046, 8), fingerMat, -0.012, 0.016 - i * 0.020, -0.026);
-        fr.rotation.z = Math.PI / 2; handR.add(fr);
-      }
-      // Right thumb
-      const thR = mesh(new THREE.CylinderGeometry(0.008, 0.0085, 0.042, 8), fingerMat, -0.018, 0.032, 0.006);
-      thR.rotation.set(0.6, 0.3, 0.4); handR.add(thR);
+      // Right trigger hand & continuous forearm (팔 모양은 makeRightArm() 한 곳에서 만든다)
+      const armR = this.makeRightArm();
+      armR.position.set(0.018, -0.118, -0.105);   // 손목 기준점
+      g.add(armR);
+      this.rightArmGroup = armR;
 
       /* ---- muzzle flash ---- */
       this.muzzle = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -368,10 +393,6 @@
       const black = U.flat(0x14171b);
       const black2 = U.flat(0x24292f);
       const blackRib = U.flat(0x363c44);
-      const sleeve = U.flat(0x363a40);
-      const glove = U.flat(0x1b1f24);
-      const fingerMat = U.flat(0x2a2f36);
-      const knuckleMat = U.flat(0x414750);
       const ballMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x38414c });
 
       /* ---- 하얀 원통 몸통 ---- */
@@ -393,12 +414,12 @@
       this.snowBall = mesh(new THREE.SphereGeometry(0.077, 16, 12), ballMat, 0, 0, -0.474);
       this.snowBall.scale.set(1, 1, 1.02);
       g.add(this.snowBall);
-      /* 눈덩이 표면 결 (살짝 울퉁불퉁) */
+      /* 눈덩이 표면 결 (살짝 울퉁불퉁) — 눈덩이의 자식이라 눈덩이와 함께 숨는다 */
       const bumpMat = new THREE.MeshLambertMaterial({ color: 0xf4f8fc });
-      [[0.05, 0.045, -0.44], [-0.045, 0.035, -0.5], [0.01, -0.05, -0.5], [-0.03, -0.02, -0.42]].forEach((p) => {
+      [[0.05, 0.045, 0.034], [-0.045, 0.035, -0.026], [0.01, -0.05, -0.026], [-0.03, -0.02, 0.054]].forEach((p) => {
         const b = mesh(new THREE.SphereGeometry(0.026, 8, 6), bumpMat, p[0], p[1], p[2]);
         b.scale.set(1, 0.85, 1);
-        g.add(b);
+        this.snowBall.add(b);
       });
 
       /* ---- 아래 하얀 피카티니 레일 ---- */
@@ -448,44 +469,35 @@
         pull.add(mesh(new THREE.BoxGeometry(0.012, 0.020, 0.012), blackRib, 0, 0, 0.075 + i * 0.028));
       }
 
-      /* ---- 손 / 팔 ---- */
-      const addSeg = (a, b, rA, rB, mat, parent) => {
-        const A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]);
-        const dir = new THREE.Vector3().subVectors(B, A);
-        const len = dir.length();
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 12), mat);
-        m.position.copy(A).addScaledVector(dir, 0.5);
-        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-        (parent || g).add(m);
-        return m;
-      };
-      /* 왼손 = 앞 몸통을 감싸 받치는 손 */
-      /* 팔꿈치는 카메라 뒤(클리핑)에서 시작해야 화면을 덮지 않는다 */
-      addSeg([-0.400, -0.760, 0.150], [-0.028, -0.045, -0.270], 0.034, 0.028, sleeve);
-      addSeg([-0.062, -0.068, -0.150], [-0.030, -0.042, -0.265], 0.038, 0.036, glove);
-      g.add(mesh(new THREE.BoxGeometry(0.034, 0.042, 0.070), glove, -0.062, -0.010, -0.285));
-      for (let i = 0; i < 4; i++) {
-        const f = mesh(new THREE.CylinderGeometry(0.0085, 0.0090, 0.088, 8), fingerMat, -0.018, 0.030 - i * 0.019, -0.262 - i * 0.016);
-        f.rotation.z = Math.PI / 2; g.add(f);
-      }
-      g.add(mesh(new THREE.BoxGeometry(0.030, 0.026, 0.024), knuckleMat, -0.030, 0.038, -0.300));
-      const thumb = mesh(new THREE.CylinderGeometry(0.0090, 0.0095, 0.062, 8), fingerMat, -0.046, -0.010, -0.225);
-      thumb.rotation.set(1.35, 0, -0.25); g.add(thumb);
+      /* ---- 손 / 팔 ----
+         총 몸체만 SNOW_SCALE(0.92)로 살짝 작게 그렸고,
+         팔·손은 M4A1 과 '완전히 같은' 형상(makeLeftArm / makeRightArm)을 쓰고
+         그룹 크기를 1/SNOW_SCALE 로 되돌려 화면에서의 크기까지 M4A1 과 똑같다. */
+      const armFix = 1 / SNOW_SCALE;
+
+      /* 왼손 = 앞 몸통을 받치고, 장전할 때 총구로 올라가 눈덩이를 넣는 손 */
+      this.snowLHandRest = { x: -0.030, y: -0.070, z: -0.285 };
+      const armL = this.makeLeftArm();
+      armL.scale.setScalar(armFix);
+      armL.position.set(this.snowLHandRest.x, this.snowLHandRest.y, this.snowLHandRest.z);
+      g.add(armL);
+      this.snowLeftArm = armL;
+      this.snowHandL = armL.userData.handL;
+      this.snowFingersL = armL.userData.fingers;
+
+      /* 왼손에 쥔 새 눈덩이 — 장전 2단계에서만 나타난다 */
+      const handBallMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x38414c });
+      this.snowHandBall = mesh(new THREE.SphereGeometry(0.056, 14, 10), handBallMat, 0.000, 0.074, 0.004);
+      this.snowHandBall.visible = false;
+      this.snowHandL.add(this.snowHandBall);
 
       /* 오른손 = 손잡이를 쥔 방아쇠 손 */
-      addSeg([0.400, -0.780, 0.180], [0.026, -0.150, -0.030], 0.036, 0.030, sleeve);
-      addSeg([0.056, -0.172, -0.010], [0.022, -0.138, -0.045], 0.042, 0.040, glove);
-      const palmR = mesh(new THREE.BoxGeometry(0.050, 0.080, 0.060), glove, 0.010, -0.128, -0.052);
-      palmR.rotation.x = 0.30; g.add(palmR);
-      g.add(mesh(new THREE.BoxGeometry(0.014, 0.062, 0.024), knuckleMat, 0.036, -0.125, -0.070));
-      const trigF = mesh(new THREE.CylinderGeometry(0.0072, 0.0076, 0.052, 8), fingerMat, 0.012, -0.076, -0.086);
-      trigF.rotation.x = 1.32; g.add(trigF);
-      for (let i = 0; i < 3; i++) {
-        const fr = mesh(new THREE.CylinderGeometry(0.0080, 0.0084, 0.048, 8), fingerMat, -0.014, -0.106 - i * 0.020, -0.068);
-        fr.rotation.z = Math.PI / 2; g.add(fr);
-      }
-      const thR = mesh(new THREE.CylinderGeometry(0.0085, 0.0090, 0.044, 8), fingerMat, -0.022, -0.092, -0.024);
-      thR.rotation.set(0.6, 0.3, 0.4); g.add(thR);
+      this.snowRHandRest = { x: 0.020, y: -0.130, z: -0.050 };
+      const armR = this.makeRightArm();
+      armR.scale.setScalar(armFix);
+      armR.position.set(this.snowRHandRest.x, this.snowRHandRest.y, this.snowRHandRest.z);
+      g.add(armR);
+      this.snowRightArm = armR;
 
       /* ---- 총구 눈보라 ---- */
       this.snowPuff = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -530,7 +542,7 @@
       if (this.snowGun) this.snowGun.visible = sb;
       this.muzzle = sb ? this.snowMuzzle : this.muzzleM4;
       this.dot = sb ? this.snowDot : this.dotM4;
-      this.reloadDur = sb ? (this.reloadDurSnow || 1.15) : (this.reloadDurM4 || 2.95);
+      this.reloadDur = sb ? (this.reloadDurSnow || 1.35) : (this.reloadDurM4 || 2.95);
       if (sb) {
         this.poseHip = { x: 0.170, y: -0.225, z: -0.640, rx: -0.120, ry: 0.095, rz: -0.050 };
         this.adsPos = { x: 0, y: -SNOW_AIM_Y * SNOW_SCALE, z: -0.760 };
@@ -541,10 +553,37 @@
       this.reloadT = -1;
       this.pullT = 0;
       this.snowPuffT = 0;
-      if (this.snowBall) { this.snowBall.visible = true; this.snowBall.scale.setScalar(1); }
+      this.snowBallPop = 0;
+      /* 총알이 0 이면 총구의 눈덩이를 감춘다 */
+      if (this.snowBall) {
+        this.snowBall.visible = !(this.snowAmmo === 0);
+        this.snowBall.scale.setScalar(1);
+      }
+      if (this.snowHandBall) this.snowHandBall.visible = false;
+      if (this.snowLeftArm && this.snowLHandRest) {
+        this.snowLeftArm.position.set(this.snowLHandRest.x, this.snowLHandRest.y, this.snowLHandRest.z);
+        this.snowLeftArm.rotation.set(0, 0, 0);
+      }
+      if (this.snowHandL) this.snowHandL.rotation.set(0, 0, 0);
       if (this.snowPuff) this.snowPuff.visible = false;
       if (this.pullGroup) this.pullGroup.position.z = 0.055;
       if (this.muzzle) this.muzzle.visible = false;
+    }
+
+    /* 게임 쪽 탄 수를 받아 총구 눈덩이 표시를 맞춘다 (0 발이면 눈덩이 없음) */
+    setAmmo(n) {
+      this.snowAmmo = n;
+      if (this.weapon !== 'snowball') return;
+      if (this.reloadT >= 0) return;          // 장전 연출이 눈덩이를 직접 다룬다
+      if (!this.snowBall) return;
+      if (!(n > 0)) {
+        this.snowBall.visible = false;
+        this.snowBallPop = 0;
+        this.snowReloadBall = 0;
+      } else if (!this.snowBall.visible) {
+        this.snowBall.visible = true;
+        this.snowBall.scale.setScalar(1);
+      }
     }
 
     /* ============================================================
@@ -657,6 +696,12 @@
     reload() {
       if (this.reloadT >= 0) return;
       this.reloadT = 0;
+      if (this.weapon === 'snowball') {
+        this.pullT = 0;                 // 발사 직후의 당김대 튐 연출과 겹치지 않게
+        this.snowReloadBall = 0;
+        this.snowBallPop = 0;
+        if (this.snowHandBall) this.snowHandBall.visible = false;
+      }
     }
 
     shoot(kickMul = 1) {
@@ -736,20 +781,76 @@
         rlRz = -0.36 * tilt;
 
         if (this.weapon === 'snowball') {
-          /* ❄️ 스노우볼 건 장전 — 당김대를 땡겼다 앞으로 놓고, 총구에 새 눈덩이를
-             동그랗게 만들어 끼워 넣는다 (M4A1 탄창 교체 동작 대신) */
-          if (this.pullGroup) {
-            const pull = p < 0.42 ? smooth(p / 0.42) : (p < 0.60 ? 1 : 1 - smooth((p - 0.60) / 0.22));
-            this.pullGroup.position.z = 0.055 + 0.048 * pull;
+          /* ❄️ 스노우볼 건 장전 3단계 —
+             ① 뒤 T 핸들을 땡기고 왼손을 손잡이에서 뗀다
+             ② 왼손에 새 눈덩이가 나타나 총구로 올라가 눈덩이를 밀어 넣는다
+             ③ 총구에 눈덩이가 장전되고 핸들이 앞으로 복귀, 왼손은 손잡이로 돌아온다 */
+          rlX = -0.012 * tilt; rlY = 0.022 * tilt;
+          rlRx = 0.06 * tilt; rlRy = 0.17 * tilt; rlRz = -0.17 * tilt;
+
+          /* ① 뒤 검은 당김대(T 핸들)를 뒤로 땡긴다 — 0.74 부터 놓아준다 */
+          let pullK;
+          if (p < 0.05) pullK = 0;
+          else if (p < 0.24) pullK = smooth((p - 0.05) / 0.19);
+          else if (p < 0.74) pullK = 1;
+          else pullK = 1 - smooth((p - 0.74) / 0.16);
+          if (this.pullGroup) this.pullGroup.position.z = 0.055 + 0.068 * pullK;
+
+          /* 왼손 궤적 — 손잡이 → 아래로 뗌 → 총구 앞 → 총구에 밀어 넣기 */
+          const R = this.snowLHandRest || { x: -0.030, y: -0.070, z: -0.285 };
+          const REST = [R.x, R.y, R.z, 0, 0, 0];
+          const DOWN = [-0.310, -0.280, -0.240, 0.34, -0.52, -0.34];
+          const NEAR = [-0.180, -0.150, -0.505, -0.24, 0.34, 0.78];
+          const PUSH = [-0.095, -0.075, -0.478, -0.04, 0.22, 0.56];
+          let ax, ay, az, arx, ary, arz;
+          if (p < 0.30) {                        // ① 손을 손잡이에서 아래로 뗀다
+            const k = smooth(p / 0.30);
+            ax = U.lerp(REST[0], DOWN[0], k); ay = U.lerp(REST[1], DOWN[1], k); az = U.lerp(REST[2], DOWN[2], k);
+            arx = DOWN[3] * k; ary = DOWN[4] * k; arz = DOWN[5] * k;
+          } else if (p < 0.62) {                 // ② 눈덩이를 들고 총구 앞으로
+            const k = smooth((p - 0.36) / 0.26);
+            const u = Math.min(1, k);
+            ax = U.lerp(DOWN[0], NEAR[0], u); ay = U.lerp(DOWN[1], NEAR[1], u); az = U.lerp(DOWN[2], NEAR[2], u);
+            arx = U.lerp(DOWN[3], NEAR[3], u); ary = U.lerp(DOWN[4], NEAR[4], u); arz = U.lerp(DOWN[5], NEAR[5], u);
+          } else if (p < 0.75) {                 // ② 총구에 눈덩이를 쓸어 넣는다
+            const u = smooth((p - 0.62) / 0.11);
+            ax = U.lerp(NEAR[0], PUSH[0], u); ay = U.lerp(NEAR[1], PUSH[1], u); az = U.lerp(NEAR[2], PUSH[2], u);
+            arx = U.lerp(NEAR[3], PUSH[3], u); ary = U.lerp(NEAR[4], PUSH[4], u); arz = U.lerp(NEAR[5], PUSH[5], u);
+          } else {                               // ③ 손을 손잡이로 되돌린다
+            const u = smooth((p - 0.78) / 0.22);
+            ax = U.lerp(PUSH[0], REST[0], u); ay = U.lerp(PUSH[1], REST[1], u); az = U.lerp(PUSH[2], REST[2], u);
+            arx = U.lerp(PUSH[3], 0, u); ary = U.lerp(PUSH[4], 0, u); arz = U.lerp(PUSH[5], 0, u);
           }
+          if (this.snowLeftArm) {
+            this.snowLeftArm.position.set(ax, ay, az);
+            this.snowLeftArm.rotation.set(arx, ary, arz);
+          }
+
+          /* 눈덩이를 쥘 때만 손목을 돌려 손바닥이 눈덩이를 받치게 한다 */
+          const gripK = (p >= 0.34 ? Math.min(1, smooth((p - 0.34) / 0.10)) : 0) *
+                        (p >= 0.79 ? 1 - smooth((p - 0.79) / 0.15) : 1);
+          if (this.snowHandL) this.snowHandL.rotation.set(0.5 * gripK, 0, 0.3 * gripK);
+
+          /* ② 왼손에 든 새 눈덩이 → 총구에 밀어 넣으면 사라진다 */
+          if (this.snowHandBall) {
+            if (p < 0.34 || p >= 0.79) { this.snowHandBall.visible = false; }
+            else {
+              this.snowHandBall.visible = true;
+              this.snowHandBall.scale.setScalar(p < 0.40 ? U.lerp(0.25, 1, smooth((p - 0.34) / 0.06))
+                : (p < 0.73 ? 1 : U.lerp(1, 0.4, smooth((p - 0.73) / 0.06))));
+            }
+          }
+
+          /* ③ 총구에 눈덩이가 장전된다 (왼손이 밀어 넣는 순간 자라난다) */
           if (this.snowBall) {
-            if (p < 0.58) this.snowBall.visible = false;
+            if (p < 0.70) this.snowBall.visible = false;
             else {
               this.snowBall.visible = true;
-              this.snowBall.scale.setScalar(U.lerp(0.22, 1, smooth((p - 0.58) / 0.36)));
+              this.snowBall.scale.setScalar(U.lerp(0.45, 1, smooth((p - 0.70) / 0.12)));
             }
           }
           this.snowReloadBall = 0;
+          this.snowBallPop = 0;
         } else if (p < 0.27) {
           // Stage 1: rigid left arm reaches mag, pulls old mag down & out (0.80s)
           const k = sstep(p / 0.27);
@@ -809,7 +910,7 @@
 
       /* ❄️ 당김대 · 새 눈덩이 · 총구 눈보라 — 스노우볼 건 전용 연출 */
       if (this.weapon === 'snowball') {
-        if (this.pullT > 0) {
+        if (this.pullT > 0 && this.reloadT < 0) {      // 장전 중에는 장전 연출이 당김대를 잡는다
           this.pullT += dt;
           const t = this.pullT;
           let pz;
@@ -822,10 +923,13 @@
         }
         if (this.snowReloadBall > 0) {
           this.snowReloadBall -= dt;
+          /* 탄이 다 떨어졌으면(0 발) 총구에 눈덩이를 다시 보여주지 않는다 */
           if (this.snowReloadBall <= 0 && this.reloadT < 0) {
-            this.snowBall.visible = true;
-            this.snowBall.scale.setScalar(0.55);
-            this.snowBallPop = 0.18;
+            if (this.snowAmmo > 0) {
+              this.snowBall.visible = true;
+              this.snowBall.scale.setScalar(0.55);
+              this.snowBallPop = 0.18;
+            }
           }
         }
         if (this.snowBallPop > 0) {

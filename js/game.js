@@ -21,7 +21,7 @@
     },
     snowball: {
       id: 'snowball', name: '스노우볼 건', ammo: '눈덩이', snow: true, auto: false,
-      mag: 8, reserve: 64, rate: 0.62, reload: 1.15,
+      mag: 8, reserve: 64, rate: 0.62, reload: 1.35,
       body: 55, head: 95, limb: 35
     }
   };
@@ -4501,6 +4501,8 @@
     }
 
     updateAmmo() {
+      /* 뷰모델도 탄 수를 안다 — 0 발이면 총구 눈덩이를 감춘다 */
+      if (this.vm && this.vm.setAmmo) this.vm.setAmmo(this.devOn('infAmmo') ? 99 : this.P.ammo);
       if (this.devOn('infAmmo')) {
         $('ammoNum').textContent = '∞';
         $('ammoRes').textContent = '/∞';
@@ -5753,6 +5755,10 @@
         mode: game.mode, lobbyMode: game.lobbyMode, weapon: game.weapon,
         lobbyWeapon: game.lobbyWeapon(), ammo: game.P.ammo, mag: game.wpn().mag,
         ball: game.vm.snowBall ? game.vm.snowBall.visible : null,
+        ballScale: game.vm.snowBall ? +game.vm.snowBall.scale.x.toFixed(2) : null,
+        handBall: game.vm.snowHandBall ? game.vm.snowHandBall.visible : null,
+        reloadP: game.vm.reloadT >= 0 ? +(game.vm.reloadT / game.vm.reloadDur).toFixed(2) : null,
+        larm: game.vm.snowLeftArm ? game.vm.snowLeftArm.position.toArray().map(v => +v.toFixed(3)) : null,
         pull: game.vm.pullGroup ? +game.vm.pullGroup.position.z.toFixed(3) : null
       })
     };
