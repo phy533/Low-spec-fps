@@ -143,7 +143,7 @@
 
     /* 모래주머니 진지 — 한 덩어리 벽 + 위에 몇 개만 얹어 그리기 횟수를 줄인다 */
     sandbags(cx, cz, rows, cols, ry) {
-      const mat = this.texMat('sandbag', cols * 0.7, rows * 0.32);
+      const mat = this.texMat('sandbag', Math.max(0.5, cols / 5.8), Math.max(0.5, rows / 7));
       const w = cols * 0.66 + 0.2, d = 0.62, h = rows * 0.28;
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -487,7 +487,7 @@
     /* ============================================================
        공통 환경 (하늘·조명·눈)
        ============================================================ */
-    env(fogNear, fogFar, groundSize, groundTex, groundRep) {
+    env(fogNear, fogFar, groundSize, groundTex, groundRep, groundTint) {
       const S = this.scene;
       const skyGeo = new THREE.SphereGeometry(240, 24, 14);
       const skyMat = new THREE.ShaderMaterial({
@@ -517,7 +517,7 @@
       gt.needsUpdate = true;
       gt.repeat.set(groundRep, groundRep);
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(groundSize, groundSize),
-        new THREE.MeshLambertMaterial({ map: gt }));
+        new THREE.MeshLambertMaterial({ map: gt, color: groundTint || 0xffffff }));
       ground.rotation.x = -Math.PI / 2; ground.position.y = -0.03;
       S.add(ground); this.rayMeshes.push(ground);
     }
@@ -680,10 +680,10 @@
       this.car(2.6, 22.0, Math.PI / 2, 0x3c4a58);
 
       // 컨테이너
-      this.container(-46.0, 34.0, 0.0, 0x8a4a34);
-      this.container(-46.0, 40.2, 0.06, 0x3e5a68);
-      this.container(46.0, -34.0, Math.PI / 2, 0x5a6042);
-      this.container(24.0, -52.0, 0.0, 0x6a4a3a);
+      this.container(-46.0, 34.0, 0.0, 0xb4533a);
+      this.container(-46.0, 40.2, 0.06, 0x3f7d99);
+      this.container(46.0, -34.0, Math.PI / 2, 0x6d8a55);
+      this.container(24.0, -52.0, 0.0, 0xa8724a);
 
       // 가로등 · 나무 · 거리 가구
       this.lamp(-10.4, 22.0, 0); this.lamp(10.4, 2.0, Math.PI); this.lamp(-10.4, -18.0, 0);
@@ -763,7 +763,7 @@
       const half = D && D.half ? D.half : 80;
       this.bounds = { x0: -half, x1: half, z0: -half, z1: half };
       this.menuCam = { r: 34, y: 16.5, tx: 0, tz: 0 };
-      this.env(44, 150, half * 3.1, 'snow', half / 2.6);
+      this.env(44, 150, half * 3.1, 'snow', half / 2.6, 0xc2ccd6);
 
       if (!D) {
         /* 데이터가 없을 때를 대비한 최소한의 사각 경기장 */
@@ -894,7 +894,7 @@
           case 'barrel': this.barrel(p.x, p.z, 'rustMetal'); break;
           case 'barrier': this.barrier(p.x, p.z, ry); break;
           case 'sandbag': this.sandbags(p.x, p.z, 2, 4, ry); break;
-          case 'container': this.container(p.x, p.z, ry, U.pick([0x8a4a34, 0x3e5a68, 0x7a5a3a, 0x4f6048])); break;
+          case 'container': this.container(p.x, p.z, ry, U.pick([0xb4533a, 0x3f7d99, 0xb28a52, 0x6d8a55])); break;
           case 'planter': this.planter(p.x, p.z, ry); break;
           case 'bollard': this.bollard(p.x, p.z); break;
           case 'stall': this.stall(p.x, p.z, ry); break;
