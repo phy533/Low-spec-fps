@@ -766,11 +766,11 @@
         return new THREE.MeshLambertMaterial({ map: t });
       })();
       const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 120), roadMat);
-      road.rotation.x = -Math.PI / 2; road.position.set(0, 0.005, 1); S.add(road); this.rayMeshes.push(road);
+      road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 1); S.add(road); this.rayMeshes.push(road);
       const cross = new THREE.Mesh(new THREE.PlaneGeometry(106, 11), roadMat);
-      cross.rotation.x = -Math.PI / 2; cross.position.set(0, 0.006, 32); S.add(cross); this.rayMeshes.push(cross);
+      cross.rotation.x = -Math.PI / 2; cross.position.set(0, 0.024, 32); S.add(cross); this.rayMeshes.push(cross);
       const cross2 = new THREE.Mesh(new THREE.PlaneGeometry(106, 9), roadMat);
-      cross2.rotation.x = -Math.PI / 2; cross2.position.set(0, 0.006, -34); S.add(cross2); this.rayMeshes.push(cross2);
+      cross2.rotation.x = -Math.PI / 2; cross2.position.set(0, 0.024, -34); S.add(cross2); this.rayMeshes.push(cross2);
 
       /* 보도 (0.14 높이) */
       const swMat = this.texMat('concrete', 3, 34);
@@ -787,20 +787,20 @@
       const mark = U.glow(0xd8d4b8);
       for (let z = -54; z < 58; z += 8) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 4.2), mark);
-        m.rotation.x = -Math.PI / 2; m.position.set(0, 0.012, z); S.add(m);
+        m.rotation.x = -Math.PI / 2; m.position.set(0, 0.034, z); S.add(m);
       }
       for (let i = 0; i < 7; i++) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 5.6), mark);
-        m.rotation.x = -Math.PI / 2; m.position.set(-4.6 + i * 1.55, 0.013, 27.2); S.add(m);
+        m.rotation.x = -Math.PI / 2; m.position.set(-4.6 + i * 1.55, 0.036, 27.2); S.add(m);
       }
       for (let i = 0; i < 7; i++) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 4.6), mark);
-        m.rotation.x = -Math.PI / 2; m.position.set(-4.6 + i * 1.55, 0.013, -30.4); S.add(m);
+        m.rotation.x = -Math.PI / 2; m.position.set(-4.6 + i * 1.55, 0.036, -30.4); S.add(m);
       }
       const lineMat = U.glow(0xe8e3c4);
       [-6.6, 6.6].forEach(x => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 120), lineMat);
-        m.rotation.x = -Math.PI / 2; m.position.set(x, 0.011, 1); S.add(m);
+        m.rotation.x = -Math.PI / 2; m.position.set(x, 0.032, 1); S.add(m);
       });
 
       /* ---- 건물 ---- */
@@ -1414,13 +1414,13 @@
         this.stairs(sx, sz, -1, 0, steps, rise, run, 2.1, 'concreteDark');
         this.railingStair(sx, sz - 1.1, 0, sx - steps * run, sz - 1.1, roofTop);
         this.railingStair(sx, sz + 1.1, 0, sx - steps * run, sz + 1.1, roofTop);
-        this.box(3.9, 0.3, 2.5, x0 + 2.7, H, z1 + 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
+        this.box(3.9, 0.3, 2.5, x0 + 2.7, H + 0.012, z1 + 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       } else {
         const sx = x0 - 0.55, sz = z0 - 1.7;
         this.stairs(sx, sz, 1, 0, steps, rise, run, 2.1, 'concreteDark');
         this.railingStair(sx, sz - 1.1, 0, sx + steps * run, sz - 1.1, roofTop);
         this.railingStair(sx, sz + 1.1, 0, sx + steps * run, sz + 1.1, roofTop);
-        this.box(3.9, 0.3, 2.5, x1 - 2.7, H, z0 - 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
+        this.box(3.9, 0.3, 2.5, x1 - 2.7, H + 0.012, z0 - 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       }
     }
 
