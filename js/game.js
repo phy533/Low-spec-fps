@@ -2162,6 +2162,7 @@
       this.P.lean = 0; this.P.leanA = 0; this.leanTap = 0; this.leanKeyL = false; this.leanKeyR = false;
       this.P.ads = false; this.P.pitch = 0;
       this.P.eye = 1.65; this.input.ads = false;
+      this.stepSmooth = 0;
       this.syncStanceUI();
       $('btnAds').classList.remove('on');
       clearTimeout(this._hurtT);
@@ -3440,6 +3441,11 @@
       if (top === -Infinity) top = 0;
       if (P.pos.y <= top + 0.001) {
         if (P.vel.y <= 0.001) {
+          /* 계단을 올라갈 때 몸은 바로 올라가되, 카메라는 부드럽게 따라 올라간다 */
+          const stepUp = top - P.pos.y;
+          if (stepUp > 0.02 && stepUp < 0.7) {
+            this.stepSmooth = Math.max(-0.55, (this.stepSmooth || 0) - stepUp);
+          }
           P.pos.y = top;
           P.vel.y = 0;
           if (!P.onGround) this.onLand();
@@ -3457,6 +3463,9 @@
 
     applyCamera(dt) {
       const P = this.P;
+      /* 계단 오를 때의 시야 보정 — 남은 오차를 부드럽게 풀어 준다 */
+      this.stepSmooth = damp(this.stepSmooth || 0, 0, 11, dt);
+      if (Math.abs(this.stepSmooth) < 0.001) this.stepSmooth = 0;
       const shakeOn = !!this.settings.shake;
       const bob = shakeOn ? this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012 : 0;
       this.shake = damp(this.shake, 0, 9, dt);
@@ -3470,7 +3479,7 @@
       const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
       this.camera.position.set(
         P.pos.x + rx * leanSide,
-        P.pos.y + P.eye + bob * 0.5 - Math.abs(leanSide) * 0.06,
+        P.pos.y + P.eye + bob * 0.5 - Math.abs(leanSide) * 0.06 + (this.stepSmooth || 0),
         P.pos.z + rz * leanSide
       );
       this.camera.rotation.y = P.yaw + recY + (Math.random() - 0.5) * sh * 0.055;
