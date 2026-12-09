@@ -136,6 +136,33 @@ window.LSF = window.LSF || {};
       }
       g.globalAlpha = 1;
     }),
+    snow: () => canvasTex('snow', 512, (g, s) => {
+      base(g, s, '#e7eef5'); noise(g, s, 9, false);
+      g.globalAlpha = .55;
+      for (let i = 0; i < 54; i++) {
+        g.fillStyle = Math.random() < .5 ? '#f8fcff' : '#cdd9e4';
+        g.beginPath(); g.arc(Math.random() * s, Math.random() * s, Math.random() * 58 + 10, 0, 7); g.fill();
+      }
+      g.globalAlpha = .18; g.strokeStyle = '#b9c8d6'; g.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        g.beginPath(); let x = Math.random() * s, y = Math.random() * s;
+        g.moveTo(x, y);
+        for (let k = 0; k < 3; k++) { x += (Math.random() - .5) * 90; y += (Math.random() - .5) * 90; g.lineTo(x, y); }
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    }),
+    snowRoad: () => canvasTex('snowRoad', 256, (g, s) => {
+      base(g, s, '#4b5058'); noise(g, s, 22, true);
+      g.globalAlpha = .8;
+      for (let i = 0; i < 44; i++) {
+        g.fillStyle = Math.random() < .45 ? '#eef4fa' : '#cfdae4';
+        g.beginPath(); g.arc(Math.random() * s, Math.random() * s, Math.random() * 30 + 5, 0, 7); g.fill();
+      }
+      g.globalAlpha = .5; g.fillStyle = '#3c4147';
+      for (let i = 0; i < 3; i++) g.fillRect(0, Math.random() * s, s, Math.random() * 9 + 4);
+      g.globalAlpha = 1;
+    }),
     window: () => canvasTex('window', 128, (g, s) => {
       g.fillStyle = '#2a2d31'; g.fillRect(0, 0, s, s);
       const gr = g.createLinearGradient(0, 0, s, s);

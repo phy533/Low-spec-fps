@@ -8,6 +8,7 @@
   const clamp = U.clamp, lerp = U.lerp, damp = U.damp;
 
   const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.95, body: 34, head: 100, limb: 18 };
+  const LEAN_ANGLE = 0.61;   // ≈ 35°
   const ROOM_CHARS = '0123456789';
 
   class Game {
@@ -75,17 +76,19 @@
       this.lastShotT = 0;
 
       this.settings = {
-        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', btnPos: {}
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', skin: 'xmas', btnPos: {}
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0
       };
       this.loadSettings();
       this.updateMenuProfile();
+      this.applySkin();
 
       this.P = {
         pos: V3(0, 0, 20), vel: V3(0, 0, 0), yaw: 0, pitch: 0,
         crouch: false, prone: false, slide: { t: 0, dx: 0, dz: 0 },
+        lean: 0, leanA: 0,
         sprint: false, stamina: 100, onGround: true, hp: 100, ammo: WPN.mag, reserve: WPN.reserve,
         reloadT: 0, reloading: false, dead: false, respawnT: 0, eye: 1.62,
         kills: 0, deaths: 0, name: this.settings.name
@@ -97,6 +100,8 @@
       this.stick = { active: false, id: -1, x: 0, y: 0, cx: 0, cy: 0 };
       this.look = { id: -1, lx: 0, ly: 0, active: false };
       this.keys = {};
+      this.leanTap = 0; this.leanKeyL = false; this.leanKeyR = false;
+      this._crouchTapT = 0;
 
       this.net = new LSF.Net({
         onHostReady: (code) => this.onHostReady(code),
@@ -228,6 +233,16 @@
       clearTimeout(this._coinT);
       this._coinT = setTimeout(() => c.classList.remove('gain'), 600);
       if (add > 0) this.toast('🪙 +' + add + ' 코인', 1100);
+    }
+    applySkin() {
+      const s = this.settings.skin === 'default' ? 'default' : 'xmas';
+      this.settings.skin = s;
+      if (this.vm && this.vm.setSkin) this.vm.setSkin(s);
+      const b = $('skinTog');
+      if (b) {
+        b.textContent = s === 'xmas' ? '크리스마스' : '기본';
+        b.classList.toggle('on', s === 'xmas');
+      }
     }
     updateMenuProfile() {
       const btn = $('btnMenuAcct');
@@ -500,6 +515,12 @@
         if (!isToggle) this.input.ads = false;
         this.saveSettings();
       });
+      go('skinTog', () => {
+        this.settings.skin = (this.settings.skin === 'xmas') ? 'default' : 'xmas';
+        this.applySkin();
+        this.saveSettings();
+        this.audio.ui();
+      });
       const sens = $('sens'), asens = $('adsSens');
       const sync = () => {
         $('sensVal').textContent = Number(sens.value).toFixed(2);
@@ -538,6 +559,7 @@
       $('shakeTog').classList.toggle('on', this.settings.shake);
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
+      this.applySkin();
       this.updateMenuProfile();
       if (this._settingsBack === 'pause') $('hud').classList.add('hidden');
       this.showScreen('settings');
@@ -588,7 +610,7 @@
     }
     applyBtnPos() {
       const bp = this.settings.btnPos || {};
-      ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnSprint'].forEach((id) => {
+      ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnProne', 'btnSprint', 'btnLeanL', 'btnLeanR'].forEach((id) => {
         const el = $(id);
         if (!el) return;
         const p = bp[id];
@@ -666,10 +688,20 @@
           else if (this.state === 'paused') this.resume();
         }
         if (e.code === 'KeyR' && this.state === 'playing') this.reload();
+        if (this.state === 'playing') {
+          if (e.code === 'KeyZ' && !this._proneKHeld) { this._proneKHeld = true; this.toggleProne(); }
+          if (e.code === 'KeyQ' && !this._leanKL) { this._leanKL = true; this.leanKeyL = true; this.updateLeanTarget(); this.syncLeanUI(); }
+          if (e.code === 'KeyE' && !this._leanKR) { this._leanKR = true; this.leanKeyR = true; this.updateLeanTarget(); this.syncLeanUI(); }
+        }
         if (e.code === 'Tab') { e.preventDefault(); this.toggleScoreboard(); }
         if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       });
-      window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+      window.addEventListener('keyup', (e) => {
+        this.keys[e.code] = false;
+        if (e.code === 'KeyZ') this._proneKHeld = false;
+        if (e.code === 'KeyQ') { this._leanKL = false; this.leanKeyL = false; this.updateLeanTarget(); this.syncLeanUI(); }
+        if (e.code === 'KeyE') { this._leanKR = false; this.leanKeyR = false; this.updateLeanTarget(); this.syncLeanUI(); }
+      });
 
       canvas.addEventListener('mousedown', (e) => {
         unlock();
@@ -781,9 +813,25 @@
       $('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); this.tryJump(); }, { passive: false });
       $('btnJump').addEventListener('click', () => this.tryJump());
       $('btnCrouch').addEventListener('touchstart', (e) => {
-        e.preventDefault(); this.toggleCrouch();
+        e.preventDefault(); this.crouchTap();
       }, { passive: false });
-      $('btnCrouch').addEventListener('click', () => this.toggleCrouch());
+      $('btnCrouch').addEventListener('click', () => this.crouchTap());
+      if ($('btnProne')) {
+        $('btnProne').addEventListener('touchstart', (e) => { e.preventDefault(); this.toggleProne(); }, { passive: false });
+        $('btnProne').addEventListener('click', () => this.toggleProne());
+      }
+      const leanTap = (dir) => {
+        if (this.state !== 'playing' || this.P.dead) return;
+        this.leanTap = this.leanTap === dir ? 0 : dir;
+        this.updateLeanTarget();
+        this.syncLeanUI();
+      };
+      [['btnLeanL', -1], ['btnLeanR', 1]].forEach((pair) => {
+        const el = $(pair[0]);
+        if (!el) return;
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); leanTap(pair[1]); }, { passive: false });
+        el.addEventListener('click', () => leanTap(pair[1]));
+      });
       const togSprint = () => {
         if (this.P.stamina > 5) {
           this.P.sprint = !this.P.sprint;
@@ -822,40 +870,96 @@
     }
     syncStanceUI() {
       const b = $('btnCrouch');
-      if (!b) return;
-      const sp = b.querySelector('span');
-      b.classList.toggle('on', this.P.crouch || this.P.prone);
-      b.classList.toggle('prone', !!this.P.prone);
-      if (sp) sp.textContent = this.P.prone ? '▬' : '▼';
-    }
-    toggleCrouch() {
-      if (this.state !== 'playing' || this.P.dead) return;
-      const P = this.P;
-      if (P.prone) {
-        P.prone = false; P.crouch = false;
-      } else if (P.crouch) {
-        P.crouch = false; P.prone = true;
-      } else {
-        if (this.startSlide()) return;   // 달리는 중이면 슬라이드
-        P.slide.t = 0;
-        P.crouch = true; P.prone = false;
+      if (b) {
+        const sp = b.querySelector('span');
+        b.classList.toggle('on', !!this.P.crouch);
+        b.classList.remove('prone');
+        if (sp) sp.textContent = '▼';
       }
+      const bp = $('btnProne');
+      if (bp) {
+        const sp2 = bp.querySelector('span');
+        bp.classList.toggle('on', !!this.P.prone);
+        if (sp2) sp2.textContent = '▬';
+      }
+      this.syncLeanUI();
+    }
+    /* 웅크리기 — 한 번 누르면 서기↔앉기, 320ms 안에 두 번 누르면 달리지 않아도 슬라이드 */
+    crouchTap() {
+      if (this.state !== 'playing' || this.P.dead) return;
+      const now = performance.now();
+      const dbl = (now - (this._crouchTapT || 0)) < 320;
+      this._crouchTapT = now;
+      const P = this.P;
+      if (dbl && this.startSlide(true)) return;
+      if (P.prone) { P.prone = false; P.crouch = false; }
+      else if (P.crouch) { P.crouch = false; }
+      else { P.slide.t = 0; P.crouch = true; }
       this.syncStanceUI();
     }
-    startSlide() {
+    /* 엎드리기 — 전용 버튼/키 */
+    toggleProne() {
+      if (this.state !== 'playing' || this.P.dead) return;
       const P = this.P;
-      if (P.dead || !P.onGround || P.ads) return false;
+      P.prone = !P.prone;
+      if (P.prone) { P.crouch = false; P.slide.t = 0; }
+      this.syncStanceUI();
+    }
+    startSlide(force) {
+      const P = this.P;
+      if (P.dead || !P.onGround) return false;
+      if (!force && P.ads) return false;
       const spd = Math.hypot(P.vel.x, P.vel.z);
       const sprinting = P.sprint || !!this.keys['ShiftLeft'] || this.stick.y < -0.8;
-      if (!sprinting || spd < 3.4) return false;
-      const len = spd || 1;
+      if (!force && (!sprinting || spd < 3.4)) return false;
+      let dx, dz;
+      if (spd > 0.8) { dx = P.vel.x / spd; dz = P.vel.z / spd; }
+      else { dx = -Math.sin(P.yaw); dz = -Math.cos(P.yaw); }
       P.slide.t = 0.68;
-      P.slide.dx = P.vel.x / len;
-      P.slide.dz = P.vel.z / len;
+      P.slide.dx = dx;
+      P.slide.dz = dz;
       P.sprint = false; P.crouch = false; P.prone = false;
       if ($('btnSprint')) $('btnSprint').classList.remove('on');
       this.audio.ui();
       this.syncStanceUI();
+      return true;
+    }
+
+    /* 몸 기울이기(리드) — 벽 모서리에서 몸을 내밀어 쏘기 */
+    updateLeanTarget() {
+      let v = (this.leanTap || 0) + (this.leanKeyR ? 1 : 0) + (this.leanKeyL ? -1 : 0);
+      v = clamp(v, -1, 1);
+      this.P.lean = v;
+    }
+    syncLeanUI() {
+      const l = $('btnLeanL'), r = $('btnLeanR');
+      const tl = (this.leanTap || 0) < 0 || !!this.leanKeyL;
+      const tr = (this.leanTap || 0) > 0 || !!this.leanKeyR;
+      if (l) l.classList.toggle('on', tl);
+      if (r) r.classList.toggle('on', tr);
+    }
+    /* 기울인 만큼 시야를 옆으로 옮기되 벽을 뚫지 않도록 거리 제한 */
+    leanAmount() {
+      const P = this.P;
+      const la = P.leanA;
+      if (Math.abs(la) < 0.03) return 0;
+      const sgn = la > 0 ? 1 : -1;
+      const dx = Math.cos(P.yaw) * sgn, dz = -Math.sin(P.yaw) * sgn;
+      const eyeY = P.pos.y + P.eye;
+      const want = 0.44 * Math.abs(la);
+      let best = 0;
+      for (let d = want; d >= 0.05; d -= 0.065) {
+        if (this.leanFreePoint(P.pos.x + dx * d, eyeY, P.pos.z + dz * d)) { best = d; break; }
+      }
+      return sgn * best;
+    }
+    leanFreePoint(x, y, z) {
+      const cs = this.world.colliders;
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i];
+        if (c.maxY < y - 0.25 || c.minY > y + 0.25) continue;
+        if (x > c.minX - 0.16 && x < c.maxX + 0.16 && z > c.minZ - 0.16 && z < c.maxZ + 0.16) return false;
+      }
       return true;
     }
 
@@ -1179,6 +1283,7 @@
       this.P.dead = false; this.P.respawnT = 0;
       this.P.reloading = false; this.P.reloadT = 0;
       this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
+      this.P.lean = 0; this.P.leanA = 0; this.leanTap = 0; this.leanKeyL = false; this.leanKeyR = false;
       this.P.ads = false; this.P.pitch = 0;
       this.P.eye = 1.65; this.input.ads = false;
       this.syncStanceUI();
@@ -1373,9 +1478,8 @@
         if (!this.waveBreak) {
           this.waveBreak = 10.0;
           if (this.wave > 0) {
-            const coinGain = 10 + this.wave * 5;
-            this.addCoins(coinGain, true);
-            this.pushFeed('웨이브 ' + this.wave + ' 클리어! · 🪙 +' + coinGain, 'wave');
+            /* 코인은 아직 표시만 한다 — 획득(지급) 비활성 */
+            this.pushFeed('웨이브 ' + this.wave + ' 클리어!', 'wave');
             this.showWaveBanner('웨이브 ' + this.wave + ' 클리어!');
             this.audio.wave();
             if (this.mode === 'coop') {
@@ -1494,14 +1598,19 @@
               p.dead = true; p.hp = 0; p.deaths++;
               this.checkCoopWipe();
             }
-            this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp);
+            this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp, msg.l);
           }
           break;
         }
         case 'fire': {
           const r = this.remotes.get(from);
           if (r && !r.dead) r.s.muzzle();
-          this.net.broadcast({ t: 'fire', i: from });
+          if (msg.a && msg.b) {
+            const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
+            this.spawnTracer(a, b, 0xffb060);
+            this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
+          }
+          this.net.broadcast({ t: 'fire', i: from, a: msg.a, b: msg.b });
           break;
         }
         case 'ehit': {
@@ -1577,7 +1686,9 @@
             this.P.dead = false; this.P.hp = 100;
             this.P.yaw = msg.a !== undefined ? msg.a : this.P.yaw;
             this.P.eye = 1.65; this.camera.rotation.z = 0;
-            this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0; this.syncStanceUI();
+            this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
+            this.P.lean = 0; this.P.leanA = 0; this.leanTap = 0;
+            this.syncStanceUI();
             clearTimeout(this._hurtT);
             $('hurt').style.opacity = 0;
             $('dmgdir').innerHTML = '';
@@ -1603,11 +1714,21 @@
           break;
         }
         case 'end': this.showOver(msg); break;
-        case 'tracer': this.spawnTracer(V3(msg.a[0], msg.a[1], msg.a[2]), V3(msg.b[0], msg.b[1], msg.b[2]), msg.c); break;
+        case 'tracer': {
+          const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
+          this.spawnTracer(a, b, msg.c);
+          if (msg.k === 'b') this.spawnBulletStreak(a, b, msg.c, { trail: 1.8, speed: 82 });
+          break;
+        }
         case 'fire': {
           if (msg.i === this.myId) break;
           const r = this.remotes.get(msg.i);
           if (r && !r.dead) { r.s.muzzle(); this.audio.enemyShot(); }
+          if (msg.a && msg.b) {
+            const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
+            this.spawnTracer(a, b, 0xffb060);
+            this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
+          }
           break;
         }
       }
@@ -1628,11 +1749,12 @@
       return r;
     }
 
-    applyRemoteState(id, x, y, z, a, p, c, dead, hp) {
+    applyRemoteState(id, x, y, z, a, p, c, dead, hp, lean) {
       const r = this.ensureRemote(id);
       r.target.set(x, y, z);
       if (!r.inited) { r.pos.set(x, y, z); r.s.group.position.copy(r.pos); r.inited = true; }
       r.tyaw = a; r.pitch = p || 0;
+      r.lean = Number(lean) || 0;
       const stance = typeof c === 'number' ? c : (c ? 1 : 0);
       r.crouch = stance === 1;
       r.prone = stance === 2;
@@ -1667,7 +1789,7 @@
           this.P.kills = rec.kills; this.P.deaths = rec.deaths;
           return;
         }
-        this.applyRemoteState(p.i, p.x, p.y, p.z, p.a, p.p, p.c, !!p.dd, p.h ?? 100);
+        this.applyRemoteState(p.i, p.x, p.y, p.z, p.a, p.p, p.c, !!p.dd, p.h ?? 100, p.l);
       });
       if (msg.e) {
         const seen = new Set();
@@ -1709,10 +1831,10 @@
         if (me) { me.hp = this.P.hp; me.kills = this.P.kills; me.deaths = this.P.deaths; me.dead = this.P.dead; }
         for (const [id, p] of this.players) {
           if (id === 'H') {
-            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead });
+            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead });
           } else {
             const st = (this.remoteState || {})[id];
-            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? Number(st.c) || 1 : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead });
+            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? Number(st.c) || 1 : 0, l: st ? r2(st.l || 0) : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead });
           }
         }
         const es = [];
@@ -1726,7 +1848,7 @@
       } else if (this.netRole === 'client') {
         this.net.send({
           t: 'p', x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z),
-          a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), dd: this.P.dead
+          a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), dd: this.P.dead
         });
       }
     }
@@ -1745,8 +1867,7 @@
         e.s.die();
         const killerId = byId || this.myId;
         this.score += 100 + (this.wave * 10);
-        const coinGain = e.boss ? 120 : (3 + Math.floor(this.wave / 2));
-        this.addCoins(coinGain, true);
+        /* 코인은 아직 표시만 한다 — 처치·보스 처치 코인 지급 비활성 */
         if ($('scoreNum')) $('scoreNum').textContent = this.score;
         if (this.score > this.profile.bestScore) this.profile.bestScore = this.score;
         if (killerId === this.myId) {
@@ -1757,7 +1878,7 @@
           this.saveSettings();
           this.showKillMark();
           this.audio.kill();
-          this.pushFeed('적 처치' + (part === 'head' ? ' · 헤드샷' : '') + ' · 🪙 +' + coinGain, 'kill');
+          this.pushFeed('적 처치' + (part === 'head' ? ' · 헤드샷' : ''), 'kill');
         } else {
           const p = this.players.get(killerId);
           if (p) p.kills++;
@@ -1836,7 +1957,9 @@
         this.P.pos.set(s.x, s.y + 0.02, s.z); this.P.vel.set(0, 0, 0);
         this.P.dead = false; this.P.hp = 100; this.P.yaw = yaw;
         this.P.eye = 1.65; this.camera.rotation.z = 0;
-        this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0; this.syncStanceUI();
+        this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
+        this.P.lean = 0; this.P.leanA = 0; this.leanTap = 0;
+        this.syncStanceUI();
         clearTimeout(this._hurtT);
         $('hurt').style.opacity = 0;
         $('dmgdir').innerHTML = '';
@@ -1976,6 +2099,7 @@
       if (P.ads) speed = 2.9 - walkFatigue * 0.4;
       if (P.crouch) speed = 2.2 - walkFatigue * 0.3;
       if (P.prone) speed = 1.15 - walkFatigue * 0.2;
+      if (Math.abs(P.leanA) > 0.15) speed *= 1 - 0.18 * Math.abs(P.leanA);
       const moveX = (ix * Math.cos(P.yaw) + iz * Math.sin(P.yaw));
       const moveZ = (-ix * Math.sin(P.yaw) + iz * Math.cos(P.yaw));
       // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw); iz=-1 is forward
@@ -1997,7 +2121,7 @@
       P.vel.z = damp(P.vel.z, tz, accel, dt);
 
       if (this.input.jump || keys['Space']) { this.tryJump(); this.input.jump = false; }
-      if (keys['ControlLeft'] || keys['KeyC']) { if (!this._crouchHeld) { this.toggleCrouch(); this._crouchHeld = true; } }
+      if (keys['ControlLeft'] || keys['KeyC']) { if (!this._crouchHeld) { this.crouchTap(); this._crouchHeld = true; } }
       else this._crouchHeld = false;
 
       /* integrate + collide */
@@ -2006,6 +2130,10 @@
       /* eye height + camera */
       const eyeTarget = P.slide.t > 0 ? 0.92 : P.prone ? 0.52 : P.crouch ? 1.06 : 1.62;
       P.eye = damp(P.eye, eyeTarget, 14, dt);
+      /* 몸 기울이기 목표값을 부드럽게 따라간다 */
+      P.leanA = damp(P.leanA, P.lean, 11, dt);
+      if (Math.abs(P.leanA) < 0.008) P.leanA = 0;
+      this.vm.lean = P.leanA;
       this.applyCamera(dt);
 
       /* weapon */
@@ -2118,10 +2246,18 @@
       const recP = shakeOn ? this.recP : 0;
       if (P.dead) P.eye = damp(P.eye, 0.22, 1.9, dt);
       this.vm.gun.visible = !P.dead;
-      this.camera.position.set(P.pos.x, P.pos.y + P.eye + bob * 0.5, P.pos.z);
+      /* 몸 기울이기 — 시야를 옆으로 옮기고 화면을 35°(0.61rad)까지 기울인다 */
+      const leanSide = P.dead ? 0 : this.leanAmount();
+      const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+      this.camera.position.set(
+        P.pos.x + rx * leanSide,
+        P.pos.y + P.eye + bob * 0.5 - Math.abs(leanSide) * 0.06,
+        P.pos.z + rz * leanSide
+      );
       this.camera.rotation.y = P.yaw + recY + (Math.random() - 0.5) * sh * 0.055;
       this.camera.rotation.x = clamp(P.pitch + recP + (Math.random() - 0.5) * sh * 0.055, -1.55, 1.55);
-      this.camera.rotation.z = P.dead ? damp(this.camera.rotation.z, Math.PI * 0.5, 1.75, dt) : 0;
+      const leanRoll = -(P.leanA || 0) * LEAN_ANGLE;
+      this.camera.rotation.z = P.dead ? damp(this.camera.rotation.z, Math.PI * 0.5, 1.75, dt) : leanRoll;
     }
 
     /* ============================================================
@@ -2147,8 +2283,6 @@
       const tiredPre = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
       this.vm.shoot(1 + tiredPre * 0.7);
       this.ejectShell();
-      if (this.netRole === 'host') this.net.broadcast({ t: 'fire', i: 'H' });
-      else if (this.netRole === 'client') this.net.send({ t: 'fire', i: this.myId });
       this.updateAmmo();
       $('ammoBox').classList.toggle('low', P.ammo <= 6);
 
@@ -2208,6 +2342,16 @@
       const endPoint = best ? origin.clone().addScaledVector(dir, bestD) : wPoint;
 
       this.spawnTracer(muzzle, endPoint, 0xffd79a);
+      /* 다른 플레이어 화면에도 내 탄환이 날아가는 게 보이도록 위치를 같이 보낸다 */
+      if (this.netRole === 'host' || this.netRole === 'client') {
+        const fm = {
+          t: 'fire', i: this.myId,
+          a: [r2(muzzle.x), r2(muzzle.y), r2(muzzle.z)],
+          b: [r2(endPoint.x), r2(endPoint.y), r2(endPoint.z)]
+        };
+        if (this.netRole === 'host') this.net.broadcast(fm);
+        else this.net.send(fm);
+      }
       this.lastShot = best
         ? { hit: typeof best === 'string' ? 'player' : 'enemy', dist: r2(bestD), part: bestPart }
         : (wHits.length ? { hit: 'world', dist: r2(wDist) } : { hit: 'none' });
@@ -2354,19 +2498,30 @@
           e.fireT = U.rand(1.1, 2.3);
           e.s.muzzle();
           this.audio.enemyShot();
-          if (tgt.isLocal) {
-            const chance = clamp(1.15 - dist / 45, 0.2, 0.85);
-            if (Math.random() < chance) {
+          /* 날아오는 적 탄환이 보이도록 총구→목표로 예광탄을 그린다 */
+          const mz = this.enemyMuzzle(e, tgt.pos.x, tgt.pos.z);
+          const aimY = tgt.isLocal ? this.P.pos.y + this.P.eye * 0.9 : tgt.pos.y + 1.2;
+          const aim = V3(tgt.pos.x, aimY, tgt.pos.z);
+          const hitChance = clamp((tgt.isLocal ? 1.15 : 1.1) - dist / 45, 0.15, 0.85);
+          const willHit = Math.random() < hitChance;
+          if (!willHit) {
+            aim.x += U.rand(-1.1, 1.1); aim.y += U.rand(-0.7, 0.8); aim.z += U.rand(-1.1, 1.1);
+          }
+          const bcol = e.boss ? 0xff3b2f : 0xff7a3a;
+          this.spawnTracer(mz, aim, bcol);
+          this.spawnBulletStreak(mz, aim, bcol, { trail: 1.8, speed: 82 });
+          if (this.netRole === 'host' && this.net.peerCount && this.net.peerCount() > 0) {
+            this.net.broadcast({ t: 'tracer', a: [r2(mz.x), r2(mz.y), r2(mz.z)], b: [r2(aim.x), r2(aim.y), r2(aim.z)], c: bcol, k: 'b' });
+          }
+          if (willHit) {
+            if (tgt.isLocal) {
               const hs = Math.random() < 0.20;
               const dmg = e.boss ? (hs ? 12 : U.randInt(7, 9)) : (hs ? 7 : U.randInt(4, 5));
               this.hurtLocal(dmg, e.pos);
               if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: 'H', h: this.P.hp });
-            }
-          } else if (this.netRole === 'host' && tgt.id) {
-            const p = this.players.get(tgt.id);
-            if (p && !p.dead) {
-              const chance = clamp(1.1 - dist / 45, 0.15, 0.8);
-              if (Math.random() < chance) {
+            } else if (this.netRole === 'host' && tgt.id) {
+              const p = this.players.get(tgt.id);
+              if (p && !p.dead) {
                 const hs = Math.random() < 0.20;
                 const dmg = e.boss ? (hs ? 12 : U.randInt(7, 9)) : (hs ? 7 : U.randInt(4, 5));
                 p.hp = Math.max(0, p.hp - dmg);
@@ -2445,6 +2600,7 @@
           /* 앉기·엎드리기 자세를 원격 캐릭터에도 반영 */
           const hipsY = r.prone ? 0.34 : r.crouch ? 0.62 : 0.92;
           r.s.hips.position.y = hipsY + Math.abs(Math.cos(r.s.phase * 2.2)) * 0.02 * Math.min(1, d * 11 / 4.2);
+          r.s.group.rotation.z = -(r.lean || 0) * 0.5;
           if (r.prone) r.s.group.rotation.x = -0.35;
           else if (!r.dead) r.s.group.rotation.x = 0;
         } else {
@@ -2634,6 +2790,37 @@
       this.effects.push({ obj: line, life: 0.07, max: 0.07, kind: 'tracer' });
     }
 
+    /* 적·상대 플레이어가 쏜 총알이 날아오는 게 보이도록
+       굵은 예광탄 조각이 총구에서 목표까지 빠르게 미끄러진다 */
+    spawnBulletStreak(a, b, color, opts) {
+      const dir = b.clone().sub(a);
+      const len = dir.length();
+      if (len < 0.5) return null;
+      dir.normalize();
+      if (!this._streakGeo) this._streakGeo = new THREE.CylinderGeometry(0.020, 0.013, 1, 6, 1, true);
+      const mat = new THREE.MeshBasicMaterial({
+        color: color === undefined ? 0xff7a3a : color, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const m = new THREE.Mesh(this._streakGeo, mat);
+      const trail = Math.min(len, (opts && opts.trail) || 1.6);
+      const speed = (opts && opts.speed) || Math.max(65, len / 0.16);
+      m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir);
+      m.position.copy(a).addScaledVector(dir, trail * 0.5);
+      m.scale.y = trail;
+      this.scene.add(m);
+      const dur = (len + trail) / speed + 0.02;
+      this.effects.push({ obj: m, kind: 'streak', life: dur, max: dur, a: a.clone(), dir, len, trail, speed, travel: 0 });
+      return m;
+    }
+
+    /* 적 총구 위치 (모델의 소총 끝) */
+    enemyMuzzle(e, tx, tz) {
+      const dx = tx - e.pos.x, dz = tz - e.pos.z;
+      const d = Math.hypot(dx, dz) || 1;
+      return V3(e.pos.x + (dx / d) * 0.6, e.pos.y + 1.36, e.pos.z + (dz / d) * 0.6);
+    }
+
     sparkBurst(point, normal) {
       const n = normal || V3(0, 1, 0);
       const p = point.clone().addScaledVector(n, 0.03);
@@ -2683,6 +2870,15 @@
         const k = Math.max(0, e.life / e.max);
         if (e.kind === 'tracer') {
           e.obj.material.opacity = k * 0.85;
+        } else if (e.kind === 'streak') {
+          e.travel += e.speed * dt;
+          const head = Math.min(e.travel, e.len);
+          const tail = Math.max(0, e.travel - e.trail);
+          const vis = Math.max(0.01, head - tail);
+          e.obj.scale.y = vis;
+          e.obj.position.copy(e.a).addScaledVector(e.dir, (head + tail) * 0.5);
+          e.obj.material.opacity = 0.95 * Math.min(1, k * 3);
+          if (e.travel - e.trail > e.len) e.life = 0;
         } else {
           e.obj.children.forEach(c => {
             if (c.userData.v) {
@@ -2872,6 +3068,7 @@
       this.updateEffects(dt);
       this.updateDrops(dt);
       this.onSnapshotTick(dt);
+      this.world.updateSnow(dt, this.P.pos.x, this.P.pos.z);
       this.vm.update(dt, Math.min(1, Math.hypot(this.P.vel.x, this.P.vel.z) / 4.0), this.mouseDX || 0, this.mouseDY || 0);
       this.mouseDX = 0; this.mouseDY = 0;
 
@@ -2901,6 +3098,7 @@
       const r = 22;
       this.camera.position.set(Math.sin(t) * r, 9.5 + Math.sin(t * 2.3) * 1.4, 8 + Math.cos(t) * r);
       this.camera.lookAt(0, 2.2, 0);
+      this.world.updateSnow(dt, this.camera.position.x, this.camera.position.z);
       this.vm.update(dt, 0, 0, 0);
       this.camera.fov = 60; this.camera.updateProjectionMatrix();
     }

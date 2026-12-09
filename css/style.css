@@ -271,6 +271,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .tbtn.reload{right:calc(74px + var(--safeR));bottom:calc(112px + var(--safeB));width:50px;height:50px;font-size:17px}
 .tbtn.jump{right:calc(16px + var(--safeR));bottom:calc(110px + var(--safeB));width:50px;height:50px}
 .tbtn.crouch{right:calc(134px + var(--safeR));bottom:calc(92px + var(--safeB));width:46px;height:46px;font-size:12px}
+.tbtn.prone{right:calc(186px + var(--safeR));bottom:calc(96px + var(--safeB));width:46px;height:46px;font-size:14px}
+.tbtn.prone.on{background:rgba(255,194,71,.42);border-color:var(--amber);color:#fff}
+.tbtn.leanl{left:calc(14px + var(--safeL));bottom:calc(162px + var(--safeB));width:46px;height:46px;font-size:13px}
+.tbtn.leanr{left:calc(14px + var(--safeL));bottom:calc(108px + var(--safeB));width:46px;height:46px;font-size:13px}
+.tbtn.leanl.on,.tbtn.leanr.on{border-color:#7dd3fc;color:#dbeafe;background:rgba(125,211,252,.26)}
 
 /* ---------- scoreboard ---------- */
 #sbWrap{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(3,4,6,.72);pointer-events:auto}

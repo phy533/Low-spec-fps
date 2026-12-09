@@ -49,6 +49,9 @@
       this.scene.add(rim);
 
       this.buildGun();
+      this.buildXmasDeco();
+      this.lean = 0;
+      this.skin = 'default';
       this.poseHip = { x: 0.205, y: -0.24, z: -0.35, rx: 0.03, ry: 0.075, rz: -0.05 };
       this.adsPos = { x: 0, y: -SIGHT_Y, z: -0.18 };
     }
@@ -333,8 +336,111 @@
       this.shellMat = new THREE.MeshBasicMaterial({ color: 0xd7b25a });
     }
 
-    resize(aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
+    /* ============================================================
+       CHRISTMAS SKIN
+       ============================================================ */
+    setSkin(name) {
+      const xmas = name !== 'default';
+      this.skin = xmas ? 'xmas' : 'default';
+      this._initSkinMats();
+      for (let i = 0; i < this._skinTargets.length; i++) {
+        const t = this._skinTargets[i];
+        t.mesh.material = xmas ? t.fest : t.base;
+      }
+      if (this.xmasDeco) this.xmasDeco.visible = xmas;
+    }
+    _initSkinMats() {
+      if (this._skinTargets) return;
+      /* 기본 재질 색 → 크리스마스 색 (빨강·솔잎 초록·흰색·금색) */
+      const MAP = {
+        0x23262b: 0xa41d20,   // 리시버 → 축제 빨강
+        0x181a1e: 0x14361f,   // 어두운 부품 → 짙은 솔잎
+        0x454b54: 0xe0b83f,   // 엣지 하이라이트 → 금색
+        0x15171a: 0x1f5233,   // 폴리머 스톡·그립 → 솔잎 초록
+        0x202328: 0x17402a,   // 폴리머 리브
+        0x2c3037: 0xc9a13c,   // 배럴 → 금색
+        0x2e333a: 0xf1ece0,   // 탄창 → 캔디 흰색
+        0x21252b: 0xc4242c,   // 탄창 리브 → 캔디 빨강
+        0x363a40: 0x9c1b1f,   // 소매 → 빨강
+        0x1b1f24: 0x2b2f35,   // 장갑 손바닥 (살짝 밝게)
+        0x2a2f36: 0x2f3b34,   // 손가락
+        0x414750: 0xc9a13c    // 너클 → 금색 포인트
+      };
+      const festMats = {};
+      this.gun.traverse((o) => {
+        if (!o.isMesh || o.userData.noSkin) return;
+        const hex = (o.material && o.material.color) ? o.material.color.getHex() : null;
+        if (hex === null || MAP[hex] === undefined) return;
+        if (!festMats[hex]) festMats[hex] = new THREE.MeshLambertMaterial({ color: MAP[hex] });
+      });
+      this._skinTargets = [];
+      this.gun.traverse((o) => {
+        if (!o.isMesh || o.userData.noSkin) return;
+        const hex = (o.material && o.material.color) ? o.material.color.getHex() : null;
+        const fest = hex !== null ? festMats[hex] : null;
+        if (fest) this._skinTargets.push({ mesh: o, base: o.material, fest });
+      });
+    }
+    buildXmasDeco() {
+      const d = new THREE.Group();
+      d.visible = false;
+      d.userData.noSkin = true;
+      this.gun.add(d);
+      this.xmasDeco = d;
+      const candyW = U.flat(0xf4f1e8);
+      const candyR = U.flat(0xc9202a);
+      const gold = U.flat(0xe8b93c);
+      const holly = U.flat(0x1f5c33);
+      const berry = U.flat(0xd42a2f);
+      const tag = (m) => { m.userData.noSkin = true; d.add(m); return m; };
 
+      /* 지푸라기 사탕 무늬 배럴 링 */
+      for (let i = 0; i < 6; i++) {
+        const ring = mesh(new THREE.CylinderGeometry(0.0138, 0.0138, 0.012, 8), i % 2 ? candyR : candyW, 0, 0.012, -0.705 - i * 0.023);
+        ring.rotation.x = Math.PI / 2;
+        tag(ring);
+      }
+      /* 핸드가드 앞쪽 리스 */
+      const wreath = mesh(new THREE.TorusGeometry(0.049, 0.014, 6, 14), holly, 0, 0.012, -0.615);
+      tag(wreath);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        tag(mesh(new THREE.SphereGeometry(0.010, 5, 4), i % 2 ? berry : gold,
+          Math.cos(a) * 0.049, 0.012 + Math.sin(a) * 0.049, -0.612));
+      }
+      const bowL = mesh(new THREE.BoxGeometry(0.028, 0.012, 0.010), candyR, -0.026, -0.030, -0.612);
+      bowL.rotation.z = 0.5; tag(bowL);
+      const bowR = mesh(new THREE.BoxGeometry(0.028, 0.012, 0.010), candyR, 0.026, -0.030, -0.612);
+      bowR.rotation.z = -0.5; tag(bowR);
+
+      /* 호랑가시나무 잎 + 열매 (가늠쇠 왼쪽) */
+      for (let i = 0; i < 3; i++) {
+        const leaf = mesh(new THREE.ConeGeometry(0.011, 0.045, 5), holly, -0.034 - i * 0.004, 0.076 - i * 0.006, -0.60 - i * 0.010);
+        leaf.rotation.z = -0.9 - i * 0.4; leaf.rotation.x = 0.3; tag(leaf);
+      }
+      tag(mesh(new THREE.SphereGeometry(0.008, 5, 4), berry, -0.032, 0.066, -0.596));
+      tag(mesh(new THREE.SphereGeometry(0.008, 5, 4), berry, -0.040, 0.060, -0.602));
+
+      /* 핸드가드 양옆 금색 별 (조준선을 가리지 않게 옆쪽에) */
+      const star = mesh(new THREE.OctahedronGeometry(0.014, 0), gold, 0.040, 0.012, -0.420);
+      star.scale.set(1, 1.3, 1); tag(star);
+      const star2 = mesh(new THREE.OctahedronGeometry(0.011, 0), gold, -0.040, 0.012, -0.505);
+      star2.scale.set(1, 1.3, 1); tag(star2);
+
+      /* 스톡에 감싼 리본 */
+      tag(mesh(new THREE.BoxGeometry(0.050, 0.044, 0.024), candyR, 0, 0.034, 0.150));
+      tag(mesh(new THREE.BoxGeometry(0.052, 0.010, 0.026), candyW, 0, 0.034, 0.150));
+      const tail = mesh(new THREE.BoxGeometry(0.016, 0.030, 0.010), candyR, -0.022, -0.006, 0.152);
+      tail.rotation.z = 0.4; tag(tail);
+      const tail2 = mesh(new THREE.BoxGeometry(0.016, 0.030, 0.010), candyR, 0.022, -0.006, 0.152);
+      tail2.rotation.z = -0.4; tag(tail2);
+
+      /* 탄창 옆 금색 종 */
+      const bell = mesh(new THREE.ConeGeometry(0.013, 0.020, 7), gold, 0.024, -0.150, -0.272);
+      bell.rotation.x = Math.PI; tag(bell);
+    }
+
+    resize(aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     setADS(on) { this.adsTarget = on ? 1 : 0; }
     isReloading() { return this.reloadT >= 0; }
 
@@ -468,15 +574,18 @@
       const by = Math.abs(Math.cos(this.bobT)) * 0.0075 * bobAmp;
 
       const p = this.poseHip;
-      const x = U.lerp(p.x, this.adsPos.x, a) + bx + this.swayX * (1 - a * 0.7) + rlX - sp * 0.032;
-      const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) + rlY - sp * 0.042 + this.kick * 0.012 * (1 - a * 0.4);
+      /* 몸 기울이기 — 총도 몸쪽으로 함께 기울인다 (정조준 중에는 최소화) */
+      const ln = this.lean || 0;
+      const leanK = (1 - a * 0.85);
+      const x = U.lerp(p.x, this.adsPos.x, a) + bx + this.swayX * (1 - a * 0.7) + rlX - sp * 0.032 + ln * 0.075 * leanK;
+      const y = U.lerp(p.y, this.adsPos.y, a) + by + this.swayY * (1 - a * 0.7) + rlY - sp * 0.042 + this.kick * 0.012 * (1 - a * 0.4) - Math.abs(ln) * 0.035 * leanK;
       const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.068 * (1 - a * 0.35) + rlZ + sp * 0.018;
 
       this.gun.position.set(x, y, z);
       this.gun.rotation.set(
         U.lerp(p.rx, 0, a) + this.kickRot * 0.11 * (1 - a * 0.4) + this.swayY * 0.5 * (1 - a * 0.7) + rlRx - sp * 0.14,
         U.lerp(p.ry, 0, a) + this.swayX * 0.6 * (1 - a * 0.7) + rlRy + sp * 0.36,
-        U.lerp(p.rz, 0, a) + this.kickRoll * 0.028 * (1 - a * 0.35) + rlRz + sp * 0.16
+        U.lerp(p.rz, 0, a) + this.kickRoll * 0.028 * (1 - a * 0.35) + rlRz + sp * 0.16 - ln * 0.16 * leanK
       );
 
       /* magazine + bolt catch + rigid left arm follow */
