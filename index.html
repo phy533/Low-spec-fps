@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=225">
+<link rel="stylesheet" href="css/style.css?v=226">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -111,18 +111,15 @@
     <div class="tbtn leanr" id="btnLeanR"><span>▶</span></div>
   </div>
 
-  <!-- ============ MENU ============ -->
+  <!-- ============ MENU (타이틀) ============ -->
   <section class="screen on" id="menu">
     <div class="bg-grid"></div>
     <div class="menu-top-right">
-      <button class="menu-acct-pill inv-pill" id="btnInv" type="button">🎒 인벤토리</button>
-      <button class="menu-acct-pill attend-pill" id="btnAttend" type="button">🎄 출석</button>
-      <span class="coin-chip" id="coinChip">0</span>
       <button class="menu-acct-pill" id="btnMenuAcct" type="button">플레이어</button>
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.0</span>
+      <span class="ver" id="verTag">ALPHA v1.8.1</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -130,30 +127,74 @@
       </div>
       <div class="menu-right">
         <button class="mbtn primary" id="btnPlay">▶ 시작</button>
-        <button class="mbtn" id="btnLog">▤ 업데이트 로그</button>
-        <button class="mbtn" id="btnSettings">⚙ 설정</button>
       </div>
     </div>
   </section>
 
-  <!-- ============ MODE SELECT ============ -->
-  <section class="screen" id="modeSelect">
-    <div class="panel">
-      <header><h2>모드 선택</h2><button class="x" data-back="menu">✕</button></header>
-      <div class="mode-cards">
-        <button class="big" id="btnSolo"><span class="k">싱글</span><b>싱글 웨이브</b><small>혼자서 웨이브 방어 · 바로 시작</small></button>
-        <button class="big" id="btnMulti"><span class="k">온라인</span><b>멀티플레이</b><small>방 코드로 친구와 실시간 접속</small></button>
-        <button class="big dev-card hidden" id="btnSandbox"><span class="k">개발</span><b>개발자 샌드박스</b><small>무적 · 무한 탄알 · 적/힐 템 자유 스폰</small></button>
+  <!-- ============ 3D 로비 ============ -->
+  <section class="screen lobby-screen" id="lobbyScreen">
+    <div class="lb-shade"></div>
+
+    <div class="lb-top">
+      <span class="coin-chip" id="coinChip">0</span>
+      <div class="lb-top-btns">
+        <button class="lb-tb inv" id="btnInv" type="button">🎒 인벤토리</button>
+        <button class="lb-tb attend" id="btnAttend" type="button">🎄 출석</button>
+        <button class="lb-tb" id="btnSettings" type="button">⚙ 설정</button>
+        <button class="lb-tb" id="btnLog" type="button">📋 업데이트 로그</button>
+        <button class="lb-tb back" id="btnLobbyBack" type="button">← 메인으로</button>
       </div>
     </div>
-  </section>
 
-  <!-- ============ MAP SELECT (맵 사진 카드) ============ -->
-  <section class="screen" id="mapSelect">
-    <div class="panel wide">
-      <header><h2 id="mapSelectTitle">맵 선택</h2><button class="x" id="mapBack" data-back="modeSelect">✕</button></header>
-      <div class="map-cards" id="mapCards"></div>
-      <p class="map-note" id="mapNote">맵을 누르면 바로 시작해.</p>
+    <div class="lb-who">
+      <b id="lbNick">플레이어</b>
+      <small id="lbSkinName">M4A1 기본 스킨</small>
+    </div>
+
+    <div class="lb-side">
+      <div class="lb-sec">
+        <div class="lb-lab">모드</div>
+        <div class="lb-modes" id="lobbyModes">
+          <button class="lb-mode on" data-mode="solo" type="button">싱글 웨이브</button>
+          <button class="lb-mode" data-mode="coop" type="button">협동</button>
+          <button class="lb-mode" data-mode="dm" type="button">데스매치</button>
+          <button class="lb-mode dev hidden" data-mode="sandbox" data-dev-only="1" type="button">개발</button>
+        </div>
+      </div>
+
+      <div class="lb-sec">
+        <div class="lb-lab">맵</div>
+        <div class="map-cards lb-maps" id="mapCards"></div>
+      </div>
+
+      <div class="lb-sec lb-room-slot" id="lobbyRoom">
+        <div id="roomIdle">
+          <button class="lb-btn" id="btnCreate" type="button">＋ 방 만들기</button>
+          <div class="lb-join">
+            <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="0000" class="lb-code-in">
+            <button class="lb-btn alt" id="btnJoin" type="button">참가</button>
+          </div>
+          <div class="lb-status" id="mpStatus"></div>
+        </div>
+        <div id="roomLive" class="hidden">
+          <div class="lb-room-top">
+            <div class="lb-room-code"><small>방 코드</small><b id="roomCode">0000</b></div>
+            <div class="lb-room-info">
+              <b id="lobbyMode">협동 웨이브</b>
+              <small id="lobbyMap">맵 · 아레나</small>
+            </div>
+          </div>
+          <div class="lb-room-btns">
+            <button class="lb-btn alt sm" id="btnCopyLink" type="button">🔗 초대 링크</button>
+            <button class="lb-btn alt sm" id="btnShare" type="button">공유</button>
+            <button class="lb-btn ghost sm" id="lobbyLeave" type="button">나가기</button>
+          </div>
+          <ul class="plist lb-plist" id="playerList"></ul>
+          <div class="lb-note" id="lobbyNote"></div>
+        </div>
+      </div>
+
+      <button class="lb-start" id="btnStart" type="button"><b id="btnStartLabel">▶ 게임 시작</b></button>
     </div>
   </section>
 
@@ -192,8 +233,19 @@
   <!-- ============ CHANGELOG ============ -->
   <section class="screen" id="changelog">
     <div class="panel">
-      <header><h2>업데이트 로그</h2><button class="x" data-back="menu">✕</button></header>
+      <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.1</div>
+          <ul>
+            <li>🏕️ <b>3D 로비</b> 추가 — 메인 화면에서 [▶ 시작]을 누르면 로비로 들어가고, 내 3D 캐릭터가 <b>지금 장착한 총 스킨</b>을 들고 플랫폼에 서 있어 (스킨을 바꾸면 로비 총도 바로 바뀜)</li>
+            <li>메인 화면은 <b>시작 · 버전 · 계정 · 전체화면</b>만 남기고 아주 깔끔하게 정리</li>
+            <li>🎒 인벤토리 · 🎄 출석 · ⚙ 설정 · 📋 업데이트 로그 · 🪙 코인을 <b>로비 한 화면</b>으로 옮겨 모음</li>
+            <li>로비에서 <b>모드</b>(싱글 웨이브 / 협동 / 데스매치)와 <b>맵 사진 카드</b>를 고르고 [▶ 게임 시작]으로 바로 출전</li>
+            <li>로비에서 <b>방 만들기 · 4자리 코드 참가 · 초대 링크 복사</b> — 방에 모인 친구들은 로비에서 내 캐릭터 옆에 <b>닉네임과 함께 3D로 나란히</b> 서</li>
+            <li>게임이 끝나면 <b>로비로</b> 돌아와 바로 다음 판을 준비 (일시정지 · 결과 화면)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.0</div>
           <ul>
@@ -479,63 +531,6 @@
     </div>
   </section>
 
-  <!-- ============ MULTIPLAYER ============ -->
-  <section class="screen" id="mp">
-    <div class="panel wide">
-      <header><h2>멀티플레이</h2><button class="x" data-back="menu">✕</button></header>
-      <div class="mp-grid">
-        <div class="mp-col">
-          <h3>방 만들기</h3>
-          <label class="field"><span>닉네임</span><input id="hostName" maxlength="12" placeholder="플레이어"></label>
-          <label class="field"><span>모드</span>
-            <select id="hostMode">
-              <option value="coop">협동 웨이브 (같이 방어)</option>
-              <option value="dm">데스매치 (서로 사격)</option>
-            </select>
-          </label>
-          <div class="mp-map">
-            <span class="mp-map-lab">맵</span>
-            <span class="mp-map-shot" id="mpMapShot"><img id="mpMapImg" src="assets/map-arena.webp" alt=""></span>
-            <b id="mpMapName">아레나</b>
-            <button class="mp-map-btn" id="btnMapPick" type="button">바꾸기</button>
-          </div>
-          <button class="go" id="btnCreate">방 만들기</button>
-          <p class="hint">4자리 방 코드가 만들어지고, 링크를 복사해 친구에게 보내면 돼.</p>
-        </div>
-        <div class="divider"></div>
-        <div class="mp-col">
-          <h3>방 참가</h3>
-          <label class="field"><span>닉네임</span><input id="joinName" maxlength="12" placeholder="플레이어"></label>
-          <label class="field"><span>방 코드</span><input id="joinCode" inputmode="numeric" maxlength="4" placeholder="0000" class="code"></label>
-          <button class="go alt" id="btnJoin">참가</button>
-          <p class="hint">친구가 보낸 링크를 열면 코드가 자동으로 들어가.</p>
-        </div>
-      </div>
-      <div class="netstatus" id="mpStatus"></div>
-    </div>
-  </section>
-
-  <!-- ============ LOBBY ============ -->
-  <section class="screen" id="lobby">
-    <div class="panel">
-      <header><h2>대기실</h2><button class="x" id="lobbyLeave">✕</button></header>
-      <div class="code-row">
-        <div class="code-box"><small>방 코드</small><b id="roomCode">0000</b></div>
-        <div class="code-btns">
-          <button id="btnCopyLink">링크 복사</button>
-          <button id="btnShare">공유</button>
-        </div>
-      </div>
-      <div class="lobby-mode" id="lobbyMode">협동 웨이브</div>
-      <div class="lobby-map" id="lobbyMap">맵 · 아레나</div>
-      <ul class="plist" id="playerList"></ul>
-      <div class="lobby-foot">
-        <span id="lobbyNote">친구를 기다리는 중…</span>
-        <button class="go" id="btnStart">시작</button>
-      </div>
-    </div>
-  </section>
-
   <!-- ============ SETTINGS ============ -->
   <section class="screen" id="settings">
     <div class="panel">
@@ -639,7 +634,7 @@
       <header><h2>일시정지</h2></header>
       <button class="go" id="btnResume">계속하기</button>
       <button class="go alt" id="btnPauseSettings">설정</button>
-      <button class="go ghost" id="btnQuit">메인으로</button>
+      <button class="go ghost" id="btnQuit">로비로</button>
     </div>
   </section>
 
@@ -652,7 +647,7 @@
         <div><small>처치</small><b id="ovKills">0</b></div>
       </div>
       <button class="go" id="btnRestart">다시 시작</button>
-      <button class="go ghost" id="btnToMenu">메인 화면</button>
+      <button class="go ghost" id="btnToMenu">로비로</button>
     </div>
   </section>
 
@@ -719,13 +714,13 @@
     </div>
   </section>
 
-<script src="js/util.js?v=225"></script>
-<script src="js/map_anyang.js?v=225"></script>
-<script src="js/world.js?v=225"></script>
-<script src="js/soldier.js?v=225"></script>
-<script src="js/viewmodel.js?v=225"></script>
-<script src="js/net.js?v=225"></script>
-<script src="js/game.js?v=225"></script>
+<script src="js/util.js?v=226"></script>
+<script src="js/map_anyang.js?v=226"></script>
+<script src="js/world.js?v=226"></script>
+<script src="js/soldier.js?v=226"></script>
+<script src="js/viewmodel.js?v=226"></script>
+<script src="js/net.js?v=226"></script>
+<script src="js/game.js?v=226"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
