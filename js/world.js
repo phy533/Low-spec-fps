@@ -90,6 +90,18 @@
       });
     }
     texMat(key, rx, ry) { return U.mat(key, Math.max(0.5, rx), Math.max(0.5, ry)); }
+    /* 밝기를 올린 텍스처 재질 — 어두운 텍스처에 자체 발광을 조금 더한다 */
+    texMatTint(key, rx, ry, lift) {
+      const k = 'lift|' + key + '|' + Math.round(rx) + '|' + Math.round(ry) + '|' + lift;
+      if (U.matCache[k]) return U.matCache[k];
+      const t = U.tex[key]().clone();
+      t.needsUpdate = true;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(Math.max(0.5, rx), Math.max(0.5, ry));
+      const m = new THREE.MeshLambertMaterial({ map: t, color: 0xffffff, emissive: lift });
+      U.matCache[k] = m;
+      return m;
+    }
 
     wallSeg(x0, z0, x1, z1, y0, y1, matKey, t) {
       t = t || 0.3;
@@ -818,578 +830,311 @@
     }
 
     /* ============================================================
-       ANYANG 1ST — 실제 지도 데이터 (js/map_anyang.js)
+       ANYANG 1ST — 1단계: 바닥 + 실제 건물 배치 (js/map_anyang.js)
+       · 카카오맵 스카이뷰·로드뷰에서 확인한 실제 위치·크기·모양만 옮긴다.
+       · 안양역·엔터식스는 선로 남쪽 같은 필지에 붙어 있고(만안로 232/244),
+         만안로를 건너 남쪽에 일반 상가 블록이 있다.
+       · 이 단계에서는 장식(가로수·벤치·버스·간판·현수막…)을 넣지 않는다.
        ============================================================ */
     buildAnyang() {
       const D = (LSF.MAP_DATA && LSF.MAP_DATA.anyang1st) || null;
-      const half = D && D.half ? D.half : 80;
+      const half = D && D.half ? D.half : 105;
       this.bounds = { x0: -half, x1: half, z0: -half, z1: half };
-      this.menuCam = { r: 52, y: 34, ty: 9, tx: -4, tz: -44 };
-      this.env(70, 260, half * 3.0, 'snow', half / 2.6, 0xc2ccd6);
+      this.menuCam = { r: 82, y: 66, ty: 4, tx: 8, tz: -8 };
+      this.env(90, 330, half * 3.4, 'snow', half / 2.6, 0xc9d3dd);
 
       if (!D) {
-        /* 데이터가 없을 때를 대비한 최소한의 사각 경기장 */
-        this.boundary(-half, half, -half, half, 5.2);
+        /* 데이터가 없을 때를 대비한 최소 경기장 */
+        this.boundary(-half, half, -half, half, 4.2);
         this.spawns = [{ x: 0, y: 0, z: 12, yaw: Math.PI }, { x: -14, y: 0, z: -12, yaw: 0 }];
         this.start = this.spawns[0];
         this.buildSnow(420);
         return;
       }
-      /* ---- 도로면 (월드 좌표 UV로 이어 붙인 한 장의 메쉬) ---- */
-      const roadMat = new THREE.MeshLambertMaterial({ map: U.tex.snowRoad(), color: 0xaab4bd });
-      const sideMat = new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe6edf3 });
-      const asphalt = { pos: [], uv: [] };
-      const walk = { pos: [], uv: [] };
-      const PUSH = (arr, x, y, z, u, v) => { arr.pos.push(x, y, z); arr.uv.push(u, v); };
 
-      const quad = (arr, a, b, c, d, y) => {
-        /* a,b,c,d = [x,z] 시계방향 */
-        const uvs = (p) => [p[0] / 9, p[1] / 9];
-        const p0 = uvs(a), p1 = uvs(b), p2 = uvs(c), p3 = uvs(d);
-        PUSH(arr, a[0], y, a[1], p0[0], p0[1]);
-        PUSH(arr, b[0], y, b[1], p1[0], p1[1]);
-        PUSH(arr, c[0], y, c[1], p2[0], p2[1]);
-        PUSH(arr, a[0], y, a[1], p0[0], p0[1]);
-        PUSH(arr, c[0], y, c[1], p2[0], p2[1]);
-        PUSH(arr, d[0], y, d[1], p3[0], p3[1]);
-      };
-      const strip = (arr, ax, az, bx, bz, off, width, y) => {
-        const dx = bx - ax, dz = bz - az;
-        const L = Math.hypot(dx, dz) || 1e-6;
-        const nx = -dz / L, nz = dx / L;
-        const a0 = [ax + nx * off, az + nz * off], b0 = [bx + nx * off, bz + nz * off];
-        const a1 = [ax + nx * (off + width), az + nz * (off + width)];
-        const b1 = [bx + nx * (off + width), bz + nz * (off + width)];
-        quad(arr, a0, b0, b1, a1, y);
-      };
-
-      for (const rd of D.roads) {
-        const w = rd.w, hw = w / 2;
-        for (let i = 0; i < rd.p.length - 1; i++) {
-          const a = rd.p[i], b = rd.p[i + 1];
-          const dx = b[0] - a[0], dz = b[1] - a[1];
-          const L = Math.hypot(dx, dz) || 1e-6;
-          const nx = -dz / L, nz = dx / L;
-          quad(asphalt,
-            [a[0] + nx * hw, a[1] + nz * hw], [b[0] + nx * hw, b[1] + nz * hw],
-            [b[0] - nx * hw, b[1] - nz * hw], [a[0] - nx * hw, a[1] - nz * hw], 0.006);
-          /* 양쪽 보도 */
-          if (rd.k !== 'pedestrian') {
-            strip(walk, a[0], a[1], b[0], b[1], hw, 3.0, 0.1);
-            strip(walk, a[0], a[1], b[0], b[1], -hw - 3.0, 3.0, 0.1);
-          }
-        }
-      }
-
-      const bake = (arr, mat, order) => {
-        if (!arr.pos.length) return;
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(arr.pos, 3));
-        g.setAttribute('uv', new THREE.Float32BufferAttribute(arr.uv, 2));
-        const n = new Float32Array(arr.pos.length);
-        for (let i = 1; i < n.length; i += 3) n[i] = 1;
-        g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-        g.computeBoundingSphere();
-        const m = new THREE.Mesh(g, mat);
-        m.renderOrder = order || 0;
-        this.scene.add(m); this.rayMeshes.push(m);
-      };
-      bake(walk, sideMat, 0);
-      bake(asphalt, roadMat, 1);
-
-      /* 차선·횡단보도 — 하나의 메쉬로 합쳐 그린다 (저사양) */
-      const lane = { pos: [], uv: [] };
-      const rectQuad = (arr, cx, cz, lenAlong, lenAcross, ang, y) => {
-        const ux = Math.cos(ang), uz = Math.sin(ang);
-        const nx = -uz, nz = ux;
-        const hl = lenAlong / 2, hw = lenAcross / 2;
-        const a = [cx - ux * hl - nx * hw, cz - uz * hl - nz * hw];
-        const b = [cx + ux * hl - nx * hw, cz + uz * hl - nz * hw];
-        const c = [cx + ux * hl + nx * hw, cz + uz * hl + nz * hw];
-        const d = [cx - ux * hl + nx * hw, cz - uz * hl + nz * hw];
-        quad(arr, a, b, c, d, y);
-      };
-      for (const rd of D.roads) {
-        if (rd.w < 9) continue;
-        for (let i = 0; i < rd.p.length - 1; i++) {
-          const a = rd.p[i], b = rd.p[i + 1];
-          const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-          if (L < 2) continue;
-          const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
-          const ang = Math.atan2(uz, ux);
-          const dx = Math.floor(L / 11);
-          for (let k = 0; k < dx; k++) {
-            const t = (k + 0.5) / dx;
-            rectQuad(lane, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 3.4, 0.16, ang, 0.014);
-          }
-        }
-      }
-
-      /* 횡단보도 — 차선 방향으로 긴 흰 줄무늬 */
-      for (const cw of D.crosswalks) {
-        const ux = Math.cos(cw.ry), uz = Math.sin(cw.ry);
-        const nx = -uz, nz = ux;
-        const N = Math.max(4, Math.round(cw.w / 0.85));
-        for (let i = 0; i < N; i++) {
-          const o = (i - (N - 1) / 2) * 0.85;
-          rectQuad(lane, cw.x + nx * o, cw.z + nz * o, cw.len, 0.42, cw.ry, 0.016);
-        }
-      }
-      bake(lane, new THREE.MeshBasicMaterial({ color: 0xdfe6ec }), 2);
-
-      /* ---- 건물 ---- */
-      const facades = ['facade0', 'facade1', 'facade2'];
-      const shops = ['shopfront0', 'shopfront1', 'shopfront2'];
-      D.buildings.forEach((b, i) => {
-        if (b.k === 'train_station') { this.anyangStation(b); return; }
-        if (b.k === 'ent6') { this.anyangEnter6(b); return; }
-        if (b.k === 'terminal') { this.anyangTerminal(b); return; }
-        if (b.k === 'block') { this.anyangBlock(b, i); return; }
-        this.anyangBuilding(b, i, facades[i % 3], shops[i % 3]);
-      });
-
-      /* ---- 가로등 ---- */
-      for (const l of D.lamps) this.lamp(l.x, l.z, l.ry);
-
-      /* ---- 거리 엄폐물 ---- */
-      for (const p of D.props) {
-        const ry = p.ry || 0;
-        switch (p.t) {
-          case 'car': this.car(p.x, p.z, ry, U.pick([0x3c4a58, 0x5a3b38, 0x4a4f42, 0x6b6f76, 0x7a3a3a])); break;
-          case 'crate': this.crate(p.x, p.z, 1.0 * (p.s || 1), 0, ry); break;
-          case 'barrel': this.barrel(p.x, p.z, 'rustMetal', 0, ry); break;
-          case 'barrier': this.barrier(p.x, p.z, ry); break;
-          case 'sandbag': this.sandbags(p.x, p.z, 2, 4, ry); break;
-          case 'container': this.container(p.x, p.z, ry, U.pick([0xb4533a, 0x3f7d99, 0xb28a52, 0x6d8a55])); break;
-          case 'planter': this.planter(p.x, p.z, ry); break;
-          case 'bollard': this.bollard(p.x, p.z); break;
-          case 'stall': this.stall(p.x, p.z, ry); break;
-          case 'bench': this.bench(p.x, p.z, ry); break;
-          case 'tree': this.tree(p.x, p.z, 0.9 * (p.s || 1)); break;
-          default: this.crate(p.x, p.z, 0.9, 0, ry);
-        }
-      }
-
-      /* ---- 크리스마스 장식 ---- */
-      this.xmasTree(-2.5, -8.0, 1.15, 0.2);
-      this.xmasTree(52, 30, 0.8);
-
-      /* ---- 카카오 로드뷰로 확인한 거리 풍경 ---- */
-      const S = D.street;
-      if (S) {
-        /* 버스 정류장 쉘터 + 역 앞 버스들 */
-        for (const sh of (S.shelters || [])) this.busShelter(sh.x, sh.z, sh.ry, sh.name, sh.code);
-        for (const bs of (S.buses || [])) this.bus(bs.x, bs.z, bs.ry, bs.k);
-        /* 신호등 */
-        for (const lt of (S.lights || [])) this.trafficLight(lt.x, lt.z, lt.ry);
-        /* 공사 현장 — 가림막 + 타워크레인 + 철골 골조 */
-        const C = S.construction;
-        if (C) {
-          this.hoarding(C.x0, C.z0, C.x1, C.z0);
-          this.hoarding(C.x1, C.z0, C.x1, C.z1);
-          this.hoarding(C.x0, C.z1, C.x0, C.z0);
-          this.crane(C.cx, C.cz, 0.6, C.ch || 34);
-          /* 올라가는 철골 골조 (기둥 + 슬래브) */
-          const fw = 16, fd = 14, cols = [-1, -0.34, 0.34, 1];
-          for (let f = 0; f < 3; f++) {
-            const fy = 3.2 + f * 3.4;
-            for (const cx of cols) for (const cz of cols) {
-              this.box(0.5, 3.4, 0.5, C.x1 - 12 + cx * fw / 2, fy - 1.7, C.z0 + 18 + cz * fd / 2, this.texMat('concreteDark', 0.6, 2));
-            }
-            this.box(fw + 1, 0.4, fd + 1, C.x1 - 12, fy, C.z0 + 18, this.texMat('concrete', 4, 3));
-          }
-          for (let i = 0; i < 3; i++) this.container(C.x1 - 6 + i * 3.2, C.z0 + 4, 0.1, U.pick([0xb4533a, 0x3f7d99, 0x6d8a55]));
-        }
-        /* 안양1번가 아치 */
-        if (S.arch) this.arch(S.arch.x, S.arch.z, S.arch.ry, S.arch.text);
-        /* 상가 세로 간판 */
-        for (const sg of (S.signs || [])) this.shopSign(sg.x, sg.y, sg.z, sg.text, { bg: sg.bg, fg: sg.fg }, sg.ry);
-      }
+      this.anyangGround(D);
+      this.anyangRoads(D);
+      this.anyangRail(D.landmarks.rail);
+      this.anyangCanopy(D.landmarks.canopy);
+      this.anyangStationHall(D.landmarks.stationHall);
+      this.anyangEnter6(D.landmarks.ent6);
+      this.anyangTerminal(D.landmarks.terminal);
+      for (let i = 0; i < D.buildings.length; i++) this.anyangBlock(D.buildings[i], i);
 
       /* ---- 경계 ---- */
-      this.boundary(-half, half, -half, half, 4.6);
+      this.boundary(-half, half, -half, half, 4.0);
 
-      /* ---- 스폰 ---- */
+      /* ---- 스폰: 모두 도로·광장 위 ---- */
       this.spawns = (D.spawns || []).map(s => ({ x: s.x, y: s.y || 0, z: s.z, yaw: s.yaw || 0 }));
       this.start = this.spawns[0] || { x: 0, y: 0, z: 0, yaw: 0 };
-      /* 시작 지점은 지도 한가운데 쪽이 보기 좋다 */
       let best = 1e9;
       for (const s of this.spawns) {
-        const d = Math.hypot(s.x, s.z);
-        if (d < best) { best = d; this.start = s; }
+        const d2 = Math.hypot(s.x, s.z - 26);
+        if (d2 < best) { best = d2; this.start = s; }
       }
 
       this.buildSnow(760);
     }
 
-    /* 안양역 건물 한 채 — 1층 상가 + 위층 사무실/주거 */
-    anyangBuilding(b, i, facadeKey, shopKey) {
-      const w = b.w, d = b.d;
-      const lv = U.clamp(Math.round(b.lv || 3), 2, 5);
-      const gh = 3.6;                       // 1층(상가) 높이
-      const fh = 2.9;                       // 위층 높이
-      const H = gh + (lv - 1) * fh;
-      const x = b.x, z = b.z;
-      const wall = U.mat(facadeKey, Math.max(1, w / 6.5), Math.max(1, (lv - 1)));
-      const shop = U.mat(shopKey, Math.max(1, w / 5.0), 1);
+    /* ---------- 바닥: 광장 · 버스터미널 앞 ---------- */
+    anyangGround(D) {
+      const plaza = { pos: [], uv: [] };
+      const q = (arr, x0, x1, z0, z1, y) => {
+        const v = (p) => [p[0] / 9, p[1] / 9];
+        const pts = [[x0, z0], [x1, z0], [x1, z1], [x0, z0], [x1, z1], [x0, z1]];
+        for (const p of pts) {
+          arr.pos.push(p[0], y, p[1]);
+          const uv = v(p); arr.uv.push(uv[0], uv[1]);
+        }
+      };
+      /* 역 앞 광장 — 만안로 북쪽 인도와 역사 사이 (버스 정류장이 서는 자리) */
+      q(plaza, -62, 70, 15.5, 33.5, 0.09);
+      /* 시외버스터미널 앞 차로·주차장 */
+      q(plaza, -56, -16, 57, 97, 0.04);
+      this.bakeMesh(plaza, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe9eff4, side: THREE.DoubleSide }), 0);
+    }
 
-      /* 위층 본체 */
-      const bodyH = Math.max(1.2, H - gh);
-      this.box(w, bodyH, d, x, gh + bodyH / 2, z, wall, { collide: false });
-      /* 1층 상가 띠 (살짝 튀어나오게) */
-      this.box(w + 0.34, gh, d + 0.34, x, gh / 2, z, shop, { collide: false });
-      /* 하나의 충돌 박스로 건물 전체를 막는다 */
-      this.collideBox(x, H / 2, z, w + 0.34, H, d + 0.34, 'building');
+    /* ---------- 도로 · 차선 · 횡단보도 ---------- */
+    anyangRoads(D) {
+      const asphalt = { pos: [], uv: [] };
+      const walk = { pos: [], uv: [] };
+      const lane = { pos: [], uv: [] };
 
-      /* 지붕 슬래브 + 눈 + 옥상 물탱크 */
-      this.box(w + 0.5, 0.26, d + 0.5, x, H + 0.13, z, this.texMat('concreteDark', 3, 3), { collide: false });
-      this.snowCap(x, H + 0.29, z, w + 0.2, d + 0.2);
-      if (lv >= 4 && (i % 3) === 0) {
-        const tw = Math.min(2.4, w * 0.3);
-        this.box(tw, 1.5, tw, x + w * 0.22, H + 0.95, z - d * 0.18, this.texMat('metal', 1, 1), { collide: false });
-        this.snowCap(x + w * 0.22, H + 1.72, z - d * 0.18, tw, tw);
+      const quad = (arr, a, b, c, d, y) => {
+        const uvp = (p) => [p[0] / 9, p[1] / 9];
+        const p0 = uvp(a), p1 = uvp(b), p2 = uvp(c), p3 = uvp(d);
+        arr.pos.push(a[0], y, a[1], b[0], y, b[1], c[0], y, c[1],
+                     a[0], y, a[1], c[0], y, c[1], d[0], y, d[1]);
+        arr.uv.push(p0[0], p0[1], p1[0], p1[1], p2[0], p2[1],
+                    p0[0], p0[1], p2[0], p2[1], p3[0], p3[1]);
+      };
+      const strip = (arr, ax, az, bx, bz, off, width, y) => {
+        const dx = bx - ax, dz = bz - az;
+        const L = Math.hypot(dx, dz) || 1e-6;
+        const nx = -dz / L, nz = dx / L;
+        quad(arr,
+          [ax + nx * off, az + nz * off], [bx + nx * off, bz + nz * off],
+          [bx + nx * (off + width), bz + nz * (off + width)],
+          [ax + nx * (off + width), az + nz * (off + width)], y);
+      };
+
+      for (const rd of D.roads) {
+        const hw = rd.w / 2;
+        for (let i = 0; i < rd.p.length - 1; i++) {
+          const a = rd.p[i], b = rd.p[i + 1];
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (L < 0.4) continue;
+          const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+          quad(asphalt,
+            [a[0] + nx * hw, a[1] + nz * hw],
+            [b[0] + nx * hw, b[1] + nz * hw],
+            [b[0] - nx * hw, b[1] - nz * hw],
+            [a[0] - nx * hw, a[1] - nz * hw], 0.02);
+          /* 양쪽 보도 */
+          if (rd.k !== 'pedestrian' && rd.k !== 'steps') {
+            strip(walk, a[0], a[1], b[0], b[1], hw, 3.2, 0.17);
+            strip(walk, a[0], a[1], b[0], b[1], -hw - 3.2, 3.2, 0.17);
+          }
+          /* 중앙선 점선 */
+          if (rd.w >= 9) {
+            const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            const n = Math.max(1, Math.floor(L / 10));
+            for (let k = 0; k < n; k++) {
+              const t = (k + 0.5) / n;
+              this.markQuad(lane, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 3.6, 0.16, ang, 0.05);
+            }
+          }
+        }
       }
-      /* 옥상 난간 */
-      const pr = 0.55, pt = 0.22;
-      const py = H + 0.26 + pr / 2;
-      this.box(w + 0.5, pr, pt, x, py, z - d / 2 - 0.14, this.texMat('concrete', 3, 1), { collide: false });
-      this.box(w + 0.5, pr, pt, x, py, z + d / 2 + 0.14, this.texMat('concrete', 3, 1), { collide: false });
-      this.box(pt, pr, d + 0.5, x - w / 2 - 0.14, py, z, this.texMat('concrete', 1, 2), { collide: false });
-      this.box(pt, pr, d + 0.5, x + w / 2 + 0.14, py, z, this.texMat('concrete', 1, 2), { collide: false });
-
-      /* 간판 — 상가 1층 위 띠 (네온 박스) */
-      if (b.k === 'commercial' || b.k === 'yes') {
-        const cols = [0xff8a3d, 0xffd166, 0x63d2ff, 0xff5d73, 0x9dff8a];
-        const col = cols[i % cols.length];
-        const face = (i % 2) ? 1 : -1;                 // 남/북 면 중 하나
-        const sw = w * 0.72, sh = 0.9;
-        const sign = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.18),
-          new THREE.MeshBasicMaterial({ color: col }));
-        sign.position.set(x, gh + 0.55, z + face * (d / 2 + 0.26));
-        this.scene.add(sign); this.rayMeshes.push(sign);
-        const glowEdge = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.16, 0.1, 0.22),
-          new THREE.MeshBasicMaterial({ color: 0xfff3d0 }));
-        glowEdge.position.set(x, gh + 0.55 + sh / 2, z + face * (d / 2 + 0.26));
-        this.scene.add(glowEdge);
+      /* 횡단보도 */
+      for (const cw of D.crosswalks) {
+        const ux = Math.cos(cw.ry), uz = Math.sin(cw.ry);
+        const nx = -uz, nz = ux;
+        const N = Math.max(4, Math.round(cw.w / 0.9));
+        for (let i = 0; i < N; i++) {
+          const o = (i - (N - 1) / 2) * 0.9;
+          this.markQuad(lane, cw.x + nx * o, cw.z + nz * o, cw.len, 0.44, cw.ry, 0.055);
+        }
       }
+      this.bakeMesh(walk, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe3eaf0, side: THREE.DoubleSide }), 1);
+      this.bakeMesh(asphalt, new THREE.MeshLambertMaterial({ map: U.tex.snowRoad(), color: 0xa2abb2, side: THREE.DoubleSide }), 2);
+      this.bakeMesh(lane, new THREE.MeshBasicMaterial({ color: 0xdfe6ec, side: THREE.DoubleSide }), 3);
+    }
 
-      /* 가게 앞 어닝 */
-      if ((i % 4) === 1) {
-        const aw = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.1, 1.3), U.flat(0x8d3b32));
-        aw.position.set(x, gh - 0.5, z + d / 2 + 0.6);
-        aw.rotation.x = -0.12;
-        this.scene.add(aw); this.rayMeshes.push(aw);
-        this.snowCap(x, gh - 0.42, z + d / 2 + 0.6, w * 0.55, 1.24);
+    /* 축에 나란한 흰 표시(차선·횡단보도) 한 칸 */
+    markQuad(arr, cx, cz, lenAlong, lenAcross, ang, y) {
+      const ux = Math.cos(ang), uz = Math.sin(ang);
+      const nx = -uz, nz = ux;
+      const hl = lenAlong / 2, hw = lenAcross / 2;
+      const pts = [
+        [cx - ux * hl - nx * hw, cz - uz * hl - nz * hw],
+        [cx + ux * hl - nx * hw, cz + uz * hl - nz * hw],
+        [cx + ux * hl + nx * hw, cz + uz * hl + nz * hw],
+        [cx - ux * hl + nx * hw, cz - uz * hl + nz * hw]
+      ];
+      const push = (p) => { arr.pos.push(p[0], y, p[1]); arr.uv.push(p[0] / 4, p[1] / 4); };
+      push(pts[0]); push(pts[1]); push(pts[2]);
+      push(pts[0]); push(pts[2]); push(pts[3]);
+    }
+
+    /* positions/uv 배열을 하나의 메쉬로 구워 넣는다 (저사양: 드로우콜 절약) */
+    bakeMesh(arr, mat, order) {
+      if (!arr.pos.length) return null;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(arr.pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(arr.uv, 2));
+      const nrm = new Float32Array(arr.pos.length);
+      for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat);
+      m.renderOrder = order || 0;
+      this.scene.add(m); this.rayMeshes.push(m);
+      return m;
+    }
+
+    /* ---------- 선로 · 승강장 ---------- */
+    anyangRail(R) {
+      if (!R) return;
+      const half = this.bounds.x1;
+      const bed = { pos: [], uv: [] };
+      this.markQuad(bed, 0, (R.z0 + R.z1) / 2, half * 2, R.z1 - R.z0, 0, 0.03);
+      this.bakeMesh(bed, new THREE.MeshLambertMaterial({ color: 0x6e7276, side: THREE.DoubleSide }), 1);
+      /* 레일 */
+      const sleepMat = U.flat(0x8b8f93);
+      const railSteel = U.flat(0xc3c9cf);
+      for (const z of (R.tracks || [])) {
+        this.box(half * 2, 0.12, 1.7, 0, 0.09, z, sleepMat, { collide: false });
+        this.box(half * 2, 0.1, 0.14, 0, 0.19, z - 0.6, railSteel, { collide: false });
+        this.box(half * 2, 0.1, 0.14, 0, 0.19, z + 0.6, railSteel, { collide: false });
+      }
+      /* 승강장 — 1m 높이 슬래브 */
+      for (const p of (R.platforms || [])) {
+        const d = p.z1 - p.z0;
+        this.box(half * 2 - 4, 1.0, d, 0, 0.5, (p.z0 + p.z1) / 2,
+          this.texMat('concrete', 12, 1), { kind: 'floor' });
       }
     }
 
-    /* ============================================================
-       안양역 랜드마크 — 카카오 로드뷰(2025.11~12 촬영) 참고
-       · 역: 유리 커튼월 · 낡은 목재 슬랫 벽 · 캐노피 · 자전거 거치대
-       · 엔터식스: 어두운 화강암 + ENTER 6 + 롯데하이마트 현수막
-       · 시외버스정류장 · 정류장 쉘터 · 경기도 적색버스 · 시내버스
-       · 공사 가림막 + 타워크레인 · 안양1번가 아치 · 한글 간판
-       ============================================================ */
-
-    /* 방향이 있는 충돌 박스 — 회전한 폭/깊이를 AABB로 감싼다 */
-    obb(x, z, w, d, h, ry, yBase) {
-      const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
-      const y0 = yBase || 0;
-      this.collideBox(x, y0 + h / 2, z, w * cs + d * sn, h, w * sn + d * cs, 'solid');
-    }
-    /* 그룹 로컬 좌표 → 월드 좌표 */
-    lp(x, z, ry, lx, lz) {
-      const c = Math.cos(ry || 0), s = Math.sin(ry || 0);
-      return [x + lx * c + lz * s, z - lx * s + lz * c];
-    }
-
-    /* ---- 안양역사 (유리 돔 + 슬랫 벽 + 자전거 거치대) ---- */
-    anyangStation(b) {
-      const x = b.x, z = b.z, w = b.w || 77, d = b.d || 10.1;
-      const zf = z + d / 2;                       // 광장 쪽(남쪽) 면
-      const H = 15.6;
-      /* 1) 아래층 — 콘크리트 + 낡은 목재 슬랫 */
-      this.box(w, 4.6, d, x, 2.3, z, this.texMat('slatWall', w / 13, 1.5), { collide: false });
-      /* 2) 위층 — 유리 커튼월 덩어리 */
-      this.box(w - 3.0, 10.6, d - 1.2, x, 4.6 + 5.3, z - 0.2,
-        this.texMat('stationGlass', w / 15, 2.1), { collide: false });
-      /* 3) 경사진 유리 지붕 + 처마 띠 */
-      this.box(w + 2.6, 0.36, d + 4.2, x, H + 0.2, z + 1.2,
-        this.texMat('stationGlass', w / 15, 0.5), { collide: false, rx: -0.1 });
-      this.box(w + 3.2, 0.5, 0.7, x, 4.95, zf + 0.1, U.flat(0xe4ebf1), { collide: false });
-      /* 4) '안양역 / Anyang Station' 간판 */
-      this.box(27, 3.9, 0.4, x - 2, 13.0, -68.35, U.flat(0x0f1c28), { collide: false });
-      this.panel(26, 3.5, x - 2, 13.0, -68.10,
-        U.signMat('안양역', { sub: 'Anyang Station', bg: '#0f1c28', fg: '#ffffff', w: 1024, h: 160, scale: 0.92 }));
-      /* 5) 출입구 캐노피 — 얇은 지붕 + 기둥 */
-      const cw = 26, cx = x - 8, cz = zf + 3.6;
-      this.box(cw, 0.24, 7.4, cx, 5.1, cz, U.flat(0xdbe7ef), { collide: false });
-      this.box(cw, 0.34, 0.42, cx, 5.28, cz + 3.5, U.flat(0xbcc8d2), { collide: false });
-      for (let i = 0; i < 5; i++) {
-        const px = cx - cw / 2 + 1.3 + i * (cw - 2.6) / 4;
-        this.box(0.3, 5.0, 0.3, px, 2.5, cz + 3.3, this.texMat('metal', 0.5, 3));
+    /* ---------- 승강장 캐노피 (아치형 유리 지붕) ---------- */
+    anyangCanopy(C) {
+      if (!C) return;
+      const x0 = C.x0, x1 = C.x1, z0 = C.z0, z1 = C.z1;
+      const w = x1 - x0, d = z1 - z0;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      const h = C.h || 8.6, rise = C.rise || 4.2;
+      const glass = this.texMat('stationGlass', Math.max(1, w / 14), 1.4);
+      /* 두 장의 경사 지붕으로 아치를 흉내낸다 */
+      this.box(w, 0.34, d * 0.58, cx, h + rise * 0.5, cz - d * 0.23, glass, { collide: false, rx: 0.2 });
+      this.box(w, 0.34, d * 0.58, cx, h + rise * 0.5, cz + d * 0.23, glass, { collide: false, rx: -0.2 });
+      /* 마구리 유리벽 */
+      this.box(0.3, h + rise * 0.4, d, x0 + 0.15, (h + rise * 0.4) / 2, cz,
+        this.texMat('stationGlass', d / 14, 1.6), { collide: false });
+      this.box(0.3, h + rise * 0.4, d, x1 - 0.15, (h + rise * 0.4) / 2, cz,
+        this.texMat('stationGlass', d / 14, 1.6), { collide: false });
+      /* 기둥 */
+      const colMat = this.texMat('metal', 0.5, 3);
+      for (let x = x0 + 3; x <= x1 - 3; x += 12) {
+        this.box(0.5, h, 0.5, x, h / 2, z1 - 0.6, colMat);
+        this.box(0.5, h, 0.5, x, h / 2, z0 + 0.6, colMat);
       }
-      /* 6) 유리 출입문 띠 */
-      this.box(17, 3.4, 0.4, cx, 1.7, zf + 0.22, U.mat('glass', 9, 2), { collide: false });
-      /* 7) 자전거 거치대 — 실루엣 판 두 줄 */
-      const bikeMat = new THREE.MeshBasicMaterial({ map: U.bikeTex(), transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, toneMapped: false });
-      for (let r = 0; r < 2; r++) {
-        const bx = x - w * 0.33 + r * 27;
-        this.panel(24, 1.3, bx, 0.98, zf + 2.1, bikeMat);
-        this.panel(24, 1.3, bx, 0.98, zf + 4.1, bikeMat);
-        this.box(24, 0.14, 0.26, bx, 0.86, zf + 2.1, U.flat(0x6d737a), { collide: false });
-        this.box(24, 0.14, 0.26, bx, 0.86, zf + 4.1, U.flat(0x6d737a), { collide: false });
-        this.collideBox(bx, 0.7, zf + 3.1, 24, 1.4, 2.4, 'solid');
+      this.snowCap(cx, h + rise * 0.95, cz, w, d * 0.9);
+    }
+
+    /* ---------- 안양역사 (긴 유리 홀 + 낮은 슬랫 벽) ---------- */
+    anyangStationHall(L) {
+      if (!L) return;
+      const x0 = L.x0, x1 = L.x1, z0 = L.z0, z1 = L.z1;
+      const w = x1 - x0, d = z1 - z0;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      const base = L.base || 4.6, H = L.h || 15.6;
+      /* 1) 아래층 — 낡은 목재 슬랫 벽 (앞으로 살짝 내민다) */
+      this.box(w + 0.9, base, d + 0.9, cx, base / 2, cz,
+        this.texMat('slatWall', Math.max(1, w / 13), 1.4), { collide: false });
+      /* 2) 위층 — 유리 커튼월 홀 */
+      const gh = H - base;
+      this.box(w - 2.2, gh, d - 2.6, cx, base + gh / 2, cz - 0.7,
+        this.texMatTint('stationGlass', Math.max(1, w / 15), 2.2, 0x1a2c3a), { collide: false });
+      /* 3) 살짝 기운 유리 지붕 + 처마 띠 */
+      this.box(w + 0.9, 0.3, d + 1.0, cx, H + 0.16, cz + 0.1,
+        U.flat(0xc7d6e0), { collide: false, rx: -0.04 });
+      this.box(w + 1.9, 0.5, 0.9, cx, H - 0.2, z1 + 0.55, U.flat(0xe9eff4), { collide: false });
+      this.box(w + 2.2, 0.34, 0.85, cx, base + 0.05, z1 + 0.9, U.flat(0xe6edf2), { collide: false });
+      /* 4) 출입구 캐노피 — 광장 쪽 */
+      const cw = Math.min(34, w * 0.62);
+      const ccx = cx - w * 0.12;
+      this.box(cw, 0.3, 6.6, ccx, base + 1.0, z1 + 3.2, U.flat(0xdbe7ef), { collide: false });
+      this.box(cw, 0.4, 0.5, ccx, base + 1.15, z1 + 6.4, U.flat(0xbcc8d2), { collide: false });
+      for (let i = 0; i < 4; i++) {
+        const px = ccx - cw / 2 + 1.6 + i * (cw - 3.2) / 3;
+        this.box(0.34, base + 0.9, 0.34, px, (base + 0.9) / 2, z1 + 6.2, this.texMat('metal', 0.5, 3));
       }
-      /* 8) 파란 역 안내판 (플랫폼 안내) */
-      const sx = x + w * 0.33;
-      this.box(0.22, 3.4, 0.22, sx, 1.7, zf + 2.6, this.texMat('metal', 0.4, 2));
-      this.panel(2.6, 1.6, sx, 3.1, zf + 2.45,
-        U.signMat('안양역', { sub: '1호선 · 경부선', bg: '#12408f', fg: '#ffffff', w: 512, h: 320, scale: 0.9 }));
-      /* 9) 건물 전체 충돌 */
-      this.collideBox(x, H / 2, z, w, H, d, 'building');
+      /* 5) 출입구 유리 띠 */
+      this.box(cw * 0.66, 3.3, 0.4, ccx, 1.65, z1 + 0.5, U.mat('glass', 9, 2), { collide: false });
+      /* 건물 전체 충돌 */
+      this.collideBox(cx, H / 2, cz, w, H, d, 'building');
+      this.snowCap(cx, H + 0.3, cz, w, d);
     }
 
-    /* ---- 엔터식스 안양역점 (어두운 화강암 + 유리 + 하이마트) ---- */
-    anyangEnter6(b) {
-      const x = b.x, z = b.z, w = b.w || 26, d = b.d || 24;
-      const zn = z - d / 2;                       // 만안로 쪽(북쪽) 면
-      const H = 29.5;
-      this.box(w, 5.8, d, x, 2.9, z, this.texMat('stoneDark', w / 9, 3), { collide: false });
-      this.box(w - 5, H - 5.8, d - 3, x, 5.8 + (H - 5.8) / 2, z,
-        this.texMat('stoneDark', (w - 5) / 9, (H - 5.8) / 7), { collide: false });
-      /* 앞면 유리 커튼월 */
-      this.box(w - 11, H - 10, 0.9, x, 5.8 + (H - 10) / 2, zn + 0.7,
-        this.texMat('towerGlass', 3.4, 6), { collide: false });
-      /* 동쪽 옆면 유리 */
-      this.box(0.9, H - 11, d - 9, x + w / 2 - 1.6, 5.8 + (H - 11) / 2, z,
-        this.texMat('towerGlass', 3, 6), { collide: false });
-      /* ENTER 6 간판 띠 */
-      this.box(w * 0.68, 3.1, 0.5, x - 1.2, 8.0, zn - 0.2, U.flat(0x191b1e), { collide: false });
-      this.panel(w * 0.64, 2.3, x - 1.2, 8.0, zn - 0.66,
-        U.signMat('ENTER 6', { bg: '#191b1e', fg: '#e8433f', w: 1024, h: 160, scale: 0.82 }), Math.PI);
-      /* 롯데하이마트 현수막 */
-      const himart = this._himart || (this._himart = new THREE.MeshBasicMaterial({ map: U.himartTex(), toneMapped: false }));
-      this.panel(9.6, 12.8, x + w * 0.29, 20.6, -33.75, himart, Math.PI);
-      /* 출입구 + 캐노피 */
-      this.box(11.5, 4.6, 0.5, x - 1.2, 2.3, zn - 0.15, U.mat('glass', 7, 2), { collide: false });
-      this.box(14.5, 0.36, 3.8, x - 1.2, 5.2, zn - 1.9, U.flat(0x1b1d20), { collide: false });
-      this.panel(6.6, 0.95, x - 1.2, 5.2, zn - 3.82,
-        U.signMat('ENTER 6', { bg: '#0e1012', fg: '#ffffff', w: 1024, h: 128, scale: 0.9 }), Math.PI);
-      /* 옥상 난간 + 눈 */
-      this.box(w - 5, 1.0, 0.26, x, H + 0.5, zn + 1.7, this.texMat('concrete', 3, 1), { collide: false });
-      this.box(w - 5, 1.0, 0.26, x, H + 0.5, z + d / 2 - 1.5, this.texMat('concrete', 3, 1), { collide: false });
-      this.snowCap(x, H + 0.08, z, w - 5, d - 3);
-      this.collideBox(x, H / 2, z, w, H, d, 'building');
+    /* ---------- 엔터식스 (계단식 매스: 화강암 타워 + 유리 타워 + 낮은 유리동) ---------- */
+    anyangEnter6(E) {
+      if (!E) return;
+      const put = (m, matKey, rx, ry, tint) => {
+        const w = m.x1 - m.x0, d = m.z1 - m.z0;
+        const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2;
+        const h = m.h;
+        this.box(w, h, d, cx, h / 2, cz,
+          tint ? this.texMatTint(matKey, Math.max(1, rx), Math.max(1, ry), tint)
+               : this.texMat(matKey, Math.max(1, rx), Math.max(1, ry)), { collide: false });
+        this.box(w + 0.5, 0.26, d + 0.5, cx, h + 0.13, cz, this.texMat('concreteDark', 3, 3), { collide: false });
+        this.snowCap(cx, h + 0.3, cz, w + 0.2, d + 0.2);
+        this.collideBox(cx, h / 2, cz, w, h, d, 'building');
+      };
+      /* 화강암 메인 타워 (북서쪽, 7층) */
+      if (E.granite) put(E.granite, 'stoneDark', 3.4, 5, 0x3c4248);
+      /* 유리 타워 (중앙, 가장 높다) */
+      if (E.glass) put(E.glass, 'towerGlass', 2.6, 6, 0x22333d);
+      /* 그 앞 낮은 포디움 (5층) */
+      if (E.podium) put(E.podium, 'stoneDark', 2.6, 4, 0x3c4248);
+      /* 남동 끝 낮은 유리동 (4층) */
+      if (E.low) put(E.low, 'glass', 4, 3, 0x1d2a33);
+      /* 1~2층 상가 유리 띠 (거리 쪽) — 매스 아래를 유리로 띄운다 */
+      const band = (m) => {
+        const w = m.x1 - m.x0;
+        this.box(w - 1.6, 8.0, 0.7, (m.x0 + m.x1) / 2, 5.2, m.z1 + 0.36,
+          this.texMatTint('glass', Math.max(2, w / 5), 2, 0x223038), { collide: false });
+      };
+      if (E.granite) band(E.granite);
+      if (E.podium) band(E.podium);
     }
 
-    /* ---- 안양역시외버스정류장 (한 층 유리 매표소) ---- */
-    anyangTerminal(b) {
-      const x = b.x, z = b.z, w = b.w || 18, d = b.d || 9;
-      this.box(w, 4.4, d, x, 2.2, z, U.mat('glass', 9, 1.8), { collide: false });
-      this.box(w + 0.4, 1.2, d + 0.4, x, 4.9, z, U.flat(0xe8eef3), { collide: false });
-      this.panel(w * 0.92, 1.05, x, 4.9, z + d / 2 + 0.5,
-        U.signMat('안양역시외버스정류장', { bg: '#20448a', fg: '#ffffff', w: 1024, h: 88, scale: 0.8 }));
-      this.box(w + 1.6, 0.32, d + 1.6, x, 5.6, z, U.flat(0xcfd8df), { collide: false });
-      this.snowCap(x, 5.79, z, w + 1.4, d + 1.4);
-      /* 유료주차장 안내판 */
-      this.box(0.2, 3.0, 0.2, x + w / 2 + 2.4, 1.5, z - d / 2 + 0.6, this.texMat('metal', 0.4, 2));
-      this.panel(2.2, 1.0, x + w / 2 + 2.4, 3.2, z - d / 2 + 0.45,
-        U.signMat('공영유료주차장', { bg: '#f3f6f9', fg: '#1d4f92', w: 512, h: 128, scale: 0.9 }));
-      this.collideBox(x, 2.2, z, w, 4.4, d, 'building');
+    /* ---------- 안양역시외버스터미널 (한 층 유리 매표소) ---------- */
+    anyangTerminal(T) {
+      if (!T) return;
+      const w = T.x1 - T.x0, d = T.z1 - T.z0;
+      const cx = (T.x0 + T.x1) / 2, cz = (T.z0 + T.z1) / 2;
+      const H = T.h || 6.4;
+      this.box(w, H, d, cx, H / 2, cz, this.texMatTint('glass', 9, 1.8, 0x2b3a44), { collide: false });
+      this.box(w + 1.4, 0.6, d + 1.4, cx, H + 0.3, cz, U.flat(0xdfe6eb), { collide: false });
+      this.snowCap(cx, H + 0.62, cz, w + 1.2, d + 1.2);
+      this.box(w + 1.2, 1.1, 0.3, cx, H - 0.6, T.z1 + 0.7, U.flat(0x2f5aa0), { collide: false });
+      this.collideBox(cx, H / 2, cz, w, H, d, 'building');
     }
 
-    /* ---- 바깥 구역 건물 (저사양: 몸통 + 지붕만) ---- */
+    /* ---------- 일반 상가·오피스 (실제 발자국 그대로) ---------- */
     anyangBlock(b, i) {
       const w = b.w, d = b.d;
-      const lv = U.clamp(Math.round(b.lv || 3), 2, 6);
-      const H = 3.6 + (lv - 1) * 2.9;
+      const lv = U.clamp(Math.round(b.lv || 3), 1, 27);
+      const H = 3.4 + (lv - 1) * 2.9;
       const keys = ['facade0', 'facade1', 'facade2'];
       this.box(w, H, d, b.x, H / 2, b.z,
         this.texMat(keys[i % 3], Math.max(1, w / 6.5), Math.max(1, lv - 1)), { collide: false });
-      this.snowCap(b.x, H + 0.12, b.z, w + 0.2, d + 0.2);
-      this.collideBox(b.x, H / 2, b.z, w + 0.4, H, d + 0.4, 'building');
-    }
-
-    /* ---- 버스 (경기도 적색 광역 · 시내 파랑 · 시외 보라) ---- */
-    bus(x, z, ry, kind) {
-      const L = kind === 'purple' ? 12.2 : 11.6, Wd = 2.5;
-      const g = new THREE.Group();
-      g.position.set(x, 0, z); g.rotation.y = ry || 0;
-      this.scene.add(g);
-      const put = (w, h, d, px, py, pz, mat, solid) => {
-        const m = new THREE.Mesh(U.unitBox(), mat);
-        m.scale.set(w, h, d); m.position.set(px, py, pz);
-        g.add(m); if (solid) this.rayMeshes.push(m); return m;
-      };
-      const livery = U.pixMat('bus:' + kind, () => U.busTex(kind));
-      const dark = U.flat(0x1b242b);
-      put(L, 2.5, Wd, 0, 1.86, 0, livery, true);
-      put(L - 0.5, 0.34, Wd - 0.22, 0, 3.24, 0, U.flat(0xdfe6eb));
-      put(0.18, 1.55, Wd - 0.28, L / 2 - 0.02, 2.15, 0, dark, true);
-      put(0.18, 1.35, Wd - 0.38, -L / 2 + 0.02, 2.05, 0, dark, true);
-      put(0.34, 0.5, Wd - 0.18, L / 2 + 0.06, 0.62, 0, U.flat(0x3a4148));
-      put(0.34, 0.5, Wd - 0.18, -L / 2 - 0.06, 0.62, 0, U.flat(0x3a4148));
-      const wg = U.wheelGeo();
-      [[L * 0.33, Wd / 2 - 0.06], [L * 0.33, -Wd / 2 + 0.06],
-       [-L * 0.3, Wd / 2 - 0.06], [-L * 0.3, -Wd / 2 + 0.06]].forEach((p) => {
-        const m = new THREE.Mesh(wg, U.flat(0x1a1c1e));
-        m.rotation.x = Math.PI / 2;
-        m.position.set(p[0], 0.52, p[1]);
-        g.add(m);
-      });
-      /* 앞 행선판 */
-      const label = kind === 'blue2' ? '2 안양역' : (kind === 'purple' ? '5188 시외' : (kind === 'gyeonggi' ? '9700 안양역' : '333 안양역'));
-      const sign = new THREE.Mesh(U.planeGeo(),
-        U.signMat(label, { bg: '#0d1114', fg: '#ffe9a8', w: 320, h: 80, scale: 0.8 }));
-      sign.scale.set(1.9, 0.5, 1);
-      sign.position.set(L / 2 + 0.02, 2.98, 0);
-      sign.rotation.y = Math.PI / 2;
-      g.add(sign);
-      /* 지붕 냉방기 + 눈 */
-      put(2.2, 0.4, 1.4, 0, 3.6, 0, U.flat(0xc9d2d8));
-      this.snowCap(x, 3.76, z, 2.2, 1.5, ry);
-      this.obb(x, z, L, Wd, 3.5, ry);
-      return g;
-    }
-
-    /* ---- 버스 정류장 쉘터 (유리 지붕 + 광고판 + 노선 표지) ---- */
-    busShelter(x, z, ry, name, code) {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z); g.rotation.y = ry || 0;
-      this.scene.add(g);
-      const put = (w, h, d, px, py, pz, mat) => {
-        const m = new THREE.Mesh(U.unitBox(), mat);
-        m.scale.set(w, h, d); m.position.set(px, py, pz);
-        g.add(m); this.rayMeshes.push(m); return m;
-      };
-      const steel = this.texMat('metal', 1, 2);
-      for (let i = -1; i <= 1; i++) put(0.14, 2.7, 0.14, i * 2.6, 1.35, -0.85, steel);
-      put(5.6, 0.16, 2.1, 0, 2.78, 0, U.flat(0xd7e3ea));
-      put(5.6, 0.3, 0.18, 0, 2.7, 1.02, steel);
-      put(5.2, 2.2, 0.1, 0, 1.5, -0.92, U.mat('glass', 6, 2));
-      const ad = new THREE.Mesh(U.planeGeo(), U.pixMat('busAd', () => U.busAdTex()));
-      ad.scale.set(1.25, 1.65, 1);
-      ad.position.set(1.95, 1.45, -0.85);
-      g.add(ad); this.rayMeshes.push(ad);
-      put(2.0, 0.1, 0.44, -1.2, 0.46, -0.5, this.texMat('wood', 2, 0.5));
-      put(0.1, 0.44, 0.4, -2.1, 0.23, -0.5, U.flat(0x4c5156));
-      put(0.1, 0.44, 0.4, -0.3, 0.23, -0.5, U.flat(0x4c5156));
-      put(0.1, 3.0, 0.1, -3.1, 1.5, 0.3, steel);
-      const plate = new THREE.Mesh(U.planeGeo(),
-        U.signMat(name, { sub: code, bg: '#ffffff', fg: '#1d4f92', w: 320, h: 400, scale: 0.8 }));
-      plate.scale.set(0.95, 1.2, 1);
-      plate.position.set(-3.1, 2.55, 0.42);
-      g.add(plate); this.rayMeshes.push(plate);
-      /* 뒤 유리벽만 막는다 (쉘터 안으로는 들어갈 수 있음) */
-      const back = this.lp(x, z, ry, 0, -0.92);
-      this.obb(back[0], back[1], 5.2, 0.24, 2.2, ry);
-      const post = this.lp(x, z, ry, -3.1, 0.3);
-      this.obb(post[0], post[1], 0.3, 0.3, 3.0, ry);
-      return g;
-    }
-
-    /* ---- 신호등 (차량용 3구 + 보행 신호) ---- */
-    trafficLight(x, z, ry) {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z); g.rotation.y = ry || 0;
-      this.scene.add(g);
-      const put = (w, h, d, px, py, pz, mat) => {
-        const m = new THREE.Mesh(U.unitBox(), mat);
-        m.scale.set(w, h, d); m.position.set(px, py, pz);
-        g.add(m); this.rayMeshes.push(m); return m;
-      };
-      const steel = U.flat(0x53585e);
-      put(0.2, 6.0, 0.2, 0, 3.0, 0, steel);
-      put(4.6, 0.16, 0.16, 2.3, 5.6, 0, steel);
-      put(1.05, 0.4, 0.3, 4.3, 5.4, 0, U.flat(0x23272b));
-      [[0xff3b30, -0.32], [0xffcc33, 0], [0x35d07f, 0.32]].forEach((p) => {
-        put(0.2, 0.2, 0.05, 4.3 + p[1], 5.4, 0.17, U.glow(p[0]));
-      });
-      put(0.18, 1.1, 0.26, 0.34, 3.2, 0.1, U.flat(0x23272b));
-      put(0.15, 0.15, 0.05, 0.34, 3.5, 0.25, U.glow(0xff5548));
-      put(0.15, 0.15, 0.05, 0.34, 2.95, 0.25, U.glow(0x35d07f));
-      this.obb(x, z, 0.5, 0.5, 6.0, ry);
-      return g;
-    }
-
-    /* ---- 타워크레인 ---- */
-    crane(x, z, ry, h) {
-      const H = h || 34;
-      const g = new THREE.Group();
-      g.position.set(x, 0, z); g.rotation.y = ry || 0;
-      this.scene.add(g);
-      const put = (w, hh, d, px, py, pz, mat) => {
-        const m = new THREE.Mesh(U.unitBox(), mat);
-        m.scale.set(w, hh, d); m.position.set(px, py, pz);
-        g.add(m); this.rayMeshes.push(m); return m;
-      };
-      const yel = U.flat(0xd9a02b), yel2 = U.flat(0xe8b53f);
-      put(1.8, H, 1.8, 0, H / 2, 0, yel);
-      put(26, 0.8, 0.9, 9, H + 0.6, 0, yel2);
-      put(8, 0.7, 0.8, -4.2, H + 0.6, 0, yel2);
-      put(1.2, 2.2, 1.2, 0, H + 1.4, 0, yel);
-      put(2.6, 1.8, 1.6, -7.4, H - 0.5, 0, U.flat(0x6a6f74));
-      put(0.09, 7, 0.09, 0.9, H + 3.6, 0, U.flat(0x33373a));
-      put(0.09, 11, 0.09, 21, H - 4.4, 0, U.flat(0x33373a));
-      put(0.9, 0.9, 0.9, 20.6, H - 9.6, 0, U.flat(0x2d3236));
-      this.obb(x, z, 2.2, 2.2, H, ry);
-      return g;
-    }
-
-    /* ---- 공사 가림막 (파란 글씨 판) ---- */
-    hoarding(x0, z0, x1, z1, h) {
-      const H = h || 2.9;
-      const dx = x1 - x0, dz = z1 - z0;
-      const L = Math.hypot(dx, dz);
-      if (L < 0.5) return;
-      const ang = Math.atan2(dz, dx);
-      const mat = U.pixMat('hoarding', () => U.hoardingTex());
-      const n = Math.max(1, Math.round(L / 6));
-      for (let i = 0; i < n; i++) {
-        const t = (i + 0.5) / n;
-        const cx = x0 + dx * t, cz = z0 + dz * t;
-        const m = new THREE.Mesh(U.unitBox(), mat);
-        m.scale.set(L / n + 0.05, H, 0.2);
-        m.position.set(cx, H / 2, cz);
-        m.rotation.y = -ang;
-        this.scene.add(m); this.rayMeshes.push(m);
-        this.obb(cx, cz, L / n, 0.2, H, -ang);
-      }
-    }
-
-    /* ---- 안양1번가 아치 ---- */
-    arch(x, z, ry, text) {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z); g.rotation.y = ry || 0;
-      this.scene.add(g);
-      const put = (w, h, d, px, py, pz, mat) => {
-        const m = new THREE.Mesh(U.unitBox(), mat);
-        m.scale.set(w, h, d); m.position.set(px, py, pz);
-        g.add(m); this.rayMeshes.push(m); return m;
-      };
-      const steel = U.flat(0x3c4750);
-      put(0.6, 6.6, 0.6, -5.2, 3.3, 0, steel);
-      put(0.6, 6.6, 0.6, 5.2, 3.3, 0, steel);
-      put(11.8, 0.5, 0.7, 0, 6.7, 0, steel);
-      const mat = U.signMat(text, { bg: '#1d4f92', fg: '#ffffff', w: 1024, h: 96, scale: 0.9 });
-      const a = new THREE.Mesh(U.planeGeo(), mat);
-      a.scale.set(10.6, 1.15, 1); a.position.set(0, 5.6, -0.36);
-      g.add(a); this.rayMeshes.push(a);
-      const b2 = new THREE.Mesh(U.planeGeo(), mat);
-      b2.scale.set(10.6, 1.15, 1); b2.position.set(0, 5.6, 0.36); b2.rotation.y = Math.PI;
-      g.add(b2); this.rayMeshes.push(b2);
-      this.obb(x, z, 0.8, 0.8, 6.6, ry);
-      const [px2, pz2] = this.lp(x, z, ry, 5.2, 0);
-      const [px3, pz3] = this.lp(x, z, ry, -5.2, 0);
-      this.obb(px2, pz2, 0.8, 0.8, 6.6, ry);
-      this.obb(px3, pz3, 0.8, 0.8, 6.6, ry);
-      return g;
-    }
-
-    /* ---- 상가 세로 간판 ---- */
-    shopSign(x, y, z, text, o, ry) {
-      return this.panel(1.05, 3.0, x, y, z, U.signMat(text, Object.assign({ vert: true }, o || {})), ry || 0);
+      /* 지붕 슬래브 + 눈 */
+      this.box(w + 0.4, 0.26, d + 0.4, b.x, H + 0.13, b.z,
+        this.texMat('concreteDark', 3, 3), { collide: false });
+      this.snowCap(b.x, H + 0.28, b.z, w + 0.2, d + 0.2);
+      this.collideBox(b.x, H / 2, b.z, w, H, d, 'building');
     }
 
     /* ============================================================
