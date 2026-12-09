@@ -13,7 +13,7 @@
   const REVIVE_RANGE = 2.6;   // 살리기 버튼이 뜨는 거리
   const WPN = { mag: 30, reserve: 120, rate: 0.092, reload: 2.95, body: 20, head: 45, limb: 15 };
   const ENEMY_HP = 150;       // 일반 AI 적 체력
-  const LEAN_ANGLE = 0.61;   // ≈ 35°
+  const LEAN_ANGLE = 0.314;  // ≈ 18°
   const ROOM_CHARS = '0123456789';
 
   /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
@@ -3474,7 +3474,7 @@
       const recP = shakeOn ? this.recP : 0;
       if (P.dead) P.eye = damp(P.eye, 0.22, 1.9, dt);
       this.vm.gun.visible = !P.dead;
-      /* 몸 기울이기 — 시야를 옆으로 옮기고 화면을 35°(0.61rad)까지 기울인다 */
+      /* 몸 기울이기 — 시야를 옆으로 옮기고 화면을 18°(0.314rad)까지 기울인다 */
       const leanSide = P.dead ? 0 : this.leanAmount();
       const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
       this.camera.position.set(
