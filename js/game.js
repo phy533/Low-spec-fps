@@ -817,7 +817,7 @@
       }, { passive: false });
       $('btnCrouch').addEventListener('click', () => this.crouchTap());
       if ($('btnProne')) {
-        $('btnProne').addEventListener('touchstart', (e) => { e.preventDefault(); this.toggleProne(); }, { passive: false });
+        $('btnProne').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); this.toggleProne(); }, { passive: false });
         $('btnProne').addEventListener('click', () => this.toggleProne());
       }
       const leanTap = (dir) => {
@@ -829,7 +829,7 @@
       [['btnLeanL', -1], ['btnLeanR', 1]].forEach((pair) => {
         const el = $(pair[0]);
         if (!el) return;
-        el.addEventListener('touchstart', (e) => { e.preventDefault(); leanTap(pair[1]); }, { passive: false });
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); leanTap(pair[1]); }, { passive: false });
         el.addEventListener('click', () => leanTap(pair[1]));
       });
       const togSprint = () => {
