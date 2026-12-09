@@ -105,6 +105,7 @@
       this.shellsW = [];      // 세계 좌표에 떨어진 탄피
       this.magDrops = [];     // 바닥에 떨어진 탄창
       this.supplyDrops = [];  // 📦 하늘에서 내려오는 보급 상자
+      this.enemyBullets = []; // 적이 쏜 실제 탄환 (날아가서 맞으면 피해)
       this.decals = [];       // 벽·바닥 탄흔
       this.sandboxWaves = false;
       this.feedTimers = [];
@@ -1335,7 +1336,7 @@
       let dx, dz;
       if (spd > 0.8) { dx = P.vel.x / spd; dz = P.vel.z / spd; }
       else { dx = -Math.sin(P.yaw); dz = -Math.cos(P.yaw); }
-      P.slide.t = 0.68;
+      P.slide.t = 0.85;   /* 기존 0.68초 → 더 길고(약 1.5배 거리) 시원하게 */
       P.slide.dx = dx;
       P.slide.dz = dz;
       P.sprint = false; P.crouch = false; P.prone = false;
@@ -2213,6 +2214,7 @@
       this.decals.length = 0;
       for (const s of this.supplyDrops) this.scene.remove(s.g);
       this.supplyDrops.length = 0;
+      this.enemyBullets.length = 0;
       this.medkitSpawnT = 3.5;
       this.sandboxWaves = false;
       if ($('devWaveBtn')) $('devWaveBtn').classList.remove('on');
@@ -3141,8 +3143,8 @@
       /* 슬라이드 — 정해진 방향으로 빠르게 미끄러지며 감속 */
       if (P.slide.t > 0) {
         P.slide.t = Math.max(0, P.slide.t - dt);
-        const k = P.slide.t / 0.68;
-        const slideSpd = 3.0 + 6.2 * k * k;
+        const k = P.slide.t / 0.85;
+        const slideSpd = 3.4 + 8.0 * k * k;
         tx = P.slide.dx * slideSpd;
         tz = P.slide.dz * slideSpd;
         accel = 7;
@@ -3647,6 +3649,30 @@
           mvz = (dz / dist) * e.speed * 0.55 + (dx / dist) * e.flank * e.speed * 0.45;
         } /* else 'hold': stand steady to aim & shoot */
 
+        /* --- 벽에 막히면 잠시 옆으로 돌아가는 우회 주행 --- */
+        if (e.detourT === undefined) e.detourT = 0;
+        const want = Math.hypot(mvx, mvz);
+        if (e.detourT <= 0 && want > 0.2) {
+          const ux = mvx / want, uz = mvz / want;
+          const blocked = !this.world.pointFree(e.pos.x + ux * 1.6, e.pos.z + uz * 1.6, 0.45);
+          /* 실제로 못 나가고 있으면(막혀서 제자리)도 우회 시작 */
+          const stuck = (e.stuckT || 0) > 0.25;
+          if (blocked || stuck) {
+            const px = -uz, pz = ux;
+            const lf = this.world.pointFree(e.pos.x + px * 1.9, e.pos.z + pz * 1.9, 0.5);
+            const rf = this.world.pointFree(e.pos.x - px * 1.9, e.pos.z - pz * 1.9, 0.5);
+            e.detourDir = (lf === rf) ? (Math.random() < 0.5 ? 1 : -1) : (lf ? 1 : -1);
+            e.detourT = U.rand(1.0, 1.5);
+            e.stuckT = 0;
+          }
+        }
+        if (e.detourT > 0) {
+          e.detourT -= dt;
+          const px = -(dz / dist), pz = (dx / dist);
+          mvx = px * e.detourDir * e.speed * 1.05 + (dx / dist) * e.speed * 0.32;
+          mvz = pz * e.detourDir * e.speed * 1.05 + (dz / dist) * e.speed * 0.32;
+        }
+
         /* separation */
         for (const o of this.enemies.values()) {
           if (o === e || !o.alive) continue;
@@ -3655,48 +3681,167 @@
           if (d2 < 1.5 && d2 > 0.001) { mvx += (ddx / d2) * 2.2; mvz += (ddz / d2) * 2.2; }
         }
 
+        const bx0 = e.pos.x, bz0 = e.pos.z;
         this.moveActor(e, mvx, mvz, dt);
+        /* 제자리 걸음 판정 — 막혀서 거의 못 움직였으면 다음 프레임에 우회 */
+        const moved = Math.hypot(e.pos.x - bx0, e.pos.z - bz0);
+        const wanted = Math.hypot(mvx, mvz) * dt;
+        if (wanted > 0.012 && moved < wanted * 0.35) e.stuckT = (e.stuckT || 0) + dt;
+        else e.stuckT = 0;
         e.s.group.position.copy(e.pos);
         e.s.animate(dt, Math.hypot(mvx, mvz), true);
 
-        /* shooting */
+        /* shooting — 총구에서 실제 탄환이 날아간다 (피할 수 있다) */
         e.fireT -= dt;
         if (los && dist < 40 && e.fireT <= 0) {
           e.fireT = e.boss ? U.rand(0.5, 0.95) : U.rand(1.1, 2.3);
           e.s.muzzle();
           this.audio.enemyShot();
-          /* 날아오는 적 탄환이 보이도록 총구→목표로 예광탄을 그린다 */
           const mz = this.enemyMuzzle(e, tgt.pos.x, tgt.pos.z);
-          const aimY = tgt.isLocal ? this.P.pos.y + this.P.eye * 0.9 : tgt.pos.y + 1.2;
+          const aimY = tgt.isLocal ? this.P.pos.y + this.P.eye * 0.92 : tgt.pos.y + 1.25;
           const aim = V3(tgt.pos.x, aimY, tgt.pos.z);
-          const hitChance = clamp((tgt.isLocal ? 1.15 : 1.1) - dist / 45 + (e.boss ? 0.12 : 0), 0.15, 0.9);
-          const willHit = Math.random() < hitChance;
-          if (!willHit) {
-            aim.x += U.rand(-1.1, 1.1); aim.y += U.rand(-0.7, 0.8); aim.z += U.rand(-1.1, 1.1);
-          }
+          /* 조준 오차 — 가까울수록 정확, 멀수록 빗나가기 쉽다 */
+          const err = (e.boss ? 0.34 : 0.45) + dist * 0.02;
+          const ea = U.rand(0, Math.PI * 2), er = Math.sqrt(Math.random()) * err;
+          aim.x += Math.cos(ea) * er;
+          aim.z += Math.sin(ea) * er;
+          aim.y += U.rand(-0.4, 0.5) * Math.max(0.4, err / 0.6);
           const bcol = e.boss ? 0xff3b2f : 0xff7a3a;
+          const dir = aim.clone().sub(mz).normalize();
           this.spawnTracer(mz, aim, bcol);
-          this.spawnBulletStreak(mz, aim, bcol, { trail: 1.8, speed: 82 });
+          this.spawnBulletStreak(mz, aim, bcol, { trail: 2.2, speed: 52 });
           if (this.netRole === 'host' && this.net.peerCount && this.net.peerCount() > 0) {
             this.net.broadcast({ t: 'tracer', a: [r2(mz.x), r2(mz.y), r2(mz.z)], b: [r2(aim.x), r2(aim.y), r2(aim.z)], c: bcol, k: 'b' });
           }
-          if (willHit) {
-            if (tgt.isLocal) {
-              const hs = Math.random() < 0.20;
-              const dmg = e.boss ? (hs ? 22 : U.randInt(12, 15)) : (hs ? 7 : U.randInt(4, 5));
-              this.hurtLocal(dmg, e.pos);
-              if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: 'H', h: this.P.hp });
-            } else if (this.netRole === 'host' && tgt.id) {
-              const p = this.players.get(tgt.id);
-              if (p && !p.dead) {
-                const hs = Math.random() < 0.20;
-                const dmg = e.boss ? (hs ? 22 : U.randInt(12, 15)) : (hs ? 7 : U.randInt(4, 5));
-                p.hp = Math.max(0, p.hp - dmg);
-                this.net.broadcast({ t: 'hp', i: tgt.id, h: p.hp });
-                if (p.hp <= 0) this.playerDied(tgt.id, 'H');
-              }
-            }
+          this.enemyBullets.push({
+            p: mz.clone(), d: dir, spd: e.boss ? 55 : 46, life: 2.6,
+            dmgB: e.boss ? 8 : U.randInt(4, 5), dmgH: e.boss ? 15 : 7,
+            by: e.id, fromX: e.pos.x, fromZ: e.pos.z
+          });
+        }
+      }
+    }
+
+    /* ============================================================
+       적 탄환 — 날아가는 동안에만 피해를 준다 (엄폐·무빙으로 회피 가능)
+       ============================================================ */
+    updateEnemyBullets(dt) {
+      const list = this.enemyBullets;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const b = list[i];
+        b.life -= dt;
+        const A = b.p;
+        const step = b.spd * dt;
+        const B = A.clone().addScaledVector(b.d, step);
+        /* 벽·엄폐물에 막히는지 (충돌체 사각형과 직선 교차) */
+        let wallT = 1, wallC = null;
+        const cs = this.world.colliders;
+        for (let k = 0; k < cs.length; k++) {
+          const c = cs[k];
+          if (c.maxY < A.y && c.maxY < B.y) continue;
+          const t = this.segAabbT(A, B, c);
+          if (t !== null && t < wallT) { wallT = t; wallC = c; }
+        }
+        /* 사람 맞았는지 — 벽보다 가까울 때만 */
+        const hit = (wallT < 1) ? null : this.bulletHitTarget(A, B);
+        if (hit) {
+          this.applyBulletDamage(hit, b);
+          list.splice(i, 1);
+          continue;
+        }
+        if (wallT < 1) {
+          const pt = A.clone().lerp(B, wallT);
+          if (Math.random() < 0.5) this.addImpact(pt, b.d.clone().negate());
+          this.smokePuff(pt, 1, 0xb9c3cb);
+          list.splice(i, 1);
+          continue;
+        }
+        b.p.copy(B);
+        if (b.life <= 0 || b.p.y < -2) list.splice(i, 1);
+      }
+    }
+
+    /* 직선(A→B)과 사각 충돌체의 교차 t (없으면 null) */
+    segAabbT(a, b, c) {
+      let t0 = 0, t1 = 1;
+      const d = [b.x - a.x, b.y - a.y, b.z - a.z];
+      const o = [a.x, a.y, a.z];
+      const mn = [c.minX, c.minY, c.minZ], mx = [c.maxX, c.maxY, c.maxZ];
+      for (let i = 0; i < 3; i++) {
+        if (Math.abs(d[i]) < 1e-6) {
+          if (o[i] < mn[i] || o[i] > mx[i]) return null;
+          continue;
+        }
+        let ta = (mn[i] - o[i]) / d[i], tb = (mx[i] - o[i]) / d[i];
+        if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+        if (ta > t0) t0 = ta;
+        if (tb < t1) t1 = tb;
+        if (t0 > t1) return null;
+      }
+      return t0;
+    }
+
+    /* 원기둥(플레이어) 교차 t */
+    segCylT(ax, az, bx, bz, px, pz, r) {
+      const dx = bx - ax, dz = bz - az;
+      const fx = ax - px, fz = az - pz;
+      const a = dx * dx + dz * dz;
+      const c = fx * fx + fz * fz - r * r;
+      if (c <= 0) return 0;
+      if (a < 1e-9) return null;
+      const bq = 2 * (fx * dx + fz * dz);
+      const disc = bq * bq - 4 * a * c;
+      if (disc < 0) return null;
+      const sq = Math.sqrt(disc);
+      let t = (-bq - sq) / (2 * a);
+      if (t < 0) t = (-bq + sq) / (2 * a);
+      if (t < 0 || t > 1) return null;
+      return t;
+    }
+
+    bulletHitTarget(A, B) {
+      /* 나 */
+      if (!this.P.dead) {
+        const h = this.P.prone ? 0.62 : this.P.crouch ? 1.18 : 1.8;
+        const t = this.segCylT(A.x, A.z, B.x, B.z, this.P.pos.x, this.P.pos.z, 0.36);
+        if (t !== null) {
+          const y = A.y + (B.y - A.y) * t;
+          const feet = this.P.pos.y;
+          if (y >= feet - 0.02 && y <= feet + h) {
+            return { local: true, head: y >= feet + h - 0.30 };
           }
+        }
+      }
+      /* 협동·데스매치 상대 (호스트가 피해를 판정한다) */
+      if (this.netRole === 'host') {
+        for (const [id, rp] of this.remotes) {
+          if (rp.dead) continue;
+          const h = rp.prone ? 0.62 : rp.crouch ? 1.18 : 1.8;
+          const t = this.segCylT(A.x, A.z, B.x, B.z, rp.pos.x, rp.pos.z, 0.38);
+          if (t === null) continue;
+          const y = A.y + (B.y - A.y) * t;
+          const feet = rp.pos.y;
+          if (y >= feet - 0.02 && y <= feet + h) {
+            return { id, head: y >= feet + h - 0.30 };
+          }
+        }
+      }
+      return null;
+    }
+
+    applyBulletDamage(hit, b) {
+      const dmg = hit.head ? b.dmgH : b.dmgB;
+      const fromPos = V3(b.fromX, this.P.pos.y + 1.2, b.fromZ);
+      if (hit.local) {
+        if (this.P.dead) return;
+        this.hurtLocal(dmg, fromPos);
+        if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: 'H', h: this.P.hp });
+      } else if (hit.id) {
+        const p = this.players.get(hit.id);
+        if (p && !p.dead) {
+          p.hp = Math.max(0, p.hp - dmg);
+          this.net.broadcast({ t: 'hp', i: hit.id, h: p.hp });
+          if (p.hp <= 0) this.playerDied(hit.id, 'H');
         }
       }
     }
@@ -4476,6 +4621,7 @@
       this.updateEffects(dt);
       this.updateDrops(dt);
       this.updateSupplyDrops(dt);
+      this.updateEnemyBullets(dt);
       this.onSnapshotTick(dt);
       this.world.updateSnow(dt, this.P.pos.x, this.P.pos.z);
       this.vm.update(dt, Math.min(1, Math.hypot(this.P.vel.x, this.P.vel.z) / 4.0), this.mouseDX || 0, this.mouseDY || 0);
