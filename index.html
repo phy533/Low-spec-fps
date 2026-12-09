@@ -85,6 +85,7 @@
         <button class="dev-btn on" id="devGod" type="button">무적 ON</button>
         <button class="dev-btn on" id="devInf" type="button">무한탄 ON</button>
         <button class="dev-btn" id="devInfStam" type="button">기력무한 OFF</button>
+        <button class="dev-btn" id="devFly" type="button">비행 OFF</button>
         <button class="dev-btn" id="devFreeze" type="button">AI정지 OFF</button>
         <button class="dev-btn" id="devSpawnEnemy" type="button">+적 1명</button>
         <button class="dev-btn" id="devSpawnMed" type="button">+힐 템</button>
@@ -242,6 +243,11 @@
             <li>🎒 인벤토리 · 🎄 출석 · ⚙ 설정 · 📋 업데이트 로그 · 🪙 코인을 <b>로비 한 화면</b>으로 옮겨 모음</li>
             <li>로비에서 <b>모드</b>(싱글 웨이브 / 협동 / 데스매치)와 <b>맵 사진 카드</b>를 고르고 [▶ 게임 시작]으로 바로 출전</li>
             <li>로비에서 <b>방 만들기 · 4자리 코드 참가 · 초대 링크 복사</b> — 방에 모인 친구들은 로비에서 내 캐릭터 옆에 <b>닉네임과 함께 3D로 나란히</b> 서</li>
+            <li>📦 웨이브 10 보급품이 <b>하늘에서 낙하산을 타고 내려오는 보급 상자</b>로 바뀜 — 건물·엄폐물과 겹치지 않는 빈 자리에 내려앉아 먼지를 일으키고 뚜껑이 열리며 힐·드링크가 쏟아져</li>
+            <li>👹 웨이브 10 보스가 진짜 위협으로 — <b>체력 3000</b>, 더 빠르게 움직이고 더 자주·아프게 쏘아 댐 (웨이브 20·30…과 협동 인원이 많을수록 더 두둑해짐)</li>
+            <li>🛣️ 안양역 도로·인도 정리 — 차도·인도 높이를 한 단계씩 맞추고 <b>연석</b>을 세워 겹쳐 보이던 판을 정리, 탄피·탄창이 인도 위에 제대로 쌓임</li>
+            <li>🧍 캐릭터(적·보스·멀티플레이·로비 전부) 목과 몸통이 떨어져 보이던 부분을 붙임</li>
+            <li>🔫 탄피가 허공이 아닌 <b>실제 약실 배출구</b>에서 튀어나오게 수정</li>
             <li>게임 중 왼쪽 위 HUD 정리 — <b>모드 표시(싱글)를 없애고</b> 탄약 박스를 체력·기력 박스 <b>바로 밑에 밀착</b>시켜 조금 작게 다듬음 (숫자는 그대로 읽기 쉽게)</li>
             <li>게임이 끝나면 <b>로비로</b> 돌아와 바로 다음 판을 준비 (일시정지 · 결과 화면)</li>
           </ul>
@@ -702,10 +708,19 @@
   <section class="screen" id="devCmdModal" style="z-index:60">
     <div class="panel" style="max-width:340px">
       <header><h2>⌨ 데브 명령어</h2><button class="x" id="devCmdX" type="button">✕</button></header>
-      <p style="font-size:11px;color:var(--dim);margin:4px 0 10px;line-height:1.45">
-        spawn [수] · wave [수] · hp [수] · stam [수]<br>
-        god · ammo · freeze · heal · drink · clear
-      </p>
+      <div class="dev-cmd-list" id="devCmdList">
+        <div><b>spawn</b> [수] — 적 소환 (1~20)</div>
+        <div><b>wave</b> [수] — 웨이브 번호 설정</div>
+        <div><b>hp</b> [수] — 체력 설정</div>
+        <div><b>stam</b> [수] — 기력 설정</div>
+        <div><b>god</b> — 무적 켜기/끄기</div>
+        <div><b>ammo</b> — 무한 탄 켜기/끄기</div>
+        <div><b>freeze</b> — AI 정지 켜기/끄기</div>
+        <div><b>heal</b> — 힐 템 소환</div>
+        <div><b>drink</b> — 에너지 드링크 소환</div>
+        <div><b>boss</b> — 보스 소환</div>
+        <div><b>clear</b> — 적 전체 정리</div>
+      </div>
       <input type="text" id="devCmdInput" placeholder="명령어 입력 (예: spawn 5)" style="width:100%;font-family:var(--mono);font-size:13px;padding:9px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:10px">
       <div style="display:flex;gap:8px">
         <button class="go alt" id="devCmdCancel" type="button" style="flex:1">닫기</button>

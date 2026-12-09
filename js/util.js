@@ -938,6 +938,11 @@ window.LSF = window.LSF || {};
       setTimeout(() => { this._tone(540, 195, 0.065, 0.24, 'square'); this._noise(0.08, 0.32, 'highpass', 1900, 1.2, 850); }, 2160);
     }
     hurt() { this._noise(0.22, 0.3, 'lowpass', 700, 1, 120); }
+    /* 보급 상자 착지 둔탁한 소리 */
+    thud() {
+      this._tone(96, 42, 0.24, 0.42, 'triangle');
+      this._noise(0.3, 0.34, 'lowpass', 300, 0.9, 90);
+    }
     pant() {
       if (!this.on) return;
       this.init();

@@ -104,11 +104,12 @@
       this.medkitSpawnT = 4.0;
       this.shellsW = [];      // 세계 좌표에 떨어진 탄피
       this.magDrops = [];     // 바닥에 떨어진 탄창
+      this.supplyDrops = [];  // 📦 하늘에서 내려오는 보급 상자
       this.decals = [];       // 벽·바닥 탄흔
       this.sandboxWaves = false;
       this.feedTimers = [];
       this.devUnlocked = localStorage.getItem('lsfps_dev') === '1' || new URLSearchParams(location.search).get('dev') === '5968';
-      this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false };
+      this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false, fly: false };
       this._devTapN = 0; this._devTapT = 0;
       this.enemySeq = 1;
       this.score = 0;
@@ -165,7 +166,7 @@
       this.stamDelay = 0;
       this.pantT = 0;
 
-      this.input = { f: 0, b: 0, l: 0, r: 0, fire: false, ads: false, jump: false, crouch: false, sprint: false };
+      this.input = { f: 0, b: 0, l: 0, r: 0, fire: false, ads: false, jump: false, crouch: false, sprint: false, jumpHeld: false, crouchHeld: false };
       this.stick = { active: false, id: -1, x: 0, y: 0, cx: 0, cy: 0 };
       this.look = { id: -1, lx: 0, ly: 0, active: false };
       this.lookInputT = 9;
@@ -699,6 +700,23 @@
         if (this.devOpts.infStam) this.P.stamina = 100;
         this.syncDevUI();
       });
+      go('devFly', () => {
+        if (this.mode !== 'sandbox') { this.toast('비행은 개발 샌드박스에서만 켤 수 있어'); return; }
+        this.devOpts.fly = !this.devOpts.fly;
+        if (this.devOpts.fly) {
+          this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
+          this.P.vel.set(0, 0, 0);
+          this.syncStanceUI();
+          this.toast('🕊 비행 ON — 앞으로/뒤로 = 보는 방향, 점프 = 상승, 웅크리기 = 하강 · 벽도 통과', 3600);
+        } else {
+          this.P.vel.set(0, 0, 0);
+          this.P.onGround = false;
+          this.input.jumpHeld = false; this.input.crouchHeld = false;
+          this.toast('비행 OFF · 다시 걸어다녀', 1800);
+        }
+        this.audio.ui();
+        this.syncDevUI();
+      });
       go('devFreeze', () => {
         this.devOpts.freezeAi = !this.devOpts.freezeAi;
         this.freezeAI = this.devOpts.freezeAi;
@@ -1203,12 +1221,21 @@
       });
       $('btnReload').addEventListener('touchstart', (e) => { e.preventDefault(); this.reload(); }, { passive: false });
       $('btnReload').addEventListener('click', () => this.reload());
-      $('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); this.tryJump(); }, { passive: false });
+      $('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); this.input.jumpHeld = true; this.tryJump(); }, { passive: false });
+      $('btnJump').addEventListener('touchend', () => { this.input.jumpHeld = false; });
+      $('btnJump').addEventListener('touchcancel', () => { this.input.jumpHeld = false; });
+      $('btnJump').addEventListener('mousedown', () => { this.input.jumpHeld = true; });
+      window.addEventListener('mouseup', () => { this.input.jumpHeld = false; });
       $('btnJump').addEventListener('click', () => this.tryJump());
       $('btnCrouch').addEventListener('touchstart', (e) => {
-        e.preventDefault(); this.crouchTap();
+        e.preventDefault();
+        this.input.crouchHeld = true;
+        if (!this.devOn('fly')) this.crouchTap();
       }, { passive: false });
-      $('btnCrouch').addEventListener('click', () => this.crouchTap());
+      $('btnCrouch').addEventListener('touchend', () => { this.input.crouchHeld = false; });
+      $('btnCrouch').addEventListener('touchcancel', () => { this.input.crouchHeld = false; });
+      $('btnCrouch').addEventListener('mousedown', () => { this.input.crouchHeld = true; });
+      $('btnCrouch').addEventListener('click', () => { if (!this.devOn('fly')) this.crouchTap(); this.input.crouchHeld = false; });
       if ($('btnProne')) {
         $('btnProne').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); this.toggleProne(); }, { passive: false });
         $('btnProne').addEventListener('click', () => this.toggleProne());
@@ -1452,8 +1479,8 @@
     buildLobbyScene() {
       if (this.lobby) return this.lobby;
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x070b11);
-      scene.fog = new THREE.Fog(0x070b11, 20, 62);
+      scene.background = new THREE.Color(0x0a1219);
+      scene.fog = new THREE.Fog(0x0a1219, 18, 56);
       const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 140);
 
       scene.add(new THREE.HemisphereLight(0xc2ddf5, 0x0e141b, 1.25));
@@ -1467,8 +1494,10 @@
       const root = new THREE.Group();
       scene.add(root);
 
-      /* 눈밭 바닥 */
-      const snowMat = U.mat('snow', 9, 9);
+      /* 눈밭 바닥 — 어둑한 눈빛이라야 캐릭터·UI가 뜬다 */
+      const snowTex = U.tex.snow().clone();
+      snowTex.needsUpdate = true; snowTex.repeat.set(9, 9);
+      const snowMat = new THREE.MeshLambertMaterial({ map: snowTex, color: 0x93a9bd });
       const ground = new THREE.Mesh(new THREE.CircleGeometry(34, 48), snowMat);
       ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; root.add(ground);
 
@@ -1481,7 +1510,9 @@
       /* 원형 플랫폼 */
       const plate = new THREE.Mesh(new THREE.CylinderGeometry(3.05, 3.32, 0.3, 40), U.mat('metal', 6, 2));
       plate.position.y = 0.15; root.add(plate);
-      const deck = new THREE.Mesh(new THREE.CircleGeometry(2.98, 40), U.mat('snow', 4, 4));
+      const deckTex = U.tex.snow().clone();
+      deckTex.needsUpdate = true; deckTex.repeat.set(4, 4);
+      const deck = new THREE.Mesh(new THREE.CircleGeometry(2.98, 40), new THREE.MeshLambertMaterial({ map: deckTex, color: 0xb3c6d6 }));
       deck.rotation.x = -Math.PI / 2; deck.position.y = 0.306; root.add(deck);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(3.02, 0.028, 8, 64),
         new THREE.MeshBasicMaterial({ color: 0xffb733, transparent: true, opacity: 0.8 }));
@@ -1580,8 +1611,11 @@
       const sol = new LSF.Soldier('blue');
       sol.baseY = 0.31;
       sol.group.position.set(0, 0.31, 0);
+      sol.group.rotation.y = 0.42;   /* 3/4 옆모습이라야 손에 큰 총이 읽힌다 */
       sol.setAim(true);
       sol.setName(this.settings.name || '플레이어', '#7dd3fc');
+      sol.tag.scale.set(0.9, 0.225, 1);
+      sol.tag.position.set(0, 1.96, 0);
       sol.setHP(100);
       L.scene.add(sol.group);
       L.self = sol;
@@ -1686,6 +1720,8 @@
           sol.baseY = 0.31;
           sol.setAim(true);
           sol.setName(m.name, color);
+          sol.tag.scale.set(0.9, 0.225, 1);
+          sol.tag.position.set(0, 1.96, 0);
           sol.setHP(100);
           L.scene.add(sol.group);
           ent = { s: sol, name: m.name };
@@ -1696,7 +1732,7 @@
         }
         const x = slots[i] !== undefined ? slots[i] : (i % 2 ? -1 : 1) * (1.3 * Math.ceil((i + 1) / 2));
         ent.s.group.position.set(x, 0.31, 0.5 + Math.abs(x) * 0.05);
-        ent.s.group.rotation.y = -x * 0.16;
+        ent.s.group.rotation.y = -x * 0.16 + 0.3;
       });
     }
 
@@ -1709,7 +1745,7 @@
       L.camera.position.set(Math.sin(a) * R, 1.62 + Math.sin(L.t * 0.21) * 0.05, Math.cos(a) * R);
       L.camera.lookAt(0, 1.05, 0);
       if (L.self) {
-        L.self.group.rotation.y = Math.sin(L.t * 0.55) * 0.05;
+        L.self.group.rotation.y = 0.42 + Math.sin(L.t * 0.55) * 0.05;
         L.self.animate(dt, 0, true);
       }
       for (const [, ent] of L.mates) ent.s.animate(dt, 0, true);
@@ -1947,9 +1983,10 @@
        ============================================================ */
     devOn(key) { return this.mode === 'sandbox' && !!this.devOpts[key]; }
     resetDevOpts() {
-      this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false };
+      this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false, fly: false };
       this.freezeAI = false;
       this.sandboxWaves = false;
+      this.input.jumpHeld = false; this.input.crouchHeld = false;
       const bar = $('devBar');
       if (bar) { bar.classList.add('hidden'); bar.classList.remove('open'); }
       this.syncDevUI();
@@ -1960,7 +1997,7 @@
       this.mode = 'sandbox';
       this.netRole = null;
       this.myId = 'H';
-      this.devOpts = { god: true, infAmmo: true, infStam: false, freezeAi: false };
+      this.devOpts = { god: true, infAmmo: true, infStam: false, freezeAi: false, fly: false };
       this.freezeAI = false;
       this.sandboxWaves = false;
       this.beginMatch(true);   // 샌드박스도 권한을 가져야 적이 실제로 움직인다
@@ -2002,6 +2039,8 @@
       if (g) { g.textContent = '무적 ' + (this.devOpts.god ? 'ON' : 'OFF'); g.classList.toggle('on', this.devOpts.god); }
       if (inf) { inf.textContent = '무한탄 ' + (this.devOpts.infAmmo ? 'ON' : 'OFF'); inf.classList.toggle('on', this.devOpts.infAmmo); }
       if (ist) { ist.textContent = '기력무한 ' + (this.devOpts.infStam ? 'ON' : 'OFF'); ist.classList.toggle('on', this.devOpts.infStam); }
+      const fly = $('devFly');
+      if (fly) { fly.textContent = '비행 ' + (this.devOpts.fly ? 'ON' : 'OFF'); fly.classList.toggle('on', !!this.devOpts.fly); }
       if (frz) { frz.textContent = 'AI정지 ' + (this.devOpts.freezeAi ? 'ON' : 'OFF'); frz.classList.toggle('on', this.devOpts.freezeAi); }
       const wv = $('devWaveBtn');
       if (wv) {
@@ -2172,6 +2211,8 @@
       this.magDrops.length = 0;
       for (const d of this.decals) this.scene.remove(d);
       this.decals.length = 0;
+      for (const s of this.supplyDrops) this.scene.remove(s.g);
+      this.supplyDrops.length = 0;
       this.medkitSpawnT = 3.5;
       this.sandboxWaves = false;
       if ($('devWaveBtn')) $('devWaveBtn').classList.remove('on');
@@ -2256,29 +2297,130 @@
 
     /* 10웨이브마다 맵 가운데에 보급품(힐·드링크)을 떨군다 */
     dropSupply() {
-      let cx = 0, cz = 0;
-      /* 맵 가운데가 건물・엄폐물이면 가까운 빈 자리로 비킨다 */
-      if (!this.world.pointFree(cx, cz, 1.6)) {
-        let found = false;
-        for (let r = 2; r <= 14 && !found; r += 2) {
-          for (let a = 0; a < 8 && !found; a++) {
-            const nx = Math.cos(a * Math.PI / 4) * r, nz = Math.sin(a * Math.PI / 4) * r;
-            if (this.world.pointFree(nx, nz, 1.6)) { cx = nx; cz = nz; found = true; }
+      /* 맵 가운데(0,0)에서 시작해 바깥으로 둘러보며, 건물·엄폐물과
+         겹치지 않는 빈 자리를 찾는다 (상자가 떨어져 내려앉을 자리) */
+      let cx = 0, cz = 0, found = false;
+      for (let r = 0; r <= 30 && !found; r += 1.5) {
+        const steps = r < 0.1 ? 1 : Math.max(10, Math.round(r * 2.2));
+        for (let a = 0; a < steps && !found; a++) {
+          const ang = (a / steps) * Math.PI * 2 + r * 0.37;
+          const nx = Math.cos(ang) * r, nz = Math.sin(ang) * r;
+          if (!this.world.pointFree(nx, nz, 2.3)) continue;
+          cx = nx; cz = nz; found = true;
+        }
+      }
+      const gy = this.surfaceBelow(cx, 3.6, cz);
+      this.spawnSupplyCrate(cx, gy, cz);
+      this.pushFeed('📦 보급품이 하늘에서 내려온다!', 'wave');
+      this.toast('📦 보급품 투하! 상자가 떨어져 내려와', 2600);
+    }
+
+    /* 하늘에서 낙하산을 타고 내려오는 보급 상자 (웨이브 10 보급품) */
+    spawnSupplyCrate(x, groundY, z) {
+      const g = new THREE.Group();
+      const olive = U.flat(0x4c5a38);
+      const band = U.flat(0x2b3322);
+      const steel = U.flat(0x8d949b);
+
+      /* 본체 · 모서리 띠 · 고리 */
+      const body = new THREE.Mesh(U.unitBox(), olive);
+      body.scale.set(1.08, 0.78, 1.08); body.position.y = 0.4; g.add(body);
+      const rim = new THREE.Mesh(U.unitBox(), band);
+      rim.scale.set(1.12, 0.09, 1.12); rim.position.y = 0.78; g.add(rim);
+      for (const sx of [-1, 1]) {
+        const strap = new THREE.Mesh(U.unitBox(), band);
+        strap.scale.set(0.12, 0.8, 1.14); strap.position.set(sx * 0.3, 0.4, 0); g.add(strap);
+      }
+      /* 뚜껑 (뒤쪽 경저) */
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.8, -0.54); g.add(lidPivot);
+      const lid = new THREE.Mesh(U.unitBox(), olive);
+      lid.scale.set(1.1, 0.1, 1.1); lid.position.set(0, 0.05, 0.54); lidPivot.add(lid);
+      /* 비콘 (빨간 경광등) */
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), U.glow(0xff4b4b));
+      beacon.position.set(0, 0.86, 0.42); g.add(beacon);
+
+      /* 낙하산 + 줄 */
+      const chuteMat = new THREE.MeshLambertMaterial({
+        color: 0xd8e2ec, side: THREE.DoubleSide, transparent: true, opacity: 0.92, emissive: 0x1a2733
+      });
+      const chute = new THREE.Mesh(new THREE.SphereGeometry(1.15, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.46), chuteMat);
+      chute.position.y = 3.15; g.add(chute);
+      const lineGeo = new THREE.BufferGeometry();
+      const lp = [];
+      [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].forEach((c) => {
+        lp.push(c[0], 0.8, c[1], c[0] * 1.9, 3.1, c[1] * 1.9);
+      });
+      lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+      const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xc7d2dc, transparent: true, opacity: 0.75 }));
+      g.add(lines);
+
+      g.position.set(x, 30, z);
+      this.scene.add(g);
+      this.supplyDrops.push({
+        g, x, z, y: 30, vy: 0, groundY: groundY + 0.02, state: 'fall', t: 0,
+        chute, lines, lid: lidPivot, beacon, opened: false
+      });
+    }
+
+    updateSupplyDrops(dt) {
+      const list = this.supplyDrops;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const s = list[i];
+        s.t += dt;
+        if (s.state === 'fall') {
+          /* 낙하산 — 천천히, 살짝 흔들리며 내려온다 */
+          s.vy = Math.max(-5.6, s.vy - 11 * dt);
+          s.y += s.vy * dt;
+          s.g.position.set(s.x + Math.sin(s.t * 1.1) * 0.35, s.y, s.z + Math.cos(s.t * 0.85) * 0.35);
+          if (s.chute) s.chute.rotation.y += dt * 0.35;
+          if (s.beacon && s.beacon.material) {
+            s.beacon.material = U.glow(Math.sin(s.t * 8) > 0 ? 0xff4b4b : 0x7a1d1d);
+          }
+          if (s.y <= s.groundY) {
+            s.y = s.groundY;
+            s.g.position.set(s.x, s.y, s.z);
+            s.state = 'land'; s.t = 0;
+            /* 낙하산은 벗겨 내리고 먼지가 피어오른다 */
+            if (s.chute) { s.g.remove(s.chute); s.chute = null; }
+            if (s.lines) { s.g.remove(s.lines); s.lines = null; }
+            this.smokePuff(new THREE.Vector3(s.x, s.y + 0.1, s.z), 7, 0xc9c3b4);
+            this.audio.thud();
+            if (this.settings.shake) {
+              const d = this.camera.position.distanceTo(s.g.position);
+              this.shake = Math.min(0.5, this.shake + Math.max(0.05, 0.5 - d * 0.02));
+            }
+          }
+        } else if (s.state === 'land') {
+          /* 뚜껑이 열리고 그 안에서 힐·드링크가 튀어나온다 */
+          if (s.t > 0.45 && !s.opened) {
+            s.opened = true;
+            s.state = 'open'; s.t = 0;
+            s.lid.rotation.x = -1.75;
+            if (s.beacon && s.beacon.material) s.beacon.material = U.glow(0x65e08a);
+            const kinds = ['heal', 'stam', 'heal', 'stam', 'heal', 'stam'];
+            let heal = 0, stam = 0;
+            kinds.forEach((kind, k) => {
+              const a = (k / kinds.length) * Math.PI * 2 + 0.35;
+              const px = s.x + Math.cos(a) * U.rand(1.2, 2.1);
+              const pz = s.z + Math.sin(a) * U.rand(1.2, 2.1);
+              const y = this.surfaceBelow(px, s.y + 1.6, pz);
+              this.spawnMedkitAt({ x: px, y, z: pz }, kind);
+              if (kind === 'heal') heal++; else stam++;
+            });
+            this.smokePuff(new THREE.Vector3(s.x, s.y + 0.7, s.z), 4, 0xd9e6ef);
+            this.audio.ui();
+            this.pushFeed('📦 보급 상자 오픈! 힐 ' + heal + ' · 드링크 ' + stam, 'wave');
+            this.toast('📦 보급 상자가 열렸어! 힐 ' + heal + ' · 드링크 ' + stam, 2600);
+          }
+        } else {
+          /* 열린 상자는 잠시 남아 표지물이 되고 사라진다 */
+          if (s.t > 22) {
+            this.scene.remove(s.g);
+            list.splice(i, 1);
           }
         }
       }
-      const spots = [[0, 0], [1.7, 1.3], [-1.7, 1.3], [0, -2.2], [-1.5, -1.8], [1.5, -1.8]];
-      let heal = 0, stam = 0;
-      spots.forEach((p, i) => {
-        const px = cx + p[0], pz = cz + p[1];
-        if (!this.world.pointFree(px, pz, 0.4)) return;
-        const y = this.surfaceBelow(px, 2.0, pz);
-        const kind = i % 2 === 0 ? 'heal' : 'stam';
-        this.spawnMedkitAt({ x: px, y, z: pz }, kind);
-        if (kind === 'heal') heal++; else stam++;
-      });
-      this.pushFeed('📦 보급품 투하! 힐 ' + heal + ' · 드링크 ' + stam, 'wave');
-      this.toast('📦 맵 가운데에 보급품이 떨어졌어', 2200);
     }
 
     showWaveBanner(text, isDead) {
@@ -2343,6 +2485,13 @@
       $('enemyLeft').textContent = '적 ' + (this.enemies.size + this.waveQueue.length);
     }
 
+    /* 보스 체력 배율 — 웨이브 20·30… 으로 갈수록, 협동 인원이 많을수록 두둑해진다 */
+    bossHpMul() {
+      const waveMul = 1 + Math.max(0, Math.floor((this.wave || 1) / 10) - 1) * 0.45;
+      const coopMul = this.mode === 'coop' ? 1 + Math.max(0, this.players.size - 1) * 0.6 : 1;
+      return waveMul * coopMul;
+    }
+
     spawnEnemy(isBoss) {
       const s = this.world.randomSpawn(16, this.P.pos);
       const pos = V3(s.x + U.rand(-1.5, 1.5), s.y + 0.02, s.z + U.rand(-1.5, 1.5));
@@ -2368,8 +2517,15 @@
     }
 
     /* 그 지점 아래에서 가장 높은 바닥면 */
+    /* 그 지점 아래에서 가장 높은 바닥면 — 맵의 눈에 보이는 바닥(도로·보도·광장)
+       높이도 함께 본다. 안양역처럼 도로·인도 판을 y=0 위에 덧그린 맵에서
+       탄피·탄장이 바닥을 뚫고 내려가지 않게 하기 위함 */
     surfaceBelow(x, y, z) {
       let top = 0.02;
+      if (this.world && this.world.groundHeightAt) {
+        const gy = this.world.groundHeightAt(x, z);
+        if (gy > top && gy <= y + 0.05) top = gy;
+      }
       const cs = this.world.colliders;
       for (let i = 0; i < cs.length; i++) {
         const c = cs[i];
@@ -2389,11 +2545,11 @@
         try { sol.setTag('BOSS'); } catch (e) { console.warn('boss tag', e); }
       }
       this.scene.add(sol.group);
-      const maxHp = boss ? 600 : 100;
+      const maxHp = boss ? Math.round(3000 * this.bossHpMul()) : 100;
       const e = {
         id, s: sol, pos: pos.clone(), yaw: 0, hp: maxHp, maxHp, boss, alive: true,
         fireT: U.rand(0.7, 1.8), strafe: U.rand(-1, 1), phase: U.rand(0, 9),
-        deadT: 0, speed: boss ? 2.5 : U.rand(2.6, 3.5), lastSeen: 0
+        deadT: 0, speed: boss ? 3.4 : U.rand(2.6, 3.5), lastSeen: 0
       };
       this.enemies.set(id, e);
       return e;
@@ -2668,7 +2824,7 @@
             const sol = new LSF.Soldier(boss ? 'boss' : 'red');
             sol.group.position.set(e.x, e.y, e.z);
             if (boss) { sol.group.scale.setScalar(1.85); try { sol.setTag('BOSS'); } catch (err) {} this.scene.add(sol.group); } else this.scene.add(sol.group);
-            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, maxHp: e.m || (boss ? 600 : 100), boss, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
+            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, maxHp: e.m || (boss ? Math.round(3000 * this.bossHpMul()) : 100), boss, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
             this.enemies.set(e.i, en);
           }
           en.target.set(e.x, e.y, e.z);
@@ -2932,6 +3088,9 @@
       const mag = Math.hypot(ix, iz);
       if (mag > 1) { ix /= mag; iz /= mag; }
 
+      /* 🕊 개발자 비행(프리캠) — 중력 없이 보는 방향으로 난다 */
+      if (this.devOn('fly')) { this.updateFly(dt, ix, iz); return; }
+
       /* ads + sprint + stamina */
       const wantAds = this.input.ads && !P.reloading && !P.dead;
       P.ads = wantAds;
@@ -3036,6 +3195,42 @@
       }
 
       /* recoil recovery */
+      this.recP = damp(this.recP, 0, 7, dt);
+      this.recY = damp(this.recY, 0, 7, dt);
+    }
+
+    /* 🕊 비행 — 앞/뒤 = 보는 방향(상하 포함), 점프 = 상승, 웅크리기 = 하강, 충돌 무시 */
+    updateFly(dt, ix, iz) {
+      const P = this.P, keys = this.keys;
+      const spd = (keys['ShiftLeft'] || P.sprint) ? 26 : 11;
+      const cp = Math.cos(P.pitch), sp = Math.sin(P.pitch);
+      const fx = -Math.sin(P.yaw) * cp, fy = sp, fz = -Math.cos(P.yaw) * cp;
+      const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+      let vx = (fx * (-iz) + rx * ix) * spd;
+      let vy = (fy * (-iz)) * spd;
+      let vz = (fz * (-iz) + rz * ix) * spd;
+      if (keys['Space'] || this.input.jumpHeld) vy += spd;
+      if (keys['ControlLeft'] || keys['KeyC'] || keys['KeyZ'] || this.input.crouchHeld) vy -= spd;
+      P.vel.set(vx, vy, vz);
+      P.pos.addScaledVector(P.vel, dt);
+      /* 맵 밖으로 나가지 않게만 살짤 묶어 둔다 (벽은 통과) */
+      const bd = (this.world && this.world.bounds) || { x0: -200, x1: 200, z0: -200, z1: 200 };
+      P.pos.x = clamp(P.pos.x, bd.x0 - 30, bd.x1 + 30);
+      P.pos.z = clamp(P.pos.z, bd.z0 - 30, bd.z1 + 30);
+      P.pos.y = clamp(P.pos.y, 0.06, 90);
+      P.onGround = false;
+      P.slide.t = 0;
+      P.lean = 0; P.leanA = 0;
+      P.ads = !!this.input.ads && !P.reloading;
+      P.eye = damp(P.eye, 1.62, 14, dt);
+      this.vm.lean = 0;
+      this.vm.moving = 0;
+      this.vm.setADS(!!P.ads);
+      this.camera.fov = damp(this.camera.fov, 63, 10, dt);
+      this.camera.updateProjectionMatrix();
+      this.applyCamera(dt);
+      this.gunCool -= dt;
+      if (this.input.fire && !P.reloading && this.gunCool <= 0) this.fire();
       this.recP = damp(this.recP, 0, 7, dt);
       this.recY = damp(this.recY, 0, 7, dt);
     }
@@ -3467,14 +3662,14 @@
         /* shooting */
         e.fireT -= dt;
         if (los && dist < 40 && e.fireT <= 0) {
-          e.fireT = U.rand(1.1, 2.3);
+          e.fireT = e.boss ? U.rand(0.5, 0.95) : U.rand(1.1, 2.3);
           e.s.muzzle();
           this.audio.enemyShot();
           /* 날아오는 적 탄환이 보이도록 총구→목표로 예광탄을 그린다 */
           const mz = this.enemyMuzzle(e, tgt.pos.x, tgt.pos.z);
           const aimY = tgt.isLocal ? this.P.pos.y + this.P.eye * 0.9 : tgt.pos.y + 1.2;
           const aim = V3(tgt.pos.x, aimY, tgt.pos.z);
-          const hitChance = clamp((tgt.isLocal ? 1.15 : 1.1) - dist / 45, 0.15, 0.85);
+          const hitChance = clamp((tgt.isLocal ? 1.15 : 1.1) - dist / 45 + (e.boss ? 0.12 : 0), 0.15, 0.9);
           const willHit = Math.random() < hitChance;
           if (!willHit) {
             aim.x += U.rand(-1.1, 1.1); aim.y += U.rand(-0.7, 0.8); aim.z += U.rand(-1.1, 1.1);
@@ -3488,14 +3683,14 @@
           if (willHit) {
             if (tgt.isLocal) {
               const hs = Math.random() < 0.20;
-              const dmg = e.boss ? (hs ? 12 : U.randInt(7, 9)) : (hs ? 7 : U.randInt(4, 5));
+              const dmg = e.boss ? (hs ? 22 : U.randInt(12, 15)) : (hs ? 7 : U.randInt(4, 5));
               this.hurtLocal(dmg, e.pos);
               if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: 'H', h: this.P.hp });
             } else if (this.netRole === 'host' && tgt.id) {
               const p = this.players.get(tgt.id);
               if (p && !p.dead) {
                 const hs = Math.random() < 0.20;
-                const dmg = e.boss ? (hs ? 12 : U.randInt(7, 9)) : (hs ? 7 : U.randInt(4, 5));
+                const dmg = e.boss ? (hs ? 22 : U.randInt(12, 15)) : (hs ? 7 : U.randInt(4, 5));
                 p.hp = Math.max(0, p.hp - dmg);
                 this.net.broadcast({ t: 'hp', i: tgt.id, h: p.hp });
                 if (p.hp <= 0) this.playerDied(tgt.id, 'H');
@@ -3675,7 +3870,16 @@
       const right = V3(1, 0, 0).applyQuaternion(cam.quaternion);
       const up = V3(0, 1, 0).applyQuaternion(cam.quaternion);
       const fwd = V3(0, 0, -1).applyQuaternion(cam.quaternion);
-      const p = cam.position.clone().addScaledVector(right, 0.24).addScaledVector(up, -0.03).addScaledVector(fwd, 0.42);
+      /* 실제 M4A1 약실 배출구 위치에서 튀어나오게 — 뷰모델 총의 배출구
+         좌표(리시버 오른쪽)를 그 총의 현재 자세로 변환해 월드 좌표를 얻는다
+         (지향·정조준·반동·장전 모션 모두 그대로 따라간다) */
+      const p = new THREE.Vector3(0.0265, 0.0205, -0.2135);
+      if (this.vm && this.vm.gun) {
+        this.vm.gun.updateMatrixWorld(true);
+        p.applyMatrix4(this.vm.gun.matrixWorld);      // 뷰모델 씨은 = 카메라 공간
+      }
+      cam.updateMatrixWorld(true);
+      p.applyMatrix4(cam.matrixWorld);                // 카메라 공간 → 월드
       if (!this._shellGeo) {
         this._shellGeo = new THREE.CylinderGeometry(0.0095, 0.0095, 0.036, 6);
         this._shellMat = new THREE.MeshBasicMaterial({ color: 0xe8c46a });
@@ -3686,9 +3890,9 @@
       m.rotation.set(Math.PI / 2, rY, 0);
       this.scene.add(m);
       const v = V3(
-        right.x * U.rand(1.7, 2.7) + up.x * U.rand(0.9, 1.7) + fwd.x * U.rand(0.2, 0.6),
-        right.y * U.rand(1.7, 2.7) + up.y * U.rand(0.9, 1.7) + fwd.y * U.rand(0.2, 0.6),
-        right.z * U.rand(1.7, 2.7) + up.z * U.rand(0.9, 1.7) + fwd.z * U.rand(0.2, 0.6)
+        right.x * U.rand(1.3, 2.1) + up.x * U.rand(0.7, 1.2) + fwd.x * U.rand(0.05, 0.3),
+        right.y * U.rand(1.3, 2.1) + up.y * U.rand(0.7, 1.2) + fwd.y * U.rand(0.05, 0.3),
+        right.z * U.rand(1.3, 2.1) + up.z * U.rand(0.7, 1.2) + fwd.z * U.rand(0.05, 0.3)
       );
       this.shellsW.push({ m, v, life: 5.0, floor: false, half: 0.0105, flat: [Math.PI / 2, rY, 0] });
       while (this.shellsW.length > 40) { const o = this.shellsW.shift(); this.scene.remove(o.m); }
@@ -4271,6 +4475,7 @@
       this.updateMedkits(dt);
       this.updateEffects(dt);
       this.updateDrops(dt);
+      this.updateSupplyDrops(dt);
       this.onSnapshotTick(dt);
       this.world.updateSnow(dt, this.P.pos.x, this.P.pos.z);
       this.vm.update(dt, Math.min(1, Math.hypot(this.P.vel.x, this.P.vel.z) / 4.0), this.mouseDX || 0, this.mouseDY || 0);

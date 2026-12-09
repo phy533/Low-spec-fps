@@ -80,8 +80,11 @@
       this.head = new THREE.Group();
       this.head.position.y = 0.62;
       this.torso.add(this.head);
-      const neck = cylM(0.06, 0.07, 0.09, 8, skin);
-      neck.position.y = 0.02; this.head.add(neck);
+      /* neck + collar — 목이 몸통(어깨판)까지 내려와 틈 없이 붙는다 */
+      const collar = cylM(0.098, 0.108, 0.075, 10, vest);
+      collar.position.y = 0.545; this.torso.add(collar);
+      const neck = cylM(0.062, 0.088, 0.22, 10, skin);
+      neck.position.y = -0.03; this.head.add(neck);
       const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), skin);
       skull.position.y = 0.12; skull.scale.set(1, 1.12, 1.05); this.head.add(skull);
       const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.138, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), dark);

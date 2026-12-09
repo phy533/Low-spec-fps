@@ -15,6 +15,19 @@
     return Math.min(0.17, Math.max(0.05, 0.04 + Math.sqrt(area) * 0.016));
   };
 
+  /* 점이 삼각형 안에 있는지 (바닥면 포함 판정) */
+  function ptInTri(px, pz, ax, az, bx, bz, cx, cz) {
+    const d1 = (px - bx) * (az - bz) - (ax - bx) * (pz - bz);
+    const d2 = (px - cx) * (bz - cz) - (bx - cx) * (pz - cz);
+    const d3 = (px - ax) * (cz - az) - (cx - ax) * (pz - az);
+    const neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+    const pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+    return !(neg && pos);
+  }
+
+  /* 안양역 바닥 높이 — 차도·인도·광장을 한 단계씩만 쌓아 겹침을 없앤다 */
+  const GROUND = { road: 0.06, walk: 0.18, paint: 0.067, rail: 0.03 };
+
   class World {
     constructor(scene, mapId) {
       this.outScene = scene;                 // 실제 씬 (조명·안개는 여기에)
@@ -27,6 +40,7 @@
       this.rayMeshes = [];                   // 총알을 막는 지형
       this.spawns = [];
       this.barrels = [];                     // 🛢️ 폭발하는 파란 드럼통
+      this.groundQuads = [];                 // 바닥면(도로·보도·광장·선로) — 탄피·탄장이 이 위에 앉는다
       this.roofY = 6.6;
       this.bounds = { x0: -52, x1: 52, z0: -58, z1: 60 };
       if (this.mapId === 'anyang1st') this.buildAnyang();
@@ -88,6 +102,35 @@
       return m;
     }
     collide(x, y, z, w, h, d, kind) { return this.collideBox(x, y, z, w, h, d, kind || 'solid'); }
+
+    /* 바닥면(도로·보도·광장) 등록 — 충돌체 없이 눈에만 그린 판도
+       탄피·메드킷이 그 위에 맺히도록 따로 기억해 둔다 */
+    addGroundQuad(pts, y) {
+      if (!pts || pts.length < 4) return;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      const flat = [];
+      for (const p of pts) {
+        flat.push(p[0], p[1]);
+        if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0];
+        if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1];
+      }
+      this.groundQuads.push({ x0, x1, z0, z1, y, p: flat });
+    }
+    /* 그 지점 바닥(도로·보도·광장 등)의 높이 — 없으면 0 */
+    groundHeightAt(x, z) {
+      const qs = this.groundQuads;
+      let best = 0;
+      for (let i = 0; i < qs.length; i++) {
+        const q = qs[i];
+        if (q.y <= best) continue;
+        if (x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) continue;
+        const p = q.p;
+        /* 사각형을 삼각형 두 개로 나누어 포함 여부 확인 */
+        if (ptInTri(x, z, p[0], p[1], p[2], p[3], p[4], p[5]) ||
+            ptInTri(x, z, p[0], p[1], p[4], p[5], p[6], p[7])) best = q.y;
+      }
+      return best;
+    }
     collideBox(x, y, z, w, h, d, kind) {
       const col = {
         minX: x - w / 2, maxX: x + w / 2,
@@ -928,12 +971,13 @@
           arr.pos.push(p[0], y, p[1]);
           arr.uv.push(p[0] / 9, p[1] / 9);
         }
+        this.addGroundQuad([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y);
       };
       /* 역 앞 광장 — 만안로 북쪽 인도와 역사 사이 (버스 정류장이 서는 자리) */
-      q(plaza, -62, 70, 15.5, 33.5, 0.14);
+      q(plaza, -62, 70, 15.5, 33.5, GROUND.walk);
       /* 시외버스터미널 앞 차로·주차장 */
-      q(plaza, -56, -16, 57, 97, 0.12);
-      this.bakeMesh(plaza, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe9eff4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 0);
+      q(plaza, -56, -16, 57, 97, GROUND.walk);
+      this.bakeMesh(plaza, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe6edf3, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 0);
     }
 
     /* ---------- 도로 · 차선 · 횡단보도 ---------- */
@@ -941,9 +985,11 @@
       const asphalt = { pos: [], uv: [] };
       const walk = { pos: [], uv: [] };
       const lane = { pos: [], uv: [] };
+      const curb = { pos: [], uv: [] };   // 인도 옆면(연석) — 들떠 보이지 않게
 
       /* 네 점을 받아 위(+Y)를 보는 두 삼각형으로 굽는다 */
-      const quad = (arr, a, b, c, d, y) => {
+      const quad = (arr, a, b, c, d, y, reg) => {
+        if (reg !== false && arr !== lane) this.addGroundQuad([a, b, c, d], y);
         const ux = b[0] - a[0], uz = b[1] - a[1];
         const vx = c[0] - a[0], vz = c[1] - a[1];
         const up = (uz * vx - ux * vz) > 0;      // cross.y > 0 → 윗면
@@ -953,17 +999,41 @@
           arr.uv.push(p[0] / 9, p[1] / 9);
         }
       };
-      const strip = (arr, ax, az, bx, bz, off, width, y) => {
+      const strip = (arr, ax, az, bx, bz, off, width, y, reg) => {
         const dx = bx - ax, dz = bz - az;
         const L = Math.hypot(dx, dz) || 1e-6;
         const nx = -dz / L, nz = dx / L;
         quad(arr,
           [ax + nx * off, az + nz * off], [bx + nx * off, bz + nz * off],
           [bx + nx * (off + width), bz + nz * (off + width)],
-          [ax + nx * (off + width), az + nz * (off + width)], y);
+          [ax + nx * (off + width), az + nz * (off + width)], y, reg);
+      };
+      /* 띄(w) 폭의 띠 네 모서리 (높이 조회용) */
+      const band = (ax, az, bx, bz, off, width) => {
+        const dx = bx - ax, dz = bz - az;
+        const L = Math.hypot(dx, dz) || 1e-6;
+        const nx = -dz / L, nz = dx / L;
+        return [
+          [ax + nx * off, az + nz * off],
+          [bx + nx * off, bz + nz * off],
+          [bx + nx * (off + width), bz + nz * (off + width)],
+          [ax + nx * (off + width), az + nz * (off + width)]
+        ];
+      };
+      /* 세로면 하나 (연석) */
+      const stripV = (ax, az, bx, bz, off, y0, y1) => {
+        const dx = bx - ax, dz = bz - az;
+        const L = Math.hypot(dx, dz) || 1e-6;
+        const nx = -dz / L, nz = dx / L;
+        const x1 = ax + nx * off, z1 = az + nz * off;
+        const x2 = bx + nx * off, z2 = bz + nz * off;
+        const put = (x, z, y) => { curb.pos.push(x, y, z); curb.uv.push(x / 4, y / 4); };
+        put(x1, z1, y0); put(x2, z2, y0); put(x2, z2, y1);
+        put(x1, z1, y0); put(x2, z2, y1); put(x1, z1, y1);
       };
 
-      for (const rd of D.roads) {
+      for (let ri = 0; ri < D.roads.length; ri++) {
+        const rd = D.roads[ri];
         const hw = rd.w / 2;
         for (let i = 0; i < rd.p.length - 1; i++) {
           const a = rd.p[i], b = rd.p[i + 1];
@@ -974,20 +1044,34 @@
             [a[0] + nx * hw, a[1] + nz * hw],
             [b[0] + nx * hw, b[1] + nz * hw],
             [b[0] - nx * hw, b[1] - nz * hw],
-            [a[0] - nx * hw, a[1] - nz * hw], 0.1);
-          /* 양쪽 보도 */
+            [a[0] - nx * hw, a[1] - nz * hw], GROUND.road);
+          /* 양쪽 보도 — 교차로에서는 끊어(차도 위로 판이 겹치지 않게) 짧게 나눠 깐다 */
           if (rd.k !== 'pedestrian' && rd.k !== 'steps') {
-            strip(walk, a[0], a[1], b[0], b[1], hw, 3.2, 0.24);
-            strip(walk, a[0], a[1], b[0], b[1], -hw - 3.2, 3.2, 0.24);
+            const nseg = Math.max(1, Math.round(L / 3.2));
+            for (let s = 0; s < nseg; s++) {
+              const t0 = s / nseg, t1 = (s + 1) / nseg;
+              const ax2 = a[0] + (b[0] - a[0]) * t0, az2 = a[1] + (b[1] - a[1]) * t0;
+              const bx2 = a[0] + (b[0] - a[0]) * t1, bz2 = a[1] + (b[1] - a[1]) * t1;
+              if (this.anyangRoadBand((ax2 + bx2) / 2, (az2 + bz2) / 2, D, ri)) continue;
+              strip(walk, ax2, az2, bx2, bz2, hw, 3.2, GROUND.walk, false);
+              strip(walk, ax2, az2, bx2, bz2, -hw - 3.2, 3.2, GROUND.walk, false);
+              /* 차도 쪽 연석 + 바깥쪽 단 */
+              stripV(ax2, az2, bx2, bz2, hw, GROUND.road, GROUND.walk);
+              stripV(ax2, az2, bx2, bz2, -hw, GROUND.road, GROUND.walk);
+              stripV(ax2, az2, bx2, bz2, hw + 3.2, 0.015, GROUND.walk);
+              stripV(ax2, az2, bx2, bz2, -hw - 3.2, 0.015, GROUND.walk);
+            }
+            /* 높이 조회는 구간 전체로 — 탄피·메드킷이 인도 위에 앉는다 */
+            this.addGroundQuad(band(a[0], a[1], b[0], b[1], hw, 3.2), GROUND.walk);
+            this.addGroundQuad(band(a[0], a[1], b[0], b[1], -hw - 3.2, 3.2), GROUND.walk);
           }
           /* 중앙선 점선 */
           if (rd.w >= 9) {
-            const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
             const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
             const n = Math.max(1, Math.floor(L / 10));
             for (let k = 0; k < n; k++) {
               const t = (k + 0.5) / n;
-              this.markQuad(lane, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 3.6, 0.16, ang, 0.165);
+              this.markQuad(lane, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 3.6, 0.16, ang, GROUND.paint);
             }
           }
         }
@@ -999,12 +1083,34 @@
         const N = Math.max(4, Math.round(cw.w / 0.9));
         for (let i = 0; i < N; i++) {
           const o = (i - (N - 1) / 2) * 0.9;
-          this.markQuad(lane, cw.x + nx * o, cw.z + nz * o, cw.len, 0.44, cw.ry, 0.17);
+          this.markQuad(lane, cw.x + nx * o, cw.z + nz * o, cw.len, 0.44, cw.ry, GROUND.paint);
         }
       }
-      this.bakeMesh(walk, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe3eaf0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), 1);
+      this.bakeMesh(curb, new THREE.MeshBasicMaterial({ color: 0x99a2aa, side: THREE.DoubleSide }), 1);
+      this.bakeMesh(walk, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe6edf3, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 1);
       this.bakeMesh(asphalt, new THREE.MeshLambertMaterial({ map: U.tex.snowRoad(), color: 0xa2abb2, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 2);
       this.bakeMesh(lane, new THREE.MeshBasicMaterial({ color: 0xdfe6ec, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), 3);
+    }
+
+    /* (x,z)가 다른 도로의 차도 안쪽인가 — 인도를 교차로에서 끊어 내기 위한 판정 */
+    anyangRoadBand(x, z, D, skip) {
+      for (let i = 0; i < D.roads.length; i++) {
+        if (i === skip) continue;
+        const rd = D.roads[i];
+        if (rd.k === 'pedestrian' || rd.k === 'steps') continue;
+        const rad = rd.w / 2 + 0.1;
+        for (let k = 0; k < rd.p.length - 1; k++) {
+          const a = rd.p[k], b = rd.p[k + 1];
+          const dx = b[0] - a[0], dz = b[1] - a[1];
+          const L2 = dx * dx + dz * dz;
+          if (L2 < 1e-6) continue;
+          let t = ((x - a[0]) * dx + (z - a[1]) * dz) / L2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const px = a[0] + dx * t, pz = a[1] + dz * t;
+          if ((x - px) * (x - px) + (z - pz) * (z - pz) < rad * rad) return true;
+        }
+      }
+      return false;
     }
 
     /* 축에 나란한 흰 표시(차선·횡단보도) 한 칸 */
@@ -1047,6 +1153,7 @@
       const half = this.bounds.x1;
       const bed = { pos: [], uv: [] };
       this.markQuad(bed, 0, (R.z0 + R.z1) / 2, half * 2, R.z1 - R.z0, 0, 0.03);
+      this.addGroundQuad([[-half, R.z0], [half, R.z0], [half, R.z1], [-half, R.z1]], 0.03);
       this.bakeMesh(bed, new THREE.MeshLambertMaterial({ color: 0x6e7276, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 1);
       /* 레일 */
       const sleepMat = U.flat(0x8b8f93);
