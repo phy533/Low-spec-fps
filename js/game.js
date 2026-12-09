@@ -995,6 +995,10 @@
         const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
         this.spawnMedkitAt(this.P.pos.clone().addScaledVector(fwd, 3.2), 'stam');
         this.pushFeed('에너지 드링크 스폰', 'wave');
+      } else if (cmd === 'boss') {
+        const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
+        this.makeEnemy(this.P.pos.clone().addScaledVector(fwd, 7.0), true);
+        this.pushFeed('보스 스폰', 'wave');
       } else if (cmd === 'clear') {
         for (const e of this.enemies) this.scene.remove(e.s.root);
         this.enemies = [];
@@ -1149,12 +1153,18 @@
         this.saveSettings();
       }
       const count = n;
+      const isBossWave = n > 0 && n % 10 === 0;
       this.waveQueue = [];
-      for (let i = 0; i < count; i++) this.waveQueue.push({ t: i * 0.55 });
+      if (isBossWave) {
+        for (let i = 0; i < Math.max(0, count - 1); i++) this.waveQueue.push({ t: i * 0.55, boss: false });
+        this.waveQueue.push({ t: Math.max(0, count - 1) * 0.55 + 0.6, boss: true });
+      } else {
+        for (let i = 0; i < count; i++) this.waveQueue.push({ t: i * 0.55, boss: false });
+      }
       this.waveBreak = 0;
       this.audio.wave();
-      this.pushFeed('웨이브 ' + n + ' 시작', 'wave');
-      this.showWaveBanner('웨이브 ' + n + ' 시작');
+      this.pushFeed(isBossWave ? ('⚠ 웨이브 ' + n + ' · 보스 등장!') : ('웨이브 ' + n + ' 시작'), 'wave');
+      this.showWaveBanner(isBossWave ? ('⚠ 웨이브 ' + n + ' · 보스 등장!') : ('웨이브 ' + n + ' 시작'));
       $('waveNum').textContent = n;
     }
 
@@ -1181,7 +1191,7 @@
       for (let i = this.waveQueue.length - 1; i >= 0; i--) {
         const q = this.waveQueue[i];
         q.t -= dt;
-        if (q.t <= 0) { this.spawnEnemy(); this.waveQueue.splice(i, 1); }
+        if (q.t <= 0) { this.spawnEnemy(!!q.boss); this.waveQueue.splice(i, 1); }
       }
       let alive = 0;
       for (const e of this.enemies.values()) if (e.alive) alive++;
@@ -1218,22 +1228,28 @@
       $('enemyLeft').textContent = '적 ' + (this.enemies.size + this.waveQueue.length);
     }
 
-    spawnEnemy() {
+    spawnEnemy(isBoss) {
       const s = this.world.randomSpawn(16, this.P.pos);
       const pos = V3(s.x + U.rand(-1.5, 1.5), s.y + 0.02, s.z + U.rand(-1.5, 1.5));
-      this.makeEnemy(pos);
+      this.makeEnemy(pos, isBoss);
     }
 
-    makeEnemy(pos) {
+    makeEnemy(pos, isBoss) {
       const id = 'e' + (this.enemySeq++);
-      const sol = new LSF.Soldier('red');
+      const boss = !!isBoss;
+      const sol = new LSF.Soldier(boss ? 'boss' : 'red');
       sol.baseY = pos.y;
       sol.group.position.copy(pos);
+      if (boss) {
+        sol.group.scale.setScalar(1.85);
+        sol.setTag('BOSS');
+      }
       this.scene.add(sol.group);
+      const maxHp = boss ? 600 : 100;
       const e = {
-        id, s: sol, pos: pos.clone(), yaw: 0, hp: 100, alive: true,
+        id, s: sol, pos: pos.clone(), yaw: 0, hp: maxHp, maxHp, boss, alive: true,
         fireT: U.rand(0.7, 1.8), strafe: U.rand(-1, 1), phase: U.rand(0, 9),
-        deadT: 0, speed: U.rand(2.6, 3.5), lastSeen: 0
+        deadT: 0, speed: boss ? 2.5 : U.rand(2.6, 3.5), lastSeen: 0
       };
       this.enemies.set(id, e);
       return e;
@@ -1451,17 +1467,19 @@
           seen.add(e.i);
           let en = this.enemies.get(e.i);
           if (!en) {
-            const sol = new LSF.Soldier('red');
+            const boss = !!e.b;
+            const sol = new LSF.Soldier(boss ? 'boss' : 'red');
             sol.group.position.set(e.x, e.y, e.z);
+            if (boss) { sol.group.scale.setScalar(1.85); sol.setTag('BOSS'); }
             this.scene.add(sol.group);
-            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
+            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, maxHp: e.m || (boss ? 600 : 100), boss, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
             this.enemies.set(e.i, en);
           }
           en.target.set(e.x, e.y, e.z);
           en.yaw = e.a;
           en.hp = e.h;
           if (e.d && en.alive) { en.alive = false; en.s.die(); en.deadT = 0; }
-          en.s.setHP(e.h);
+          en.s.setHP(e.h, en.maxHp || 100);
         });
         for (const [id, en] of this.enemies) {
           if (!seen.has(id)) { this.scene.remove(en.s.group); this.enemies.delete(id); }
@@ -1492,7 +1510,7 @@
         }
         const es = [];
         for (const e of this.enemies.values()) {
-          es.push({ i: e.id, x: r2(e.pos.x), y: r2(e.pos.y), z: r2(e.pos.z), a: r2(e.yaw), h: e.hp, d: e.alive ? 0 : 1 });
+          es.push({ i: e.id, x: r2(e.pos.x), y: r2(e.pos.y), z: r2(e.pos.z), a: r2(e.yaw), h: e.hp, m: e.maxHp || 100, b: e.boss ? 1 : 0, d: e.alive ? 0 : 1 });
         }
         this.net.broadcast({
           t: 'snap', p: ps, e: es, w: this.wave, l: this.enemies.size + this.waveQueue.length,
@@ -1513,7 +1531,7 @@
       if (!e.alive) return;
       const dmg = part === 'head' ? WPN.head : part === 'limb' ? WPN.limb : WPN.body;
       e.hp -= dmg;
-      e.s.setHP(Math.max(0, e.hp));
+      e.s.setHP(Math.max(0, e.hp), e.maxHp || 100);
       e.s.muzzleFlash = 0;
       if (e.hp <= 0) {
         e.alive = false; e.deadT = 0;
@@ -1730,7 +1748,7 @@
         }
       } else {
         if (this.stamDelay > 0) this.stamDelay -= dt;
-        else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 5.0 : 9.0) * dt);
+        else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 4.0 : 7.0) * dt);
       }
 
       this.vm.setADS(wantAds && this.mode !== 'paused');
@@ -2105,7 +2123,7 @@
             const chance = clamp(1.15 - dist / 45, 0.2, 0.85);
             if (Math.random() < chance) {
               const hs = Math.random() < 0.20;
-              const dmg = hs ? 7 : U.randInt(4, 5);
+              const dmg = e.boss ? (hs ? 12 : U.randInt(7, 9)) : (hs ? 7 : U.randInt(4, 5));
               this.hurtLocal(dmg, e.pos);
               if (this.netRole === 'host') this.net.broadcast({ t: 'hp', i: 'H', h: this.P.hp });
             }
@@ -2115,7 +2133,8 @@
               const chance = clamp(1.1 - dist / 45, 0.15, 0.8);
               if (Math.random() < chance) {
                 const hs = Math.random() < 0.20;
-                p.hp = Math.max(0, p.hp - (hs ? 7 : U.randInt(4, 5)));
+                const dmg = e.boss ? (hs ? 12 : U.randInt(7, 9)) : (hs ? 7 : U.randInt(4, 5));
+                p.hp = Math.max(0, p.hp - dmg);
                 this.net.broadcast({ t: 'hp', i: tgt.id, h: p.hp });
                 if (p.hp <= 0) this.playerDied(tgt.id, 'H');
               }

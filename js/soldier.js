@@ -7,7 +7,8 @@
   const TEAM = {
     red: { cloth: 0x414a52, vest: 0x6d6450, accent: 0xe0453a, visor: 0xff5a4a },
     blue: { cloth: 0x3d4b58, vest: 0x4c5a66, accent: 0x3aa6e0, visor: 0x66d0ff },
-    green: { cloth: 0x45543f, vest: 0x5a6550, accent: 0x8fbf5a, visor: 0xa8e060 }
+    green: { cloth: 0x45543f, vest: 0x5a6550, accent: 0x8fbf5a, visor: 0xa8e060 },
+    boss: { cloth: 0x241634, vest: 0x3b1f54, accent: 0xf59e0b, visor: 0xff1e1e }
   };
 
   function boxM(w, h, d, mat) {
@@ -218,8 +219,8 @@
       this.tag.visible = true;
     }
 
-    setHP(hp) {
-      const f = U.clamp(hp / 100, 0, 1);
+    setHP(hp, maxHp) {
+      const f = U.clamp(hp / (maxHp || 100), 0, 1);
       this.hpBar.material.color.setHex(f > 0.6 ? 0x65e08a : f > 0.3 ? 0xffc247 : 0xff5a4a);
       this.hpBar.scale.x = 0.7 * f;
       this.hpBar.position.x = -0.35 * (1 - f);
