@@ -233,7 +233,7 @@
         this.enterLobby();
         this.syncLobbyModeUI();
         this.syncLobbyStartButton();
-        this.toast('🛠 개발자 모드 · 안양역 맵이 열렸어', 2200);
+        this.toast('🛠 개발자 모드 · 안양역 맵이 열렸어요', 2200);
       };
       const vt = $('verTag');
       if (vt) {
@@ -396,7 +396,7 @@
     }
     equipSkin(id) {
       if (id === 'xmas' && !this.profile.xmasSkinUnlocked) {
-        this.toast('🎄 14일 출석 보상으로 해금돼!', 2400);
+        this.toast('🎄 14일 출석 보상으로 해금돼요!', 2400);
         this.openAttendance('invModal');
         return;
       }
@@ -462,8 +462,8 @@
     /* 맵 카드는 로비 오른쪽 패널에 바로 그려진다 — 누르면 그 맵으로 바뀐다 */
     pickMap(id) {
       if (!LSF.World.isMap(id)) return;
-      if (!this.canUseMap(id)) { this.toast('이 맵은 아직 열리지 않았어', 2000); return; }
-      if (this.netRole) { this.toast('방에 있는 동안에는 맵을 바꿀 수 없어', 2200); return; }
+      if (!this.canUseMap(id)) { this.toast('이 맵은 아직 열리지 않았어요', 2000); return; }
+      if (this.netRole) { this.toast('방에 있는 동안에는 맵을 바꿀 수 없어요', 2200); return; }
       if (this.state === 'playing' || this.state === 'paused') return;
       this.setMap(id);
       this.audio.ui();
@@ -485,7 +485,7 @@
     }
     setMap(id, persist) {
       if (!LSF.World.isMap(id)) return;
-      if (!this.canUseMap(id)) { this.toast('이 맵은 아직 열리지 않았어', 2000); return; }
+      if (!this.canUseMap(id)) { this.toast('이 맵은 아직 열리지 않았어요', 2000); return; }
       if (this.state === 'playing' || this.state === 'paused') return;
       this.loadMap(id, persist !== false);
       this.audio.ui();
@@ -548,8 +548,8 @@
       if (cnt) cnt.textContent = claimed + ' / ' + ATTEND_MAX + '일';
       const note = $('attendNote'), btn = $('attendClaim');
       if (note) {
-        if (claimed >= ATTEND_MAX) note.textContent = '🎉 14일 완주! M4A1 크리스마스 스킨을 받았어.';
-        else if (!canClaim) note.textContent = '오늘은 이미 출석했어. 내일 또 오면 DAY ' + (claimed + 1) + ' 보상!';
+        if (claimed >= ATTEND_MAX) note.textContent = '🎉 14일 완주! M4A1 크리스마스 스킨을 받았어요.';
+        else if (!canClaim) note.textContent = '오늘은 이미 출석했어요. 내일 또 오시면 DAY ' + (claimed + 1) + ' 보상!';
         else note.innerHTML = '오늘 출석하면 DAY ' + (claimed + 1) +
           (ATTEND[claimed].kind === 'skin' ? ' · M4A1 크리스마스 스킨 해금!' : ' · ' + coinHTML(ATTEND[claimed].n) + ' 코인!');
       }
@@ -611,7 +611,7 @@
     importAccountCode(raw) {
       const code = (raw || '').trim();
       if (!code.startsWith('LSFPS1-')) {
-        this.toast('올바른 계정 코드(LSFPS1-...)가 아니야', 2600);
+        this.toast('올바른 계정 코드(LSFPS1-...)가 아니에요', 2600);
         return false;
       }
       try {
@@ -642,10 +642,10 @@
         this.syncAttendPill();
         this.openSettings(this._settingsBack || 'menu');
         $('acctCodeIn').value = '';
-        this.toast('계정 데이터를 불러왔어!', 2600);
+        this.toast('계정 데이터를 불러왔어요!', 2600);
         return true;
       } catch (e) {
-        this.toast('계정 코드가 손상되었거나 잘못됐어', 2600);
+        this.toast('계정 코드가 손상되었거나 잘못됐어요', 2600);
         return false;
       }
     }
@@ -742,10 +742,10 @@
         this.cloud.mails = []; this.cloud.unread = 0;
         this.syncAccountUI();
         this.renderMail();
-        if (!quiet) this.toast('로그인이 만료됐어. 다시 로그인해 줘', 2600);
+        if (!quiet) this.toast('로그인이 만료됐어요. 다시 로그인해 주세요', 2600);
         return;
       }
-      if (!quiet) this.toast(res.error || '서버 저장에 실패했어', 2400);
+      if (!quiet) this.toast(res.error || '서버 저장에 실패했어요', 2400);
     }
     /* 계정 화면 상태 그리기 */
     syncAccountUI() {
@@ -773,7 +773,7 @@
       const msg = $('acctMsg');
       if (msg) {
         msg.className = 'acct-msg';
-        msg.textContent = '로그인하면 코인 · 스킨 · 출석 · 전적이 서버에 저장돼서 폰을 바꿔도 그대로야. 로그인 후 플레이할 수 있어요!';
+        msg.textContent = '로그인하면 코인 · 스킨 · 출석 · 전적이 서버에 저장돼서 폰을 바꿔도 그대로예요. 로그인 후 플레이할 수 있어요!';
       }
       this.updateMenuProfile();
       this.syncAccountUI();
@@ -805,15 +805,15 @@
       const msg = $('acctMsg'), btn = $('acctSubmit');
       const setMsg = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
       const label = mode === 'signup' ? '회원가입' : '로그인';
-      if (!/^[a-z0-9_.-]{2,20}$/.test(u.toLowerCase())) { setMsg('아이디는 영문 소문자·숫자·_ . - 로 2~20자야', 'err'); return; }
-      if (p.length < 4) { setMsg('비밀번호는 4자 이상 넣어 줘', 'err'); return; }
+      if (!/^[a-z0-9_.-]{2,20}$/.test(u.toLowerCase())) { setMsg('아이디는 영문 소문자·숫자·_ . - 로 2~20자입니다', 'err'); return; }
+      if (p.length < 4) { setMsg('비밀번호는 4자 이상 입력해 주세요', 'err'); return; }
       this._acctBusy = true;
       if (btn) { btn.disabled = true; btn.textContent = label + ' 중…'; }
       setMsg('서버에 연결하는 중…');
       const finish = (res) => {
         this._acctBusy = false;
         if (btn) { btn.disabled = false; btn.textContent = label; }
-        if (!res || !res.ok) { setMsg((res && res.error) || '실패했어. 잠시 뒤 다시 해 봐', 'err'); return; }
+        if (!res || !res.ok) { setMsg((res && res.error) || '실패했어요. 잠시 뒤 다시 시도해 주세요', 'err'); return; }
         this.afterAuth(res, mode === 'signup');
       };
       const req = mode === 'signup'
@@ -825,7 +825,7 @@
           return LSF.DB.sync(this.cloudState()).then((r2) => (r2 && r2.ok ? r2 : res));
         }
         return res;
-      }).then(finish).catch(() => finish({ ok: false, error: '서버에 연결하지 못했어' }));
+      }).then(finish).catch(() => finish({ ok: false, error: '서버에 연결하지 못했어요' }));
     }
     afterAuth(res, isNew) {
       this.cloud.on = true;
@@ -838,11 +838,11 @@
       if ($('acctMsg')) {
         $('acctMsg').className = 'acct-msg ok';
         $('acctMsg').textContent = isNew
-          ? '@' + this.cloud.username + ' 계정을 만들었어! 이제 어느 기기에서든 이어서 할 수 있어.'
-          : '@' + this.cloud.username + ' 로그인 완료! 코인 · 스킨 · 출석을 불러왔어.';
+          ? '@' + this.cloud.username + ' 계정을 만들었어요! 이제 어느 기기에서든 이어서 할 수 있어요.'
+          : '@' + this.cloud.username + ' 로그인 완료! 코인 · 스킨 · 출석을 불러왔어요.';
       }
       this.audio.kill();
-      this.toast(isNew ? '계정을 만들었어! ☁ 이제 폰을 바꿔도 이어져' : '로그인했어! ☁ 코인·스킨·출석을 불러왔어', 3000);
+      this.toast(isNew ? '계정을 만들었어요! ☁ 이제 폰을 바꿔도 이어져요' : '로그인했어요! ☁ 코인·스킨·출석을 불러왔어요', 3000);
       this.refreshMail(true);
       /* 로그인하러 왔던 거면 바로 이어서 (로비/플레이) */
       this.runAfterLogin();
@@ -869,7 +869,7 @@
       this.syncAccountUI();
       this.renderMail();
       this.setAcctTab('login', true);
-      this.toast('로그아웃했어. 이 기기 기록은 그대로 남아 있어', 2600);
+      this.toast('로그아웃했어요. 이 기기 기록은 그대로 남아 있어요', 2600);
       this.audio.ui();
     }
 
@@ -911,15 +911,15 @@
       if (!this.cloud.on) {
         if (guest) guest.classList.remove('hidden');
         list.innerHTML = '';
-        if (note) note.textContent = '로그인하면 우편함이 열려.';
+        if (note) note.textContent = '로그인하면 우편함이 열려요.';
         return;
       }
       if (guest) guest.classList.add('hidden');
       const mails = this.cloud.mails || [];
       if (!mails.length) {
         list.innerHTML = '<div class="mail-empty">' +
-          (loading ? '우편함을 확인하는 중…' : '아직 우편이 없어.<br>이벤트 보상이 오면 여기로 도착해!') + '</div>';
-        if (note) note.textContent = '받기 버튼을 누르면 코인·스킨이 바로 들어와.';
+          (loading ? '우편함을 확인하는 중…' : '아직 우편이 없어요.<br>이벤트 보상이 오면 여기로 도착해요!') + '</div>';
+        if (note) note.textContent = '받기 버튼을 누르면 코인·스킨이 바로 들어와요.';
         return;
       }
       list.innerHTML = '';
@@ -943,7 +943,7 @@
       }
       if (note) {
         const n = mails.filter((m) => !m.claimed).length;
-        note.textContent = n > 0 ? ('안 받은 우편 ' + n + '통이 있어!') : '우편을 모두 받았어.';
+        note.textContent = n > 0 ? ('안 받은 우편 ' + n + '통이 있어요!') : '우편을 모두 받았어요.';
       }
     }
     claimMail(id) {
@@ -952,7 +952,7 @@
       if (btn) { btn.disabled = true; btn.textContent = '받는 중…'; }
       LSF.DB.claimMail(id).then((res) => {
         if (!res || !res.ok) {
-          this.toast((res && res.error) || '받지 못했어', 2600);
+          this.toast((res && res.error) || '받지 못했어요', 2600);
           this.refreshMail(true);
           return;
         }
@@ -960,7 +960,7 @@
         const bits = [];
         if (Number(res.coins_added) > 0) bits.push('🪙 +' + Number(res.coins_added) + ' 코인');
         if (res.skin_added) bits.push('🎄 스킨');
-        this.toast('📬 "' + (res.title || '우편') + '" 받았어!' + (bits.length ? ' ' + bits.join(' · ') : ''), 3200);
+        this.toast('📬 "' + (res.title || '우편') + '" 받았어요!' + (bits.length ? ' ' + bits.join(' · ') : ''), 3200);
         this.audio.kill();
         this.cloud.unread = Math.max(0, Math.floor(Number(this.cloud.unread) || 0) - 1);
         /* 받은 우편은 바로 '받음'으로 보이게 */
@@ -969,7 +969,7 @@
         this.renderMail();
         this.refreshMail(true);
       }).catch(() => {
-        this.toast('받지 못했어. 잠시 뒤 다시 해 봐', 2400);
+        this.toast('받지 못했어요. 잠시 뒤 다시 시도해 주세요', 2400);
         this.refreshMail(true);
       });
     }
@@ -1005,7 +1005,7 @@
       const val = String(inp.value || '').trim();
       const mmsg = $('devMailPinMsg');
       const setMsg = (t, cls) => { if (mmsg) { mmsg.textContent = t; mmsg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
-      if (!val) { setMsg('비번을 넣어 줘', 'err'); return; }
+      if (!val) { setMsg('비번을 입력해 주세요', 'err'); return; }
       /* 비번은 코드에 없고 서버(RPC)에 물어본다 — 맞으면 이 기기에만 저장 */
       this._devMailPinBusy = true;
       setMsg('확인 중…');
@@ -1018,10 +1018,10 @@
           this.openDevMailForm();
           return;
         }
-        if (res && res.status >= 400) { setMsg((res.error || '확인하지 못했어'), 'err'); return; }
+        if (res && res.status >= 400) { setMsg((res.error || '확인하지 못했어요'), 'err'); return; }
         inp.value = '';
-        inp.placeholder = '틀렸어';
-        setMsg((res && res.error) || '비번이 틀렸어', 'err');
+        inp.placeholder = '틀렸어요';
+        setMsg((res && res.error) || '비번이 틀렸어요', 'err');
       });
     }
     openDevMailForm() {
@@ -1029,7 +1029,7 @@
       const msg = $('devMailMsg');
       if (msg) {
         msg.className = 'acct-msg';
-        msg.textContent = '받는 사람을 비우면 전체에게 가. 보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와.';
+        msg.textContent = '받는 사람을 비우면 전체에게 갑니다. 보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와요.';
       }
       this.showScreen('devMailModal');
       this.audio.ui();
@@ -1044,8 +1044,8 @@
       const pin = this.devMailPin();
       const msg = $('devMailMsg'), btn = $('devMailSend');
       const setMsg = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
-      if (!pin) { setMsg('비번이 필요해 — 닫고 [📤 우편 발송]을 다시 눌러 줘', 'err'); return; }
-      if (!title) { setMsg('제목을 넣어 줘', 'err'); return; }
+      if (!pin) { setMsg('비번이 필요해요 — 닫고 [📤 우편 발송]을 다시 눌러 주세요', 'err'); return; }
+      if (!title) { setMsg('제목을 입력해 주세요', 'err'); return; }
       this._devMailBusy = true;
       if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
       setMsg('보내는 중…');
@@ -1053,13 +1053,13 @@
         this._devMailBusy = false;
         if (btn) { btn.disabled = false; btn.textContent = '보내기'; }
         if (!res || !res.ok) {
-          const err = (res && res.error) || '보내지 못했어';
+          const err = (res && res.error) || '보내지 못했어요';
           /* 서버가 비번을 거절하면 저장된 비번을 지워서 다음에 다시 물어보게 */
           if (/pin|비번/i.test(err)) { try { localStorage.removeItem('lsfps_dev_mail_pin'); } catch (e) {} }
           setMsg(err, 'err');
           return;
         }
-        setMsg((res.target ? '@' + res.target + '에게' : '전체에게') + ' 우편을 보냈어!' + (res.warning ? ' · ' + res.warning : ''), res.warning ? 'err' : 'ok');
+        setMsg((res.target ? '@' + res.target + '에게' : '전체에게') + ' 우편을 보냈어요!' + (res.warning ? ' · ' + res.warning : ''), res.warning ? 'err' : 'ok');
         this.toast('📤 우편 발송 완료' + (res.target ? ' → @' + res.target : ' (전체)'), 2600);
         this.audio.ui();
         if ($('devMailTitle')) $('devMailTitle').value = '';
@@ -1070,7 +1070,7 @@
       }).catch(() => {
         this._devMailBusy = false;
         if (btn) { btn.disabled = false; btn.textContent = '보내기'; }
-        setMsg('서버에 연결하지 못했어', 'err');
+        setMsg('서버에 연결하지 못했어요', 'err');
       });
     }
 
@@ -1168,7 +1168,7 @@
         this.syncDevUI();
       });
       go('devFly', () => {
-        if (this.mode !== 'sandbox') { this.toast('비행은 개발 샌드박스에서만 켤 수 있어'); return; }
+        if (this.mode !== 'sandbox') { this.toast('비행은 개발 샌드박스에서만 켤 수 있어요'); return; }
         this.devOpts.fly = !this.devOpts.fly;
         if (this.devOpts.fly) {
           this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0;
@@ -1179,7 +1179,7 @@
           this.P.vel.set(0, 0, 0);
           this.P.onGround = false;
           this.input.jumpHeld = false; this.input.crouchHeld = false;
-          this.toast('비행 OFF · 다시 걸어다녀', 1800);
+          this.toast('비행 OFF · 다시 걸어다닙니다', 1800);
         }
         this.audio.ui();
         this.syncDevUI();
@@ -1343,11 +1343,11 @@
         $('acctCodeOut').value = code;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(code).then(
-            () => this.toast('계정 코드를 복사했어! 메모장에 저장해 둬', 2600),
-            () => this.toast('아래 칸의 코드를 길게 눌러 복사해 줘', 2600)
+            () => this.toast('계정 코드를 복사했어요! 메모장에 저장해 두세요', 2600),
+            () => this.toast('아래 칸의 코드를 길게 눌러 복사해 주세요', 2600)
           );
         } else {
-          this.toast('아래 칸의 코드를 길게 눌러 복사해 줘', 2600);
+          this.toast('아래 칸의 코드를 길게 눌러 복사해 주세요', 2600);
         }
       });
       go('btnImportAcct', () => this.importAccountCode($('acctCodeIn').value));
@@ -1379,7 +1379,7 @@
       go('skinTog', () => {
         if (!this.profile.xmasSkinUnlocked) {
           this.audio.ui();
-          this.toast('🎄 14일 출석 보상으로 해금돼!', 2400);
+          this.toast('🎄 14일 출석 보상으로 해금돼요!', 2400);
           this.openAttendance();
           return;
         }
@@ -1522,7 +1522,7 @@
       if ($('edScaleBox')) $('edScaleBox').classList.toggle('off', !this._edSel);
     }
     setEdScale(delta) {
-      if (!this._edSel) { this.toast('먼저 버튼을 눌러 선택해 줘'); return; }
+      if (!this._edSel) { this.toast('먼저 버튼을 눌러 선택해 주세요'); return; }
       const id = this._edSel;
       const cur = Object.assign({ x: 0, y: 0, scale: 1 }, this._edDraft[id] || {});
       cur.scale = clamp((Number(cur.scale) || 1) + delta, 0.6, 1.8);
@@ -1558,7 +1558,7 @@
         if (this.state === 'menu') {
           this.lobbyMode = 'coop';
           this.enterLobby();
-          this.toast('방 코드 ' + m[1] + ' 가 들어갔어 · 참가를 눌러', 3200);
+          this.toast('방 코드 ' + m[1] + ' 가 들어갔어요 · 참가를 눌러 주세요', 3200);
         }
       };
       grab();
@@ -1964,7 +1964,7 @@
       if (m === 'solo') { this.startSolo(); return; }
       if (m === 'sandbox') { this.startSandbox(); return; }
       if (!this.netRole) { this.createRoom(); return; }
-      if (this.netRole === 'client') { this.toast('방장이 시작하기를 기다리는 중이야', 2000); return; }
+      if (this.netRole === 'client') { this.toast('방장이 시작하기를 기다리고 있습니다', 2000); return; }
       this.hostStart();
     }
 
@@ -2279,7 +2279,7 @@
 
     createRoom() {
       if (!this.isLoggedIn()) { this.requireLogin(() => this.createRoom()); return; }
-      if (this.netRole) { this.toast('이미 방에 있어'); return; }
+      if (this.netRole) { this.toast('이미 방에 있어요'); return; }
       this.audio.init(); this.audio.ui();
       this.setNicknameFromInputs();
       if (this.lobbyMode !== 'coop' && this.lobbyMode !== 'dm') this.lobbyMode = 'coop';
@@ -2305,16 +2305,16 @@
       this.broadcastLobby();
       this.startHash(code);
       this.audio.ui();
-      this.toast('방이 만들어졌어 · 코드 ' + code, 2600);
+      this.toast('방이 만들어졌어요 · 코드 ' + code, 2600);
     }
 
     joinRoom() {
       if (!this.isLoggedIn()) { this.requireLogin(() => this.joinRoom()); return; }
-      if (this.netRole === 'host') { this.toast('방장은 참가할 수 없어 · 먼저 나가 줄래'); return; }
+      if (this.netRole === 'host') { this.toast('방장은 참가할 수 없어요 · 먼저 나가 주세요'); return; }
       this.audio.init(); this.audio.ui();
       this.setNicknameFromInputs();
       const code = (($('joinCode') && $('joinCode').value) || '').trim();
-      if (!/^\d{4}$/.test(code)) { this.toast('4자리 방 코드를 입력해 줘'); return; }
+      if (!/^\d{4}$/.test(code)) { this.toast('4자리 방 코드를 입력해 주세요'); return; }
       this.netRole = 'client';
       this.mode = this.lobbyMode === 'dm' ? 'dm' : 'coop';
       const st = $('mpStatus');
@@ -2368,8 +2368,8 @@
       if (note) {
         if (this.netRole === 'host') {
           note.textContent = this.players.size > 1
-            ? this.players.size + '명 준비 완료 · [▶ 게임 시작]을 눌러!'
-            : '친구를 기다리는 중… (혼자서도 시작 가능)';
+            ? this.players.size + '명 준비 완료 · [▶ 게임 시작]을 눌러 주세요!'
+            : '친구를 기다리는 중… (혼자서도 시작할 수 있어요)';
         } else if (this.netRole === 'client') {
           note.textContent = '방장이 시작하기를 기다리는 중…';
         } else {
@@ -2383,7 +2383,7 @@
     copyLink() {
       const code = $('roomCode').textContent;
       const link = location.origin + location.pathname + '#room=' + code;
-      const done = () => this.toast('링크 복사됨! 친구에게 붙여넣기 해 줘');
+      const done = () => this.toast('링크를 복사했어요! 친구에게 붙여넣기 해 주세요');
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(link).then(done).catch(() => this._fallbackCopy(link, done));
       } else this._fallbackCopy(link, done);
@@ -2392,14 +2392,14 @@
       const ta = document.createElement('textarea');
       ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch (e) { this.toast('복사가 안 됐어 · 코드 ' + $('roomCode').textContent); }
+      try { document.execCommand('copy'); done(); } catch (e) { this.toast('복사가 안 됐어요 · 코드 ' + $('roomCode').textContent); }
       document.body.removeChild(ta);
     }
     shareLink() {
       const code = $('roomCode').textContent;
       const link = location.origin + location.pathname + '#room=' + code;
       if (navigator.share) {
-        navigator.share({ title: '저사양 FPS', text: '방 코드 ' + code + ' 로 같이 하자!', url: link }).catch(() => {});
+        navigator.share({ title: '저사양 FPS', text: '방 코드 ' + code + ' 같이 해요!', url: link }).catch(() => {});
       } else this.copyLink();
     }
 
@@ -2425,7 +2425,7 @@
       this.syncLobbyRoom();
       this.updateLobbyList();
       this.syncLobbyStartButton();
-      if (!silent && was) this.toast('방에서 나왔어', 1600);
+      if (!silent && was) this.toast('방에서 나왔어요', 1600);
     }
 
     onPeerOpen(id) {
@@ -2438,14 +2438,14 @@
         if (r) { this.scene.remove(r.s.group); this.remotes.delete(id); }
         this.updateLobbyList();
         this.broadcastLobby();
-        this.pushFeed('플레이어가 나갔어', '');
+        this.pushFeed('플레이어가 나갔어요', '');
         if (this.state === 'playing') this.net.broadcast({ t: 'left', i: id });
       } else {
         if (this.state === 'playing' || this.state === 'paused') {
-          this.toast('방 연결이 끊어졌어');
+          this.toast('방 연결이 끊어졌어요');
           this.quitMatch();
         } else if (this.state === 'lobby') {
-          this.toast('방 연결이 끊어졌어', 2600);
+          this.toast('방 연결이 끊어졌어요', 2600);
           this.leaveRoom(true);
         }
       }
@@ -2459,11 +2459,11 @@
         return;
       }
       let msg = '연결 실패';
-      if (type === 'peer-unavailable') msg = '방을 찾을 수 없어 · 코드를 확인해 줘';
-      else if (type === 'unavailable-id') msg = '방 코드가 겹쳤어 · 다시 시도해 줘';
-      else if (type === 'network' || type === 'server-error') msg = '네트워크 오류 · 잠시 후 다시 시도해 줘';
-      else if (type === 'timeout') msg = '응답이 없어 · 방장이 아직 켜져 있는지 확인해 줘';
-      else if (type === 'browser-incompatible') msg = '이 브라우저는 실시간 연결을 지원하지 않아';
+      if (type === 'peer-unavailable') msg = '방을 찾을 수 없어요 · 코드를 확인해 주세요';
+      else if (type === 'unavailable-id') msg = '방 코드가 겹쳤어요 · 다시 시도해 주세요';
+      else if (type === 'network' || type === 'server-error') msg = '네트워크 오류 · 잠시 후 다시 시도해 주세요';
+      else if (type === 'timeout') msg = '응답이 없어요 · 방장이 아직 켜져 있는지 확인해 주세요';
+      else if (type === 'browser-incompatible') msg = '이 브라우저는 실시간 연결을 지원하지 않아요';
       const st = $('mpStatus');
       if (st) { st.classList.add('err'); st.textContent = msg; }
       this.toast(msg, 3200);
@@ -2511,7 +2511,7 @@
     }
 
     toggleSandboxWaves() {
-      if (this.mode !== 'sandbox') { this.toast('샌드박스에서만 쓸 수 있어'); return; }
+      if (this.mode !== 'sandbox') { this.toast('샌드박스에서만 쓸 수 있어요'); return; }
       this.sandboxWaves = !this.sandboxWaves;
       if (this.sandboxWaves) {
         /* 데브에서 소환해 둔 적이 웨이브에 섞이지 않게 먼저 정리한다 */
@@ -2545,7 +2545,7 @@
     }
 
     execDevCmd(raw) {
-      if (this.mode !== 'sandbox') { this.toast('명령어는 개발 샌드박스에서만 쓸 수 있어'); return; }
+      if (this.mode !== 'sandbox') { this.toast('명령어는 개발 샌드박스에서만 쓸 수 있어요'); return; }
       const parts = raw.replace(/^\//, '').trim().split(/\s+/);
       const cmd = (parts[0] || '').toLowerCase();
       const arg = Number(parts[1]);
@@ -2808,8 +2808,8 @@
       }
       const gy = this.surfaceBelow(cx, 3.6, cz);
       this.spawnSupplyCrate(cx, gy, cz);
-      this.pushFeed('📦 보급품이 하늘에서 내려온다!', 'wave');
-      this.toast('📦 보급품 투하! 상자가 떨어져 내려와', 2600);
+      this.pushFeed('📦 보급품이 하늘에서 내려옵니다!', 'wave');
+      this.toast('📦 보급품 투하! 상자가 떨어져 내려옵니다', 2600);
     }
 
     /* 하늘에서 낙하산을 타고 내려오는 보급 상자 (웨이브 10 보급품) */
@@ -2908,7 +2908,7 @@
             this.smokePuff(new THREE.Vector3(s.x, s.y + 0.7, s.z), 4, 0xd9e6ef);
             this.audio.ui();
             this.pushFeed('📦 보급 상자 오픈! 힐 ' + heal + ' · 드링크 ' + stam, 'wave');
-            this.toast('📦 보급 상자가 열렸어! 힐 ' + heal + ' · 드링크 ' + stam, 2600);
+            this.toast('📦 보급 상자가 열렸어요! 힐 ' + heal + ' · 드링크 ' + stam, 2600);
           }
         } else {
           /* 열린 상자는 잠시 남아 표지물이 되고 사라진다 */
@@ -3072,7 +3072,7 @@
           });
           if (this.state === 'playing') {
             this.net.sendTo(from, { t: 'go', m: this.mode, mapId: this.mapId });
-            this.toast(name + ' 님이 들어왔어');
+            this.toast(name + ' 님이 들어왔어요');
           }
           this.updateLobbyList();
           this.broadcastLobby();
@@ -3211,7 +3211,7 @@
           }
           break;
         case 'feed': this.pushFeed(msg.x || '', msg.k || ''); break;
-        case 'reviveFail': this.toast('너무 멀어 · 쓰러진 팀원 바로 옆에서 눌러 줘', 2200); break;
+        case 'reviveFail': this.toast('너무 멀어요 · 쓰러진 팀원 바로 옆에서 눌러 주세요', 2200); break;
         case 'over': if (this.state === 'playing' || this.state === 'paused') this.gameOver(); break;
         case 'score': this.updateScoreboard(msg.p || []); break;
         case 'left': {
@@ -3638,7 +3638,7 @@
         $('respawn').classList.remove('hidden');
         $('respawnT').textContent = '대기';
         const sm = $('respawn').querySelector('small');
-        if (sm) sm.textContent = '팀원이 6초간 살려줄 수 있어';
+        if (sm) sm.textContent = '팀원이 6초 동안 살려줄 수 있어요';
         if (this.isAuthority) this.checkCoopWipe();
       } else {
         this.P.respawnT = 3.0;
@@ -5314,7 +5314,7 @@
      ============================================================ */
   function boot() {
     if (!window.THREE) {
-      document.getElementById('bootTxt').textContent = 'Three.js를 불러오지 못했어 · 인터넷 연결 확인';
+      document.getElementById('bootTxt').textContent = 'Three.js를 불러오지 못했어요 · 인터넷 연결을 확인해 주세요';
       return;
     }
     const game = new Game();

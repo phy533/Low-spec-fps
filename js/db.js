@@ -50,13 +50,13 @@
             var msg = (data && (data.message || data.error || data.hint)) || ('서버 오류 ' + r.status);
             return { ok: false, error: String(msg), status: r.status };
           }
-          if (!data || typeof data !== 'object') return { ok: false, error: '서버 응답이 비어 있어' };
+          if (!data || typeof data !== 'object') return { ok: false, error: '서버 응답이 비어 있어요' };
           return data;
         });
       })
       .catch(function (err) {
         var offline = err && (err.name === 'AbortError' || err.name === 'TypeError');
-        return { ok: false, error: offline ? '서버에 연결하지 못했어. 잠시 뒤 다시 해봐' : '알 수 없는 오류' };
+        return { ok: false, error: offline ? '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요' : '알 수 없는 오류예요' };
       })
       .then(function (res) {
         if (timer) clearTimeout(timer);
@@ -96,17 +96,17 @@
     },
 
     sync: function (state) {
-      if (!session) return Promise.resolve({ ok: false, error: '로그인 안 됨', needLogin: true });
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
       return rpc('fps_sync', { p_username: session.username, p_token: session.token, p_state: state || {} });
     },
 
     getMail: function () {
-      if (!session) return Promise.resolve({ ok: false, error: '로그인 안 됨', needLogin: true });
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
       return rpc('fps_get_mail', { p_username: session.username, p_token: session.token });
     },
 
     claimMail: function (id) {
-      if (!session) return Promise.resolve({ ok: false, error: '로그인 안 됨', needLogin: true });
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
       return rpc('fps_claim_mail', { p_username: session.username, p_token: session.token, p_mail_id: Number(id) || 0 });
     },
 
