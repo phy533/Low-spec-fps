@@ -174,7 +174,7 @@ LSF.MAP_DATA.anyang1st = {
   spawns: [
     { x: -40, y: 0, z: 26, yaw: 0.4 },
     { x: -20, y: 0, z: 32, yaw: 1.2 },
-    { x: 0, y: 0, z: 24, yaw: 2.6 },
+    { x: 0, y: 0, z: 24, yaw: 0.1 },
     { x: 20, y: 0, z: 34, yaw: 0.9 },
     { x: 40, y: 0, z: 24, yaw: 2.1 },
     { x: 58, y: 0, z: 16, yaw: 3.0 },
