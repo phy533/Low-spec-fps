@@ -2543,8 +2543,8 @@
       const fwd = V3(0, 0, -1).applyQuaternion(cam.quaternion);
       const p = cam.position.clone().addScaledVector(right, 0.24).addScaledVector(up, -0.03).addScaledVector(fwd, 0.42);
       if (!this._shellGeo) {
-        this._shellGeo = new THREE.CylinderGeometry(0.0075, 0.0075, 0.028, 6);
-        this._shellMat = new THREE.MeshBasicMaterial({ color: 0xd9b25a });
+        this._shellGeo = new THREE.CylinderGeometry(0.0095, 0.0095, 0.036, 6);
+        this._shellMat = new THREE.MeshBasicMaterial({ color: 0xe8c46a });
       }
       const m = new THREE.Mesh(this._shellGeo, this._shellMat);
       m.position.copy(p);

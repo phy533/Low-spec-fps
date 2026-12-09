@@ -243,7 +243,7 @@
     /* 문 — 경첩에 매달린 금속 문짝. 열린 각도로 세워 두고 충돌체는 넣지 않아 출입이 막히지 않는다 */
     door(x, z, axis, leafW, ry) {
       const h = 2.3;
-      const mat = new THREE.MeshLambertMaterial({ map: U.tex.metal(), color: 0x7d858c });
+      const mat = new THREE.MeshLambertMaterial({ map: U.tex.metal(), color: 0x9aa3aa });
       const edge = U.flat(0x3d4348);
       const g = new THREE.Group();
       const leaf = axis === 'x'
@@ -463,12 +463,17 @@
 
       /* windows */
       const wy1 = 1.85, wy2 = 4.95;
+      const westDoorZ = (o.door === 'west') ? (z0 + z1) / 2 + 2.0 : null;
       for (let i = 0; i < 3; i++) {
         const z = z0 + 3.4 + i * 4.2;
         this.window(x1, wy1, z, 1.7, 1.5, 'x');
         this.window(x1, wy2, z, 1.7, 1.5, 'x');
-        this.window(x0, wy1, z, 1.7, 1.5, 'x');
-        this.window(x0, wy2, z, 1.7, 1.5, 'x');
+        /* 문이 있는 서쪽 벽에서는 출입구를 가리는 창을 달지 않는다 */
+        const blocksDoor = westDoorZ !== null && Math.abs(z - westDoorZ) < doorW / 2 + 1.0;
+        if (!blocksDoor) {
+          this.window(x0, wy1, z, 1.7, 1.5, 'x');
+          this.window(x0, wy2, z, 1.7, 1.5, 'x');
+        }
       }
       for (let i = 0; i < 2; i++) {
         const x = x0 + 4.6 + i * 6.2;
