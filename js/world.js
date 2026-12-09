@@ -216,6 +216,26 @@
       }
     }
 
+    /* 계단용 난간 — 발판 경사를 그대로 따라 올라가고 기둥은 계단에 세운다 */
+    railingStair(x0, z0, y0, x1, z1, y1, h) {
+      const mat = U.flat(0x7c8288);
+      const hh = (h === undefined ? 0.92 : h);
+      const a = new THREE.Vector3(x0, y0 + hh, z0);
+      const b = new THREE.Vector3(x1, y1 + hh, z1);
+      const len = a.distanceTo(b);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, len), mat);
+      bar.position.copy(a).lerp(b, 0.5);
+      bar.lookAt(b);
+      this.scene.add(bar);
+      const n = Math.max(2, Math.round(len / 1.5));
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, hh, 0.045), mat);
+        post.position.set(U.lerp(x0, x1, t), U.lerp(y0, y1, t) + hh / 2, U.lerp(z0, z1, t));
+        this.scene.add(post);
+      }
+    }
+
     /* 모래주머니 진지 — 한 덩어리 벽 + 위에 몇 개만 얹어 그리기 횟수를 줄인다 */
     sandbags(cx, cz, rows, cols, ry, y) {
       const yy = y || 0;
@@ -856,7 +876,7 @@
 
       /* ---- 크리스마스 ---- */
       this.xmasTree(0, 33.6, 1.3, 0.25);
-      this.xmasTree(-24.8, -4.0, 0.78);
+      this.xmasTree(-24.8, 0.9, 0.78);
       this.xmasTree(12.6, 21.0, 0.66);
       this.xmasTree(40.0, -20.0, 0.7);
       this.xmasTree(-40.0, 40.0, 0.62);
@@ -1313,7 +1333,7 @@
 
       const doorW = 2.2;
       if (o.door === 'south') {
-        const dx = (x0 + x1) / 2 - 3.0;
+        const dx = x0 + 2.7;   /* 계단 랜딩(옥상으로 올라가는 단) 가운데에 문을 맞춘다 */
         this.wallSeg(x0, z1, dx - doorW / 2, z1, 0, H, matF, t);
         this.wallSeg(dx + doorW / 2, z1, x1, z1, 0, H, matF, t);
         this.wallSeg(dx - doorW / 2, z1, dx + doorW / 2, z1, 2.35, H, matF, t);
@@ -1392,15 +1412,15 @@
       if (o.stair === 'south') {
         const sx = x1 + 0.55, sz = z1 + 1.7;
         this.stairs(sx, sz, -1, 0, steps, rise, run, 2.1, 'concreteDark');
-        this.railing(sx, sz - 1.1, sx - steps * run, sz - 1.1, 0.2, 1.0);
-        this.railing(sx, sz + 1.1, sx - steps * run, sz + 1.1, 0.2, 1.0);
-        this.box(2.9, 0.3, 2.5, x0 + 2.2, H, z1 + 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
+        this.railingStair(sx, sz - 1.1, 0, sx - steps * run, sz - 1.1, roofTop);
+        this.railingStair(sx, sz + 1.1, 0, sx - steps * run, sz + 1.1, roofTop);
+        this.box(3.9, 0.3, 2.5, x0 + 2.7, H, z1 + 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       } else {
         const sx = x0 - 0.55, sz = z0 - 1.7;
         this.stairs(sx, sz, 1, 0, steps, rise, run, 2.1, 'concreteDark');
-        this.railing(sx, sz - 1.1, sx + steps * run, sz - 1.1, 0.2, 1.0);
-        this.railing(sx, sz + 1.1, sx + steps * run, sz + 1.1, 0.2, 1.0);
-        this.box(2.9, 0.3, 2.5, x1 - 2.2, H, z0 - 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
+        this.railingStair(sx, sz - 1.1, 0, sx + steps * run, sz - 1.1, roofTop);
+        this.railingStair(sx, sz + 1.1, 0, sx + steps * run, sz + 1.1, roofTop);
+        this.box(3.9, 0.3, 2.5, x1 - 2.7, H, z0 - 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       }
     }
 
