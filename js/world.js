@@ -879,19 +879,19 @@
     /* ---------- 바닥: 광장 · 버스터미널 앞 ---------- */
     anyangGround(D) {
       const plaza = { pos: [], uv: [] };
+      /* (x0,z0)-(x1,z1) 사각형을 위를 보게 굽는다 */
       const q = (arr, x0, x1, z0, z1, y) => {
-        const v = (p) => [p[0] / 9, p[1] / 9];
-        const pts = [[x0, z0], [x1, z0], [x1, z1], [x0, z0], [x1, z1], [x0, z1]];
+        const pts = [[x0, z0], [x1, z1], [x1, z0], [x0, z0], [x0, z1], [x1, z1]];
         for (const p of pts) {
           arr.pos.push(p[0], y, p[1]);
-          const uv = v(p); arr.uv.push(uv[0], uv[1]);
+          arr.uv.push(p[0] / 9, p[1] / 9);
         }
       };
       /* 역 앞 광장 — 만안로 북쪽 인도와 역사 사이 (버스 정류장이 서는 자리) */
-      q(plaza, -62, 70, 15.5, 33.5, 0.09);
+      q(plaza, -62, 70, 15.5, 33.5, 0.14);
       /* 시외버스터미널 앞 차로·주차장 */
-      q(plaza, -56, -16, 57, 97, 0.04);
-      this.bakeMesh(plaza, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe9eff4, side: THREE.DoubleSide }), 0);
+      q(plaza, -56, -16, 57, 97, 0.12);
+      this.bakeMesh(plaza, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe9eff4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 0);
     }
 
     /* ---------- 도로 · 차선 · 횡단보도 ---------- */
@@ -900,13 +900,16 @@
       const walk = { pos: [], uv: [] };
       const lane = { pos: [], uv: [] };
 
+      /* 네 점을 받아 위(+Y)를 보는 두 삼각형으로 굽는다 */
       const quad = (arr, a, b, c, d, y) => {
-        const uvp = (p) => [p[0] / 9, p[1] / 9];
-        const p0 = uvp(a), p1 = uvp(b), p2 = uvp(c), p3 = uvp(d);
-        arr.pos.push(a[0], y, a[1], b[0], y, b[1], c[0], y, c[1],
-                     a[0], y, a[1], c[0], y, c[1], d[0], y, d[1]);
-        arr.uv.push(p0[0], p0[1], p1[0], p1[1], p2[0], p2[1],
-                    p0[0], p0[1], p2[0], p2[1], p3[0], p3[1]);
+        const ux = b[0] - a[0], uz = b[1] - a[1];
+        const vx = c[0] - a[0], vz = c[1] - a[1];
+        const up = (uz * vx - ux * vz) > 0;      // cross.y > 0 → 윗면
+        const tri = up ? [a, b, c, a, c, d] : [a, c, b, a, d, c];
+        for (const p of tri) {
+          arr.pos.push(p[0], y, p[1]);
+          arr.uv.push(p[0] / 9, p[1] / 9);
+        }
       };
       const strip = (arr, ax, az, bx, bz, off, width, y) => {
         const dx = bx - ax, dz = bz - az;
@@ -929,11 +932,11 @@
             [a[0] + nx * hw, a[1] + nz * hw],
             [b[0] + nx * hw, b[1] + nz * hw],
             [b[0] - nx * hw, b[1] - nz * hw],
-            [a[0] - nx * hw, a[1] - nz * hw], 0.02);
+            [a[0] - nx * hw, a[1] - nz * hw], 0.1);
           /* 양쪽 보도 */
           if (rd.k !== 'pedestrian' && rd.k !== 'steps') {
-            strip(walk, a[0], a[1], b[0], b[1], hw, 3.2, 0.17);
-            strip(walk, a[0], a[1], b[0], b[1], -hw - 3.2, 3.2, 0.17);
+            strip(walk, a[0], a[1], b[0], b[1], hw, 3.2, 0.24);
+            strip(walk, a[0], a[1], b[0], b[1], -hw - 3.2, 3.2, 0.24);
           }
           /* 중앙선 점선 */
           if (rd.w >= 9) {
@@ -942,7 +945,7 @@
             const n = Math.max(1, Math.floor(L / 10));
             for (let k = 0; k < n; k++) {
               const t = (k + 0.5) / n;
-              this.markQuad(lane, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 3.6, 0.16, ang, 0.05);
+              this.markQuad(lane, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 3.6, 0.16, ang, 0.165);
             }
           }
         }
@@ -954,12 +957,12 @@
         const N = Math.max(4, Math.round(cw.w / 0.9));
         for (let i = 0; i < N; i++) {
           const o = (i - (N - 1) / 2) * 0.9;
-          this.markQuad(lane, cw.x + nx * o, cw.z + nz * o, cw.len, 0.44, cw.ry, 0.055);
+          this.markQuad(lane, cw.x + nx * o, cw.z + nz * o, cw.len, 0.44, cw.ry, 0.17);
         }
       }
-      this.bakeMesh(walk, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe3eaf0, side: THREE.DoubleSide }), 1);
-      this.bakeMesh(asphalt, new THREE.MeshLambertMaterial({ map: U.tex.snowRoad(), color: 0xa2abb2, side: THREE.DoubleSide }), 2);
-      this.bakeMesh(lane, new THREE.MeshBasicMaterial({ color: 0xdfe6ec, side: THREE.DoubleSide }), 3);
+      this.bakeMesh(walk, new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe3eaf0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), 1);
+      this.bakeMesh(asphalt, new THREE.MeshLambertMaterial({ map: U.tex.snowRoad(), color: 0xa2abb2, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 2);
+      this.bakeMesh(lane, new THREE.MeshBasicMaterial({ color: 0xdfe6ec, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), 3);
     }
 
     /* 축에 나란한 흰 표시(차선·횡단보도) 한 칸 */
@@ -974,8 +977,10 @@
         [cx - ux * hl + nx * hw, cz - uz * hl + nz * hw]
       ];
       const push = (p) => { arr.pos.push(p[0], y, p[1]); arr.uv.push(p[0] / 4, p[1] / 4); };
-      push(pts[0]); push(pts[1]); push(pts[2]);
-      push(pts[0]); push(pts[2]); push(pts[3]);
+      const ux2 = pts[1][0] - pts[0][0], uz2 = pts[1][1] - pts[0][1];
+      const vx2 = pts[2][0] - pts[0][0], vz2 = pts[2][1] - pts[0][1];
+      if (uz2 * vx2 - ux2 * vz2 > 0) { push(pts[0]); push(pts[1]); push(pts[2]); push(pts[0]); push(pts[2]); push(pts[3]); }
+      else { push(pts[0]); push(pts[2]); push(pts[1]); push(pts[0]); push(pts[3]); push(pts[2]); }
     }
 
     /* positions/uv 배열을 하나의 메쉬로 구워 넣는다 (저사양: 드로우콜 절약) */
@@ -1000,7 +1005,7 @@
       const half = this.bounds.x1;
       const bed = { pos: [], uv: [] };
       this.markQuad(bed, 0, (R.z0 + R.z1) / 2, half * 2, R.z1 - R.z0, 0, 0.03);
-      this.bakeMesh(bed, new THREE.MeshLambertMaterial({ color: 0x6e7276, side: THREE.DoubleSide }), 1);
+      this.bakeMesh(bed, new THREE.MeshLambertMaterial({ color: 0x6e7276, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 1);
       /* 레일 */
       const sleepMat = U.flat(0x8b8f93);
       const railSteel = U.flat(0xc3c9cf);
