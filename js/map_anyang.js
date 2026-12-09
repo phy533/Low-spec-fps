@@ -1,5 +1,5 @@
 /* ============================================================
-   map_anyang.js — 안양일번가 (실제 OpenStreetMap 데이터 기반)
+   map_anyang.js — 안양역 (실제 OpenStreetMap 데이터 기반)
    · 안양역 앞 만안로·안양로 사거리 상권을 160m × 160m 구역으로 잘라
      도로·건물 발자국을 그대로 3D 거리로 옮긴 데이터 파일.
    · 좌표는 미터 단위, 구역 중심 = (0, 0), -Z = 북쪽.
@@ -9,7 +9,7 @@
 window.LSF = window.LSF || {};
 LSF.MAP_DATA = LSF.MAP_DATA || {};
 LSF.MAP_DATA.anyang1st = {
-  label: "안양일번가",
+  label: "안양역",
   half: 80,
   center: { lat: 37.4003, lon: 126.9219 },
   roads: [

@@ -11,6 +11,27 @@
   const LEAN_ANGLE = 0.61;   // ≈ 35°
   const ROOM_CHARS = '0123456789';
 
+  /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
+  const COIN_SVG = '<svg class="coin-ico" viewBox="0 0 32 32" aria-hidden="true">' +
+    '<circle cx="16" cy="16" r="14.6" fill="#eaf6ff"/>' +
+    '<circle cx="16" cy="16" r="14.4" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="1.1 2.3" opacity=".9"/>' +
+    '<circle cx="16" cy="16" r="13.1" fill="none" stroke="#ffffff" stroke-width="1.3" opacity=".95"/>' +
+    '<circle cx="16" cy="16" r="14.6" fill="none" stroke="#9dc3da" stroke-width="1.1"/>' +
+    '<path d="M13.1 9.4 L16.4 14.2 L9.8 14.2 Z" fill="#2f7f9c"/>' +
+    '<path d="M13.1 11.9 L17 17.9 L9.2 17.9 Z" fill="#2b7590"/>' +
+    '<path d="M13.1 15.1 L17.8 21.3 L8.4 21.3 Z" fill="#256a83"/>' +
+    '<rect x="12.4" y="21.1" width="1.5" height="2.1" rx=".35" fill="#8a5a34"/>' +
+    '<path d="M13.1 7.4 l1.1 1.8 h-2.2 z" fill="#ffe6a0"/>' +
+    '<circle cx="22.6" cy="19.6" r="3.3" fill="#ffffff" stroke="#a8cbe0" stroke-width=".7"/>' +
+    '<circle cx="22.6" cy="14.5" r="2.15" fill="#ffffff" stroke="#a8cbe0" stroke-width=".7"/>' +
+    '<path d="M22.6 14.7 l2.4 .7 -2.4 .8 z" fill="#f2a03d"/>' +
+    '<circle cx="21.8" cy="14" r=".4" fill="#40607a"/><circle cx="23.4" cy="14" r=".4" fill="#40607a"/>' +
+    '<circle cx="22.7" cy="25.6" r="2.5" fill="#b97a41"/>' +
+    '<circle cx="21.8" cy="25" r=".36" fill="#fff3e2"/><circle cx="23.6" cy="25" r=".36" fill="#fff3e2"/>' +
+    '<circle cx="22.7" cy="26.5" r=".38" fill="#fff3e2"/>' +
+    '</svg>';
+  const coinHTML = (n) => COIN_SVG + ' ' + n;
+
   /* 🎄 14일 크리스마스 출석 보상 */
   const ATTEND = [
     { kind: 'coin', n: 5 },
@@ -110,7 +131,11 @@
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false
       };
       this.loadSettings();
-      /* 저장해 둔 맵으로 시작 */
+      /* 저장해 둔 맵으로 시작 (안양역은 개발 모드에서만 열린다) */
+      if (!this.devUnlocked && this.settings.map === 'anyang1st') {
+        this.settings.map = 'arena';
+        try { localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings)); } catch (e) {}
+      }
       if (this.settings.map && this.settings.map !== this.mapId && LSF.World.isMap(this.settings.map)) {
         this.loadMap(this.settings.map, false);
       }
@@ -257,7 +282,7 @@
       this.profile.coins = this.coins() + add;
       try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
       const cc = $('coinChip');
-      if (cc) cc.textContent = '🪙 ' + this.coins();
+      if (cc) cc.innerHTML = coinHTML(this.coins());
       if (!quiet) this.flashCoins(add);
     }
     flashCoins(add) {
@@ -286,6 +311,63 @@
         hint.textContent = unlocked ? '출석 14일 보상 해금 · 눌러서 전환' : '🎄 14일 출석으로 해금';
         hint.classList.toggle('open', unlocked);
       }
+      if ($('invGrid')) this.renderInventory();
+    }
+
+    /* ============================================================
+       🎒 인벤토리 (코인 · 총기 스킨)
+       ============================================================ */
+    openInventory() {
+      this.renderInventory();
+      this.showScreen('invModal');
+      this.audio.ui();
+    }
+    renderInventory() {
+      const grid = $('invGrid');
+      if (!grid) return;
+      if ($('invCoins')) $('invCoins').innerHTML = coinHTML(this.coins());
+      if ($('invAttendNote')) $('invAttendNote').textContent = '🎄 출석 ' + this.claimedDays() + ' / ' + ATTEND_MAX + '일';
+      const unlocked = !!this.profile.xmasSkinUnlocked;
+      const cur = (this.settings.skin === 'xmas' && unlocked) ? 'xmas' : 'default';
+      const cards = [
+        {
+          id: 'default', icon: '🔫', name: 'M4A1 기본 스킨',
+          desc: '제식 카본 블랙 M4A1 · 처음부터 보유', locked: false
+        },
+        {
+          id: 'xmas', icon: unlocked ? '🎄' : '🔒', name: 'M4A1 크리스마스 스킨',
+          desc: unlocked
+            ? '빨강·솔잎 초록·금색 장식 · <b>출석 14일 보상</b>'
+            : '🔒 <b>14일 출석</b> 보상으로 해금',
+          locked: !unlocked
+        }
+      ];
+      grid.innerHTML = '';
+      for (const c of cards) {
+        const on = c.id === cur && !c.locked;
+        const d = document.createElement('div');
+        d.className = 'inv-card' + (on ? ' on' : '') + (c.locked ? ' locked' : '');
+        let foot;
+        if (c.locked) foot = '<button class="go ghost" data-inv-attend="1" type="button">🎄 출석 보러 가기</button>';
+        else if (on) foot = '<span class="inv-tag">장착 중</span>';
+        else foot = '<button class="go" data-inv-equip="' + c.id + '" type="button">장착하기</button>';
+        d.innerHTML = '<span class="inv-ic">' + c.icon + '</span>' +
+          '<span class="inv-name">' + c.name + '</span>' +
+          '<span class="inv-desc">' + c.desc + '</span>' + foot;
+        grid.appendChild(d);
+      }
+    }
+    equipSkin(id) {
+      if (id === 'xmas' && !this.profile.xmasSkinUnlocked) {
+        this.toast('🎄 14일 출석 보상으로 해금돼!', 2400);
+        this.openAttendance('invModal');
+        return;
+      }
+      this.settings.skin = id === 'xmas' ? 'xmas' : 'default';
+      this.applySkin();
+      this.saveSettings();
+      this.audio.ui();
+      this.toast(this.settings.skin === 'xmas' ? '🎄 크리스마스 스킨 장착!' : '기본 M4A1 스킨 장착', 1800);
     }
 
     /* ============================================================
@@ -318,11 +400,44 @@
       if (sel && sel.value !== this.mapId) sel.value = this.mapId;
       const lm = $('lobbyMap');
       if (lm) lm.textContent = '맵 · ' + LSF.World.labelOf(this.mapId);
+      this.syncMapAccess();
+    }
+    /* 안양역은 개발 모드(개발자 샌드박스)에서만 고를 수 있다 */
+    canUseMap(id) { return id !== 'anyang1st' || !!this.devUnlocked; }
+    syncMapAccess() {
+      const dev = !!this.devUnlocked;
+      document.querySelectorAll('[data-dev-map]').forEach((el) => {
+        if (el.tagName === 'OPTION') { el.hidden = !dev; el.disabled = !dev; }
+        else el.classList.toggle('hidden', !dev);
+      });
+      document.querySelectorAll('#mapPickSolo .mp-btn').forEach((b) => {
+        if (!dev && b.getAttribute('data-map') === 'anyang1st') b.classList.remove('on');
+      });
+      const dm = $('devMap');
+      if (dm) dm.textContent = '맵: ' + LSF.World.labelOf(this.mapId);
+      if (!dev && this.mapId === 'anyang1st') this.loadMap('arena', true);
     }
     setMap(id, persist) {
       if (!LSF.World.isMap(id)) return;
+      if (!this.canUseMap(id)) { this.toast('이 맵은 아직 열리지 않았어', 2000); return; }
       if (this.state === 'playing' || this.state === 'paused') return;
       this.loadMap(id, persist !== false);
+      this.audio.ui();
+    }
+
+    /* 개발자 샌드박스 — 맵 바로 바꾸기 (아레나 ↔ 안양역) */
+    devToggleMap() {
+      if (!this.devUnlocked) return;
+      const next = this.mapId === 'anyang1st' ? 'arena' : 'anyang1st';
+      this.settings.map = next;
+      this.loadMap(next, true);
+      this.clearActors();
+      this.spawnPlayer(true);
+      this.waveQueue = []; this.wave = 0; this.waveBreak = 0;
+      if ($('waveNum')) $('waveNum').textContent = 'DEV';
+      if ($('enemyLeft')) $('enemyLeft').textContent = '샌드박스';
+      this.syncDevUI();
+      this.toast('맵 · ' + LSF.World.labelOf(next), 2200);
       this.audio.ui();
     }
 
@@ -334,7 +449,8 @@
       if (this.claimedDays() >= ATTEND_MAX) return false;
       return this.profile.lastClaimDate !== todayKey();
     }
-    openAttendance() {
+    openAttendance(back) {
+      this._attendBack = back || 'menu';
       this.renderAttendance();
       this.showScreen('attendModal');
       this.audio.ui();
@@ -353,8 +469,8 @@
           const el = document.createElement('div');
           el.className = 'attend-day' + (done ? ' done' : isToday ? ' today' : ' locked') +
             (r.kind === 'skin' ? ' final' : '');
-          const icon = r.kind === 'skin' ? (done ? '🎁' : '🎄') : '🪙';
-          const txt = r.kind === 'skin' ? 'M4A1 크리스마스 스킨' : ('🪙 ' + r.n);
+          const icon = r.kind === 'skin' ? (done ? '🎁' : '🎄') : COIN_SVG;
+          const txt = r.kind === 'skin' ? 'M4A1 크리스마스 스킨' : (r.n + ' 코인');
           el.innerHTML = '<small>' + (isToday ? 'TODAY' : 'DAY ' + day) + '</small>' +
             '<i>' + icon + '</i><span>' + txt + '</span>' +
             (done ? '<em class="chk">✓</em>' : '');
@@ -368,8 +484,8 @@
       if (note) {
         if (claimed >= ATTEND_MAX) note.textContent = '🎉 14일 완주! M4A1 크리스마스 스킨을 받았어.';
         else if (!canClaim) note.textContent = '오늘은 이미 출석했어. 내일 또 오면 DAY ' + (claimed + 1) + ' 보상!';
-        else note.textContent = '오늘 출석하면 DAY ' + (claimed + 1) +
-          (ATTEND[claimed].kind === 'skin' ? ' · M4A1 크리스마스 스킨 해금!' : ' · 🪙 ' + ATTEND[claimed].n + ' 코인!');
+        else note.innerHTML = '오늘 출석하면 DAY ' + (claimed + 1) +
+          (ATTEND[claimed].kind === 'skin' ? ' · M4A1 크리스마스 스킨 해금!' : ' · ' + coinHTML(ATTEND[claimed].n) + ' 코인!');
       }
       if (btn) {
         btn.disabled = !canClaim;
@@ -409,9 +525,9 @@
       const btn = $('btnMenuAcct');
       if (btn) btn.textContent = this.settings.name || '플레이어';
       const st = $('acctStats');
-      if (st) st.textContent = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬 · 🪙 ${this.coins()}`;
+      if (st) st.innerHTML = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬 · ${coinHTML(this.coins())}`;
       const cc = $('coinChip');
-      if (cc) cc.textContent = '🪙 ' + this.coins();
+      if (cc) cc.innerHTML = coinHTML(this.coins());
     }
     encodeAccountCode() {
       const payload = {
@@ -512,9 +628,21 @@
       const hmSel = $('hostMap');
       if (hmSel) hmSel.addEventListener('change', () => this.setMap(hmSel.value));
       go('btnAttend', () => { this.enterFullscreen(); this.audio.ui(); this.openAttendance(); });
-      go('attendClose', () => { this.showScreen('menu'); this.audio.ui(); });
+      go('attendClose', () => { this.showScreen(this._attendBack || 'menu'); this.audio.ui(); });
       go('attendClaim', () => this.claimAttendance());
+      go('btnInv', () => { this.enterFullscreen(); this.openInventory(); });
+      go('invClose', () => { this.showScreen('menu'); this.audio.ui(); });
+      go('invGoAttend', () => { this.openAttendance('invModal'); });
+      const invGrid = $('invGrid');
+      if (invGrid) {
+        invGrid.addEventListener('click', (e) => {
+          const eq = e.target.closest('[data-inv-equip]');
+          if (eq) { this.equipSkin(eq.getAttribute('data-inv-equip')); return; }
+          if (e.target.closest('[data-inv-attend]')) this.openAttendance('invModal');
+        });
+      }
       go('devToggle', () => { $('devBar').classList.toggle('open'); this.audio.ui(); });
+      go('devMap', () => this.devToggleMap());
       go('devGod', () => {
         this.devOpts.god = !this.devOpts.god;
         if (this.devOpts.god) this.P.hp = 100;
@@ -1484,6 +1612,7 @@
       this.camera.rotation.z = 0;
       this.vm.ads = 0; this.vm.adsTarget = 0;
       this.spawnPlayer(true);
+      if (this.world && this.world.resetBarrels) this.world.resetBarrels();
       this.state = 'playing';
       this.hideScreens();
       $('hud').classList.remove('hidden');
@@ -1838,6 +1967,13 @@
           this.respawnPlayer(from);
           break;
         }
+        case 'bhit': {
+          if (!this.isAuthority || !this.world) break;
+          const b = this.world.barrels[msg.i];
+          if (!b || !b.live) break;
+          this.damageBarrel(b, 1, from);
+          break;
+        }
         case 'chat': break;
       }
     }
@@ -1946,6 +2082,21 @@
             this.spawnTracer(a, b, 0xffb060);
             this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
           }
+          break;
+        }
+        case 'bhp': {
+          if (!this.world) break;
+          const b = this.world.barrels[msg.i];
+          if (b && b.live) b.hp = Math.max(1, Number(msg.h) || 1);
+          break;
+        }
+        case 'bexp': {
+          const b = this.world && this.world.barrels[msg.i];
+          if (b && b.live) {
+            b.live = false; b.hp = 0;
+            this.world.removeBarrel(b);
+          }
+          this.explosionFX(V3(Number(msg.x) || 0, Number(msg.y) || 0, Number(msg.z) || 0));
           break;
         }
       }
@@ -2073,9 +2224,10 @@
     /* ============================================================
        DAMAGE / DEATH
        ============================================================ */
-    damageEnemy(e, part, byId) {
+    damageEnemy(e, part, byId, amount) {
       if (!e.alive) return;
-      const dmg = part === 'head' ? WPN.head : part === 'limb' ? WPN.limb : WPN.body;
+      const dmg = amount !== undefined ? Math.max(1, Math.round(amount))
+        : (part === 'head' ? WPN.head : part === 'limb' ? WPN.limb : WPN.body);
       e.hp -= dmg;
       e.s.setHP(Math.max(0, e.hp), e.maxHp || 100);
       e.s.muzzleFlash = 0;
@@ -2530,6 +2682,7 @@
       const wHits = this.ray.intersectObjects(this.world.rayMeshes, false);
       const wDist = wHits.length ? wHits[0].distance : 200;
       const wPoint = wHits.length ? wHits[0].point : origin.clone().addScaledVector(dir, 160);
+      const wBarrel = (wHits.length && wHits[0].object && wHits[0].object.userData.barrel) || null;
 
       /* actors */
       let best = null, bestD = wDist, bestPart = null;
@@ -2598,7 +2751,8 @@
           hitN.normalize();
         }
         this.addEffect(this.sparkBurst(wPoint, hitN));
-        this.addImpact(wPoint, hitN);
+        if (wBarrel && wBarrel.live) this.hitBarrel(wBarrel, wPoint);
+        else this.addImpact(wPoint, hitN);
       }
 
       if (P.ammo === 0 && (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox' || P.reserve > 0)) this.reload();
@@ -3082,6 +3236,171 @@
       return g;
     }
 
+    /* ============================================================
+       🛢️ 드럼통 피격 · 폭발
+       ============================================================ */
+    /* 총알이 드럼통에 맞았다 */
+    hitBarrel(b, point) {
+      if (!b || !b.live) return;
+      this.audio.metal();
+      this.addEffect(this.smokePuff(V3(b.x, b.y + 0.78, b.z), 2, 0x9fb6c6));
+      if (this.netRole === 'host' || this.netRole === 'client') {
+        if (this.isAuthority) this.damageBarrel(b, 1, this.myId);
+        else this.net.send({ t: 'bhit', i: b.id });
+      } else {
+        this.damageBarrel(b, 1, this.myId);
+      }
+    }
+
+    damageBarrel(b, dmg, byId) {
+      if (!b || !b.live) return;
+      b.hp -= dmg;
+      if (b.hp > 0) {
+        if (this.netRole === 'host') this.net.broadcast({ t: 'bhp', i: b.id, h: b.hp });
+        return;
+      }
+      this.explodeBarrel(b, byId, true);
+    }
+
+    /* 터뜨린다 — 권한(호스트/싱글)이 상태를 바꾸고 피해·연쇄를 처리한다 */
+    explodeBarrel(b, byId, broadcast) {
+      if (!b || !b.live) return;
+      b.live = false; b.hp = 0;
+      const pos = V3(b.x, b.y + 0.45, b.z);
+      if (this.world && this.world.removeBarrel) this.world.removeBarrel(b);
+      if (this.netRole === 'host' && broadcast !== false) {
+        this.net.broadcast({ t: 'bexp', i: b.id, x: r2(pos.x), y: r2(pos.y), z: r2(pos.z) });
+      }
+      this.explosionFX(pos);
+      if (this.isAuthority) this.explosionDamage(pos, byId, b);
+    }
+
+    /* 반경 6m 거리 비례 피해 — 적 · 나 · (데스매치) 상대 플레이어, 옆 드럼통 연쇄 */
+    explosionDamage(pos, byId, src) {
+      const R = 6.0;
+      const fall = (d) => Math.round(U.lerp(115, 26, clamp(d / R, 0, 1)));
+      for (const e of this.enemies.values()) {
+        if (!e.alive) continue;
+        const d = Math.max(0, e.pos.distanceTo(pos) - 0.35);
+        if (d > R) continue;
+        this.damageEnemy(e, 'body', byId, fall(d));
+      }
+      if (!this.P.dead) {
+        const d = Math.max(0, this.P.pos.distanceTo(pos) - 0.9);
+        if (d <= R) this.hurtLocal(Math.round(fall(d) * 0.55), pos);
+      }
+      /* 멀티 — 옆에 있는 다른 플레이어도 거리 비례 피해 (호스트가 권한을 갖고 hp를 방송) */
+      if (this.netRole === 'host') {
+        for (const [id, p] of this.players) {
+          if (id === this.myId || p.dead) continue;
+          const st = this.remoteState && this.remoteState[id];
+          if (!st) continue;
+          const d = Math.hypot(st.x - pos.x, (st.y + 1.0) - pos.y, st.z - pos.z);
+          if (d > R) continue;
+          this.damagePlayer(id, Math.round(fall(d) * 0.55), byId);
+        }
+      }
+      if (!this.world) return;
+      for (const o of this.world.barrels) {
+        if (o === src || !o.live) continue;
+        if (Math.hypot(o.x - pos.x, o.z - pos.z) > 3.4) continue;
+        setTimeout(() => {
+          if (!this.world || !o.live) return;
+          this.explodeBarrel(o, byId, true);
+        }, 120);
+      }
+    }
+
+    /* 화염구 · 충격파 링 · 연기 · 파편 · 섬광 · 폭발음 · 화면 흔들림 */
+    explosionFX(pos) {
+      const fire = new THREE.Group();
+      for (let i = 0; i < 9; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: U.tex.flash(),
+          color: i < 4 ? 0xfff4cf : (i < 7 ? 0xffa233 : 0xff5a1a),
+          blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.95
+        }));
+        sp.position.copy(pos).add(V3(U.rand(-0.45, 0.45), U.rand(-0.25, 0.5), U.rand(-0.45, 0.45)));
+        sp.scale.setScalar(U.rand(0.62, 1.15));
+        sp.userData.v = V3(U.rand(-2.2, 2.2), U.rand(1.0, 3.6), U.rand(-2.2, 2.2));
+        sp.userData.g = 1.5;
+        fire.add(sp);
+      }
+      this.scene.add(fire);
+      this.effects.push({ obj: fire, life: 0.44, max: 0.44, kind: 'fire' });
+
+      /* 바닥으로 퍼지는 충격파 링 */
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.55, 26),
+        new THREE.MeshBasicMaterial({
+          color: 0xffc27a, transparent: true, opacity: 0.5, side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(pos.x, 0.06, pos.z);
+      this.scene.add(ring);
+      this.effects.push({ obj: ring, life: 0.46, max: 0.46, kind: 'shock', grow: 7 });
+
+      /* 검은 연기 */
+      const smoke = new THREE.Group();
+      for (let i = 0; i < 7; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: U.tex.smoke(), color: i < 2 ? 0x7c756c : 0x57514a,
+          transparent: true, depthWrite: false, opacity: 0.42
+        }));
+        sp.position.copy(pos).add(V3(U.rand(-0.35, 0.35), U.rand(0.05, 0.55), U.rand(-0.35, 0.35)));
+        sp.scale.setScalar(U.rand(0.55, 1.0));
+        sp.userData.v = V3(U.rand(-1.0, 1.0), U.rand(0.7, 1.8), U.rand(-1.0, 1.0));
+        sp.userData.g = 0.35;
+        smoke.add(sp);
+      }
+      this.scene.add(smoke);
+      this.effects.push({ obj: smoke, life: 1.25, max: 1.25, kind: 'smoke' });
+
+      /* 튀는 파란 강철 파편 */
+      const debris = new THREE.Group();
+      for (let i = 0; i < 7; i++) {
+        const d = new THREE.Mesh(
+          new THREE.BoxGeometry(U.rand(0.035, 0.10), U.rand(0.018, 0.04), U.rand(0.035, 0.12)),
+          U.flat(i % 3 === 0 ? 0x1d3a4f : 0x2a6f9c));
+        d.position.copy(pos).add(V3(U.rand(-0.2, 0.2), U.rand(-0.2, 0.3), U.rand(-0.2, 0.2)));
+        d.userData.v = V3(U.rand(-4.5, 4.5), U.rand(3.0, 7.5), U.rand(-4.5, 4.5));
+        d.userData.g = 16;
+        d.userData.spin = U.rand(-14, 14);
+        debris.add(d);
+      }
+      this.scene.add(debris);
+      this.effects.push({ obj: debris, life: 1.15, max: 1.15, kind: 'debris' });
+
+      /* 짧은 섬광 */
+      const lf = new THREE.PointLight(0xffb066, 0, 15, 2);
+      lf.position.set(pos.x, pos.y + 0.35, pos.z);
+      this.scene.add(lf);
+      this.effects.push({ obj: lf, life: 0.20, max: 0.20, kind: 'flashlight', peak: 3 });
+
+      this.audio.explosion();
+      if (this.settings.shake) {
+        const d = this.camera.position.distanceTo(pos);
+        this.shake = Math.min(0.85, this.shake + Math.max(0.08, 0.75 - d * 0.05));
+      }
+    }
+
+    smokePuff(point, n, color) {
+      const g = new THREE.Group();
+      for (let i = 0; i < (n || 3); i++) {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: U.tex.smoke(), color: color || 0xb9c3cb, transparent: true, depthWrite: false, opacity: 0.55
+        }));
+        s.position.copy(point);
+        s.scale.setScalar(U.rand(0.10, 0.22));
+        s.userData.v = V3(U.rand(-0.7, 0.7), U.rand(0.4, 1.4), U.rand(-0.7, 0.7));
+        s.userData.g = 0.6;
+        g.add(s);
+      }
+      this.scene.add(g);
+      this.effects.push({ obj: g, life: 0.6, max: 0.6, kind: 'smoke' });
+      return g;
+    }
+
     addEffect(obj) { return obj; }
 
     updateEffects(dt) {
@@ -3100,18 +3419,36 @@
           e.obj.position.copy(e.a).addScaledVector(e.dir, (head + tail) * 0.5);
           e.obj.material.opacity = 0.95 * Math.min(1, k * 3);
           if (e.travel - e.trail > e.len) e.life = 0;
+        } else if (e.kind === 'shock') {
+          const p = 1 - k;
+          const sc = 1 + p * e.grow;
+          e.obj.scale.set(sc, sc, 1);
+          e.obj.material.opacity = k * 0.85;
+        } else if (e.kind === 'flashlight') {
+          e.obj.intensity = e.peak * k * k;
         } else {
           e.obj.children.forEach(c => {
             if (c.userData.v) {
-              c.userData.v.y -= 6 * dt;
+              c.userData.v.y -= (c.userData.g === undefined ? 6 : c.userData.g) * dt;
               c.position.addScaledVector(c.userData.v, dt);
+              if (c.userData.spin) {
+                c.rotation.x += c.userData.spin * dt;
+                c.rotation.z += c.userData.spin * dt * 0.7;
+              }
             }
             if (c.material) c.material.opacity = k;
-            c.scale.multiplyScalar(1 + dt * 1.6);
+            if (e.kind !== 'smoke' || c.userData.v === undefined) {
+              c.scale.multiplyScalar(1 + dt * (e.kind === 'fire' ? 2.4 : 1.6));
+            } else {
+              c.scale.multiplyScalar(1 + dt * 1.1);
+            }
           });
         }
         if (e.life <= 0) {
           this.scene.remove(e.obj);
+          if (e.kind === 'shock' || e.kind === 'debris') {
+            e.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+          }
           e.obj.traverse(o => { if (o.material) o.material.dispose && o.material.dispose(); });
           this.effects.splice(i, 1);
         }

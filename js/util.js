@@ -246,7 +246,7 @@ window.LSF = window.LSF || {};
       for (let i = 0; i < 5; i++) g.fillRect(0, Math.random() * s, s, Math.random() * 3 + 1);
       g.globalAlpha = 1;
     }),
-    /* ---- 안양일번가 건물 외벽 (층 단위로 반복되는 파사드) ---- */
+    /* ---- 안양역 건물 외벽 (층 단위로 반복되는 파사드) ---- */
     facade0: () => canvasTex('facade0', 256, (g, s) => drawFacade(g, s, '#b3a795', '#5f5a52', '#3c4a54', '#d7cbb6')),
     facade1: () => canvasTex('facade1', 256, (g, s) => drawFacade(g, s, '#9a7c69', '#4a3b31', '#37464f', '#c6a992')),
     facade2: () => canvasTex('facade2', 256, (g, s) => drawFacade(g, s, '#8e9aa4', '#3d4854', '#2b3b46', '#c3d2dc')),
@@ -330,6 +330,96 @@ window.LSF = window.LSF || {};
       gr.addColorStop(.62, 'rgba(90,86,80,.35)'); gr.addColorStop(1, 'rgba(90,86,80,0)');
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
     }),
+
+    /* ---- 🛢️ 파란 강철 드럼통 (닳은 도장 · 리브 · 녹) ---- */
+    barrelBlue: () => canvasTex('barrelBlue', 512, (g, s) => {
+      const Y = (v) => s * (1 - v);            // 드럼 높이 0(바닥)~1(위) → 캔버스 y
+      /* 파란 도장 (위쪽이 살짝 밝게) */
+      const grd = g.createLinearGradient(0, 0, s * 0.4, s);
+      grd.addColorStop(0, '#4095cf');
+      grd.addColorStop(.32, '#2f80bb');
+      grd.addColorStop(.68, '#2a72ab');
+      grd.addColorStop(1, '#23639a');
+      g.fillStyle = grd; g.fillRect(0, 0, s, s);
+      /* 세로 도장 결 */
+      g.globalAlpha = .10;
+      for (let i = 0; i < 110; i++) {
+        g.fillStyle = Math.random() < .5 ? '#9ed0ee' : '#164468';
+        g.fillRect(Math.random() * s, 0, Math.random() * 3 + 0.6, s);
+      }
+      g.globalAlpha = 1;
+      noise(g, s, 14, false);
+      /* 리브 골 — 위쪽 하이라이트 · 아래쪽 그림자 (지오메트리 리브와 같은 위치) */
+      const band = (y0, y1) => {
+        const n = 3, span = (y1 - y0) / n;
+        for (let i = 0; i < n; i++) {
+          const a = y0 + i * span;
+          const top = a + span * 0.26, bot = a + span * 0.74;
+          /* 골 안쪽은 어둡게 */
+          g.fillStyle = 'rgba(4,20,34,.34)';
+          g.fillRect(0, Y(a + span * 0.10), s, Math.max(1, Y(a) - Y(a + span * 0.10)));
+          const hg = g.createLinearGradient(0, Y(bot), 0, Y(top));
+          hg.addColorStop(0, 'rgba(196,232,252,.62)');
+          hg.addColorStop(.20, 'rgba(158,210,240,.22)');
+          hg.addColorStop(.62, 'rgba(8,32,54,.22)');
+          hg.addColorStop(.94, 'rgba(4,20,36,.62)');
+          g.fillStyle = hg; g.fillRect(0, Y(bot), s, Math.max(1, Y(top) - Y(bot)));
+          g.fillStyle = 'rgba(3,16,30,.55)';
+          g.fillRect(0, Y(a + span * 0.86), s, Math.max(1.5, s * 0.007));
+          g.fillStyle = 'rgba(210,240,255,.26)';
+          g.fillRect(0, Y(a + span * 0.24), s, Math.max(1, s * 0.005));
+        }
+      };
+      band(0.108, 0.338); band(0.548, 0.778);
+      /* 녹 · 때 — 위 테두리와 아래 테두리에 몰려 있다 */
+      const rust = (vC, spread, count, size, alpha) => {
+        for (let i = 0; i < count; i++) {
+          const x = Math.random() * s;
+          const y = Y(U.clamp(vC + (Math.random() - .5) * spread, 0, 1));
+          const r = size * (.4 + Math.random());
+          const a = (alpha || .26) * (.4 + Math.random());
+          const rg = g.createRadialGradient(x, y, 0, x, y, r);
+          rg.addColorStop(0, 'rgba(40,26,17,' + a.toFixed(3) + ')');
+          rg.addColorStop(.55, 'rgba(72,49,31,' + (a * .55).toFixed(3) + ')');
+          rg.addColorStop(1, 'rgba(72,49,31,0)');
+          g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        }
+      };
+      rust(0.95, 0.12, 34, 30, .42);
+      rust(0.03, 0.11, 38, 28, .46);
+      rust(0.36, 0.06, 12, 18, .22);
+      rust(0.78, 0.06, 10, 16, .22);
+      /* 큰 검댕 자국 */
+      for (let k = 0; k < 5; k++) {
+        const x = Math.random() * s, y = Y(.58 + Math.random() * .28);
+        const r = 22 + Math.random() * 44;
+        const rg = g.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, 'rgba(22,25,28,.34)');
+        rg.addColorStop(1, 'rgba(22,25,28,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+      /* 위 테두리에서 흘러내린 녹물 */
+      g.globalAlpha = .20;
+      for (let i = 0; i < 20; i++) {
+        g.fillStyle = '#43301e';
+        g.fillRect(Math.random() * s, Y(.94), 1 + Math.random() * 2.4, 12 + Math.random() * 52);
+      }
+      g.globalAlpha = 1;
+      /* 위·아래 어두운 테두리 띠 (붉은 기가 도는 녹슨 쇠) */
+      g.fillStyle = 'rgba(38,24,15,.66)'; g.fillRect(0, 0, s, Y(.884));
+      g.fillStyle = 'rgba(38,24,15,.62)'; g.fillRect(0, Y(.058), s, s - Y(.058));
+      g.globalAlpha = .5;
+      for (let i = 0; i < 26; i++) {
+        const up = Math.random() < .5;
+        const y = up ? Math.random() * Y(.884) : Y(.058) + Math.random() * (s - Y(.058));
+        g.fillStyle = 'rgba(122,74,38,1)';
+        g.beginPath(); g.arc(Math.random() * s, y, 2 + Math.random() * 9, 0, 7); g.fill();
+      }
+      g.globalAlpha = 1;
+      /* 테두리 안쪽 얇은 하이라이트 */
+      g.fillStyle = 'rgba(210,175,140,.20)'; g.fillRect(0, Y(.884), s, 2);
+      g.fillStyle = 'rgba(180,150,120,.16)'; g.fillRect(0, Y(.058) - 2, s, 2);
+    }),
   };
 
   /* ---------- shared materials ---------- */
@@ -358,6 +448,109 @@ window.LSF = window.LSF || {};
     if (U.matCache[key]) return U.matCache[key];
     U.matCache[key] = new THREE.MeshBasicMaterial({ color: hex });
     return U.matCache[key];
+  };
+
+  /* ---------- 🛢️ 파란 강철 드럼통 (공유 지오메트리 1개) ----------
+     몸통은 Lathe로 리브(골)까지 한 덩어리, 뚜껑·마개를 합쳐 메시 1개로 만든다.
+     어두운 테두리는 정점 색(vertexColor)으로 칠해 재질은 하나만 쓴다. */
+  function mergeParts(parts) {
+    let total = 0;
+    const geos = parts.map((p) => {
+      const g = p.geo.index ? p.geo.toNonIndexed() : p.geo;
+      total += g.attributes.position.count;
+      return { g, color: p.color, pos: g.attributes.position };
+    });
+    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
+    const uv = new Float32Array(total * 2), col = new Float32Array(total * 3);
+    let o = 0;
+    for (const it of geos) {
+      const n = it.pos.count;
+      pos.set(it.pos.array, o * 3);
+      if (it.g.attributes.normal) nor.set(it.g.attributes.normal.array, o * 3);
+      if (it.g.attributes.uv) uv.set(it.g.attributes.uv.array, o * 2);
+      for (let i = 0; i < n; i++) {
+        const c = typeof it.color === 'function'
+          ? it.color(it.pos.getX(i), it.pos.getY(i), it.pos.getZ(i)) : it.color;
+        col[(o + i) * 3] = c[0]; col[(o + i) * 3 + 1] = c[1]; col[(o + i) * 3 + 2] = c[2];
+      }
+      o += n;
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    out.computeBoundingSphere();
+    return out;
+  }
+
+  U.barrelGeo = function () {
+    if (U._barrelGeo) return U._barrelGeo;
+    const H = 0.90;
+    const pt = [];
+    const P = (y, r) => pt.push(new THREE.Vector2(r, y));
+    /* 바닥에 말린 테두리 */
+    P(0.000, 0.246); P(0.009, 0.272); P(0.021, 0.288);
+    P(0.039, 0.292); P(0.053, 0.284); P(0.072, 0.279);
+    /* 골(리브) 밴드 — 안쪽 골과 바깥 능선을 또렷하게 */
+    const band = (y0, y1, rib) => {
+      const n = 3, span = (y1 - y0) / n;
+      P(y0, 0.276);
+      for (let i = 0; i < n; i++) {
+        const a = y0 + i * span;
+        P(a + span * 0.10, 0.276);
+        P(a + span * 0.26, rib);
+        P(a + span * 0.74, rib);
+        P(a + span * 0.90, 0.276);
+      }
+      P(y1, 0.276);
+    };
+    band(0.108, 0.338, 0.301);
+    P(0.430, 0.281); P(0.505, 0.283);
+    band(0.548, 0.778, 0.300);
+    P(0.816, 0.279);
+    /* 위에 말린 테두리 */
+    P(0.840, 0.285); P(0.853, 0.294); P(0.866, 0.297); P(0.877, 0.290); P(0.882, 0.277);
+    const body = new THREE.LatheGeometry(pt, 20);
+    /* v 좌표를 실제 높이에 맞춰 텍스처의 리브 선과 지오메트리 리브를 일치시킨다 */
+    const bp = body.attributes.position, buv = body.attributes.uv;
+    for (let i = 0; i < bp.count; i++) buv.setY(i, U.clamp(bp.getY(i) / H, 0, 1));
+    buv.needsUpdate = true;
+
+    /* 뚜껑 (테두리 안쪽으로 살짝 들어가게) */
+    const lid = new THREE.CircleGeometry(0.270, 20);
+    lid.rotateX(-Math.PI / 2);
+    lid.translate(0, 0.856, 0);
+    const luv = lid.attributes.uv;
+    for (let i = 0; i < luv.count; i++) {
+      luv.setXY(i, 0.06 + luv.getX(i) * 0.20, 0.40 + luv.getY(i) * 0.14);
+    }
+    luv.needsUpdate = true;
+
+    /* 위쪽 마개 */
+    const bung = new THREE.CylinderGeometry(0.044, 0.046, 0.030, 10);
+    bung.translate(0.098, 0.868, -0.082);
+    const uuv = bung.attributes.uv;
+    for (let i = 0; i < uuv.count; i++) uuv.setXY(i, 0.30 + uuv.getX(i) * 0.10, 0.40 + uuv.getY(i) * 0.10);
+    uuv.needsUpdate = true;
+
+    const rimDark = [0.86, 0.78, 0.72];
+    const geo = mergeParts([
+      { geo: body, color: (x, y) => (y < 0.058 || y > 0.838 ? rimDark : [1, 1, 1]) },
+      { geo: lid, color: [0.92, 0.94, 0.96] },
+      { geo: bung, color: [0.34, 0.29, 0.26] }
+    ]);
+    body.dispose(); lid.dispose(); bung.dispose();
+    U._barrelGeo = geo;
+    return geo;
+  };
+
+  U.barrelMat = function () {
+    const key = 'barrelSteel';
+    if (U.matCache[key]) return U.matCache[key];
+    const m = new THREE.MeshLambertMaterial({ map: U.tex.barrelBlue(), vertexColors: true });
+    U.matCache[key] = m;
+    return m;
   };
 
   /* ---------- audio ---------- */
@@ -440,6 +633,16 @@ window.LSF = window.LSF || {};
       breath(0.36, 0.42, 640, 0.16);
     }
     empty() { this._tone(900, 500, 0.03, 0.08, 'square'); }
+    metal() {
+      this._tone(1180, 720, 0.075, 0.13, 'triangle');
+      this._noise(0.05, 0.16, 'bandpass', 2800, 1.6, 1500);
+    }
+    explosion() {
+      this._noise(1.0, 0.88, 'lowpass', 520, 0.8, 55);
+      this._noise(0.30, 0.55, 'bandpass', 1600, 0.7, 220);
+      this._tone(96, 26, 0.62, 0.44, 'sawtooth');
+      this._tone(240, 44, 0.20, 0.22, 'square');
+    }
     ui() { this._tone(600, 900, 0.05, 0.06, 'triangle'); }
     wave() { this._tone(300, 700, 0.5, 0.10, 'triangle'); }
   };

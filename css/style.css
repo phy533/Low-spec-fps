@@ -41,6 +41,11 @@ input,select{font-family:inherit}
 .menu-acct-pill{display:inline-block;font-family:var(--mono);font-size:10.5px;color:#cbd5e1;background:rgba(8,10,14,.65);border:1px solid rgba(255,255,255,.16);padding:5px 10px;border-radius:3px;letter-spacing:.04em}
 .coin-chip{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:700;color:#ffd465;background:rgba(8,10,14,.65);border:1px solid rgba(255,194,71,.45);padding:5px 10px;border-radius:3px;letter-spacing:.06em;transition:transform .18s ease,box-shadow .18s ease}
 .coin-chip.gain{transform:scale(1.12);box-shadow:0 0 12px rgba(255,194,71,.55)}
+/* 🪙 크리스마스 코인 (인라인 SVG) */
+.coin-ico{width:1.05em;height:1.05em;vertical-align:-.16em;display:inline-block;
+  filter:drop-shadow(0 0 2px rgba(190,232,255,.55))}
+.coin-chip .coin-ico{width:13px;height:13px;vertical-align:-2px;margin-right:1px}
+.inv-wallet .coin-ico{width:18px;height:18px;vertical-align:-3px;margin-right:3px}
 .ver{display:inline-block;font-family:var(--mono);font-size:10.5px;color:var(--amber);touch-action:manipulation;user-select:none;-webkit-user-select:none;
   background:rgba(8,10,14,.65);border:1px solid rgba(255,194,71,.42);padding:5px 10px;border-radius:3px;letter-spacing:.1em}
 .menu-split{position:relative;z-index:2;width:min(90vw,640px);display:flex;align-items:center;justify-content:center;gap:clamp(34px,7vw,76px);padding:0 10px}
@@ -98,6 +103,32 @@ input,select{font-family:inherit}
 .attend-foot .go{width:180px;margin:0;flex:0 0 auto}
 .attend-foot .go:disabled{opacity:.4;filter:saturate(.35);cursor:default}
 @media (max-width:560px){ .attend-grid{grid-template-columns:repeat(4,1fr)} }
+/* ---------- 🎒 인벤토리 ---------- */
+.menu-acct-pill.inv-pill{color:#cfe6ff;border-color:rgba(95,200,255,.42);background:rgba(9,20,30,.72)}
+.menu-acct-pill.inv-pill:hover{border-color:var(--blue)}
+.panel.inv-panel{width:min(96vw,620px)}
+.inv-wallet{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:14px;
+  background:rgba(9,11,15,.85);border:1px solid var(--line);border-left:2px solid var(--amber)}
+.inv-wallet-lbl{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--dim2)}
+.inv-wallet b{font-family:var(--mono);font-size:16px;color:#e6f6ff;letter-spacing:.04em}
+.attend-day .coin-ico{width:19px;height:19px}
+.inv-wallet small{margin-left:auto;font-size:10.5px;color:var(--dim)}
+.inv-sec{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--dim);margin:0 0 8px}
+.inv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.inv-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px;
+  background:rgba(9,11,15,.85);border:1px solid var(--line);border-radius:4px}
+.inv-card.on{border-color:var(--amber);background:rgba(34,28,12,.75);box-shadow:0 0 0 1px rgba(255,194,71,.3)}
+.inv-card.locked{opacity:.72}
+.inv-ic{font-size:26px;line-height:1}
+.inv-name{font-size:12.5px;font-weight:800;letter-spacing:.02em}
+.inv-desc{font-size:10.5px;color:var(--dim);line-height:1.4;flex:1}
+.inv-desc b{color:var(--amber)}
+.inv-tag{display:inline-block;align-self:flex-start;font-family:var(--mono);font-size:10px;font-weight:800;
+  letter-spacing:.1em;padding:3px 8px;border-radius:2px;color:#161200;background:var(--amber)}
+.inv-tag.lock{color:var(--dim);background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.inv-card .go{width:100%;height:34px;margin:0;font-size:11.5px;letter-spacing:.06em}
+.inv-panel .attend-foot .go{width:auto;min-width:196px;padding:0 14px;font-size:12px;letter-spacing:.02em}
+@media (max-width:520px){ .inv-grid{grid-template-columns:1fr} }
 .log-list{display:flex;flex-direction:column;gap:10px}
 .log-item{background:rgba(10,12,16,.8);border:1px solid var(--line);border-left:2px solid var(--amber);padding:10px 12px}
 .log-ver{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--amber);margin-bottom:5px}

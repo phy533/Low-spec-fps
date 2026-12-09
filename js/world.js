@@ -1,13 +1,13 @@
 /* ============================================================
-   world.js — 맵 (아레나 · 안양일번가)
+   world.js — 맵 (아레나 · 안양역)
    · arena     : 눈 덮인 시가전 훈련 구역 (2층 건물 · 옥상 · 엄폐물)
-   · anyang1st : 실제 OpenStreetMap 데이터(안양일번가)를 옮긴 도심 거리
+   · anyang1st : 실제 OpenStreetMap 데이터(안양역)를 옮긴 도심 거리
    맵은 고를 때마다 새로 지어지고, 이전 맵은 dispose()로 통째로 걷어낸다.
    ============================================================ */
 (function () {
   const U = LSF.U;
 
-  const MAP_LABELS = { arena: '아레나', anyang1st: '안양일번가' };
+  const MAP_LABELS = { arena: '아레나', anyang1st: '안양역' };
 
   class World {
     constructor(scene, mapId) {
@@ -20,6 +20,7 @@
       this.colliders = [];                   // {minX,minY,minZ,maxX,maxY,maxZ,kind}
       this.rayMeshes = [];                   // 총알을 막는 지형
       this.spawns = [];
+      this.barrels = [];                     // 🛢️ 폭발하는 파란 드럼통
       this.roofY = 6.6;
       this.bounds = { x0: -52, x1: 52, z0: -58, z1: 60 };
       if (this.mapId === 'anyang1st') this.buildAnyang();
@@ -38,7 +39,7 @@
       for (const k in U.matCache) cached.push(U.matCache[k]);
       this.root.traverse((o) => {
         if (!o.isMesh && !o.isPoints && !o.isLineSegments) return;
-        if (o.geometry) o.geometry.dispose();
+        if (o.geometry && o.geometry !== U._barrelGeo) o.geometry.dispose();
         const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
         for (const m of ms) {
           if (cached.indexOf(m) >= 0) continue;      // 공용 재질·텍스처는 그대로 둔다
@@ -52,6 +53,8 @@
       this.colliders.length = 0;
       this.rayMeshes.length = 0;
       this.spawns.length = 0;
+      for (const b of this.barrels) b.live = false;
+      this.barrels.length = 0;
     }
 
     /* -------- primitives -------- */
@@ -183,12 +186,58 @@
       return m;
     }
 
-    barrel(x, z, matKey, y) {
-      const geo = new THREE.CylinderGeometry(0.29, 0.29, 0.9, 12);
-      const m = new THREE.Mesh(geo, this.texMat(matKey || 'rustMetal', 1, 1));
-      m.position.set(x, (y || 0) + 0.45, z); this.scene.add(m); this.rayMeshes.push(m);
-      this.collideBox(x, (y || 0) + 0.45, z, 0.58, 0.9, 0.58);
-      return m;
+    barrel(x, z, matKey, y, ry) {
+      const yy = y || 0;
+      const ang = ry === undefined ? U.rand(0, Math.PI * 2) : ry;
+      const b = {
+        id: this.barrels.length, x: x, z: z, y: yy, ry: ang,
+        hp: 3, maxHp: 3, live: true, removed: false,
+        mesh: null, collider: null, r: 0.30, cy: yy + 0.45
+      };
+      this.barrels.push(b);
+      this._placeBarrel(b);
+      return b.mesh;
+    }
+
+    /* 드럼통 메시·충돌체를 세운다 (새 판 시작 때 되살릴 때도 쓴다) */
+    _placeBarrel(b) {
+      const m = new THREE.Mesh(U.barrelGeo(), U.barrelMat());
+      m.position.set(b.x, b.y, b.z);
+      m.rotation.y = b.ry;
+      m.castShadow = false; m.receiveShadow = false;
+      m.userData.barrel = b;
+      this.scene.add(m);
+      this.rayMeshes.push(m);
+      this.collideBox(b.x, b.y + 0.45, b.z, 0.58, 0.90, 0.58, 'barrel');
+      b.collider = this.colliders[this.colliders.length - 1];
+      b.collider.barrel = b;
+      b.mesh = m; b.live = true; b.removed = false; b.hp = b.maxHp;
+    }
+
+    /* 폭발한 드럼통을 씬·총알 판정·충돌에서 깔끔히 뺀다 */
+    removeBarrel(b) {
+      if (!b || b.removed) return;
+      b.removed = true; b.live = false; b.hp = 0;
+      if (b.mesh) {
+        this.scene.remove(b.mesh);
+        const i = this.rayMeshes.indexOf(b.mesh);
+        if (i >= 0) this.rayMeshes.splice(i, 1);
+        b.mesh.userData.barrel = null;
+        b.mesh = null;
+      }
+      if (b.collider) {
+        const ci = this.colliders.indexOf(b.collider);
+        if (ci >= 0) this.colliders.splice(ci, 1);
+        b.collider = null;
+      }
+    }
+
+    /* 새 판 시작 — 터진 드럼통까지 전부 원래 자리에 되돌린다 */
+    resetBarrels() {
+      for (const b of this.barrels) {
+        if (b.removed || !b.mesh) this._placeBarrel(b);
+        else b.hp = b.maxHp;
+      }
     }
 
     barrier(x, z, ry) {
@@ -293,7 +342,7 @@
       return g;
     }
 
-    /* ---- 거리 가구 (안양일번가용 엄폐물) ---- */
+    /* ---- 거리 가구 (안양역용 엄폐물) ---- */
     planter(x, z, ry) {
       const g = new THREE.Group();
       const pot = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.62, 0.66), this.texMat('concrete', 1.4, 0.6));
@@ -662,6 +711,8 @@
       this.crate(0.6, -46.6, 0.9); this.crate(44.0, -10.0, 1.0); this.crate(-2.0, 44.0, 1.0);
       this.barrel(-6.6, 9.4); this.barrel(-7.3, 9.9); this.barrel(20.4, -8.4); this.barrel(9.4, 1.2);
       this.barrel(-24.0, 26.0); this.barrel(34.0, 24.0); this.barrel(12.0, -44.0); this.barrel(-44.0, -16.0);
+      this.barrel(-12.4, -12.6); this.barrel(13.0, 3.6); this.barrel(13.8, 4.6); this.barrel(1.8, -34.2);
+      this.barrel(-19.4, 30.6);
 
       // 콘크리트 방벽
       this.barrier(0, 6.0, 0.06); this.barrier(2.4, 16.4, -0.1);
@@ -892,7 +943,7 @@
         switch (p.t) {
           case 'car': this.car(p.x, p.z, ry, U.pick([0x3c4a58, 0x5a3b38, 0x4a4f42, 0x6b6f76, 0x7a3a3a])); break;
           case 'crate': this.crate(p.x, p.z, 1.0 * (p.s || 1), 0, ry); break;
-          case 'barrel': this.barrel(p.x, p.z, 'rustMetal'); break;
+          case 'barrel': this.barrel(p.x, p.z, 'rustMetal', 0, ry); break;
           case 'barrier': this.barrier(p.x, p.z, ry); break;
           case 'sandbag': this.sandbags(p.x, p.z, 2, 4, ry); break;
           case 'container': this.container(p.x, p.z, ry, U.pick([0xb4533a, 0x3f7d99, 0xb28a52, 0x6d8a55])); break;
@@ -925,7 +976,7 @@
       this.buildSnow(520);
     }
 
-    /* 안양일번가 건물 한 채 — 1층 상가 + 위층 사무실/주거 */
+    /* 안양역 건물 한 채 — 1층 상가 + 위층 사무실/주거 */
     anyangBuilding(b, i, facadeKey, shopKey) {
       const w = b.w, d = b.d;
       const lv = U.clamp(Math.round(b.lv || 3), 2, 5);
