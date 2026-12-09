@@ -326,8 +326,15 @@
       this._coinT = setTimeout(() => c.classList.remove('gain'), 600);
       if (add > 0) this.toast('🪙 +' + add + ' 코인', 1100);
     }
+    /* 이 스킨을 지금 쓸 수 있는지 — 개발자 모드에서는 전부 열린다(소유 기록은 안 남김) */
+    skinAllowed(id) {
+      if (id !== 'xmas') return true;
+      return !!this.profile.xmasSkinUnlocked || !!this.devUnlocked;
+    }
     applySkin() {
-      const unlocked = !!this.profile.xmasSkinUnlocked;
+      const owned = !!this.profile.xmasSkinUnlocked;
+      const unlocked = this.skinAllowed('xmas');
+      const devOnly = unlocked && !owned;
       let s = this.settings.skin === 'xmas' ? 'xmas' : 'default';
       if (s === 'xmas' && !unlocked) s = 'default';
       this.settings.skin = s;
@@ -337,11 +344,11 @@
         b.textContent = unlocked ? (s === 'xmas' ? '크리스마스' : '기본') : '기본 🔒';
         b.classList.toggle('on', s === 'xmas');
         b.classList.toggle('locked', !unlocked);
-        b.title = unlocked ? '기본 M4A1 ↔ 크리스마스 스킨' : '🎄 14일 출석으로 해금';
+        b.title = devOnly ? '개발자 모드 · 모든 스킨 사용 중' : (unlocked ? '기본 M4A1 ↔ 크리스마스 스킨' : '🎄 14일 출석으로 해금');
       }
       const hint = $('skinHint');
       if (hint) {
-        hint.textContent = unlocked ? '출석 14일 보상 해금 · 눌러서 전환' : '🎄 14일 출석으로 해금';
+        hint.textContent = devOnly ? '개발자 모드 · 모든 스킨을 쓸 수 있어요' : (unlocked ? '출석 14일 보상 해금 · 눌러서 전환' : '🎄 14일 출석으로 해금');
         hint.classList.toggle('open', unlocked);
       }
       if ($('invGrid')) this.renderInventory();
@@ -364,7 +371,8 @@
       if (!grid) return;
       if ($('invCoins')) $('invCoins').innerHTML = coinHTML(this.coins());
       if ($('invAttendNote')) $('invAttendNote').textContent = '🎄 출석 ' + this.claimedDays() + ' / ' + ATTEND_MAX + '일';
-      const unlocked = !!this.profile.xmasSkinUnlocked;
+      const unlocked = this.skinAllowed('xmas');
+      const devOnly = unlocked && !this.profile.xmasSkinUnlocked;
       const cur = (this.settings.skin === 'xmas' && unlocked) ? 'xmas' : 'default';
       const cards = [
         {
@@ -374,7 +382,9 @@
         {
           id: 'xmas', icon: unlocked ? '🎄' : '🔒', name: 'M4A1 크리스마스 스킨',
           desc: unlocked
-            ? '빨강·솔잎 초록·금색 장식 · <b>출석 14일 보상</b>'
+            ? (devOnly
+              ? '빨강·솔잎 초록·금색 장식 · <b>개발자 모드로 열림</b> (출석 14일 보상은 아니에요)'
+              : '빨강·솔잎 초록·금색 장식 · <b>출석 14일 보상</b>')
             : '🔒 <b>14일 출석</b> 보상으로 해금',
           locked: !unlocked
         }
@@ -395,7 +405,7 @@
       }
     }
     equipSkin(id) {
-      if (id === 'xmas' && !this.profile.xmasSkinUnlocked) {
+      if (id === 'xmas' && !this.skinAllowed('xmas')) {
         this.toast('🎄 14일 출석 보상으로 해금돼요!', 2400);
         this.openAttendance('invModal');
         return;
@@ -1377,7 +1387,7 @@
         this.saveSettings();
       });
       go('skinTog', () => {
-        if (!this.profile.xmasSkinUnlocked) {
+        if (!this.skinAllowed('xmas')) {
           this.audio.ui();
           this.toast('🎄 14일 출석 보상으로 해금돼요!', 2400);
           this.openAttendance();
@@ -2182,7 +2192,7 @@
     refreshLobbySkin() {
       const L = this.lobby;
       if (!L || !L.gunDefault) return;
-      const xmas = this.settings.skin === 'xmas' && !!this.profile.xmasSkinUnlocked;
+      const xmas = this.settings.skin === 'xmas' && this.skinAllowed('xmas');
       L.gunDefault.visible = !xmas;
       L.gunXmas.visible = xmas;
       if (L.self) L.self.setName(this.settings.name || '플레이어', '#7dd3fc');
