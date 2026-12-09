@@ -940,11 +940,29 @@ window.LSF = window.LSF || {};
       this._noise(0.06, 0.20, 'highpass', 3200, 0.8, 2200);
       this._tone(150, 92, 0.06, 0.11, 'triangle');
     }
-    /* 눈덩이 새로 뭉쳐 끼우는 소리 */
-    reloadSnow() {
-      setTimeout(() => { this._tone(520, 260, 0.045, 0.14, 'triangle'); this._noise(0.07, 0.16, 'bandpass', 1900, 1.3, 900); }, 120);
-      setTimeout(() => { this._noise(0.10, 0.22, 'bandpass', 1100, 0.9, 700); }, 560);
-      setTimeout(() => { this._tone(300, 440, 0.05, 0.12, 'square'); this._noise(0.06, 0.14, 'highpass', 2400, 1.1, 1400); }, 940);
+    /* 눈덩이 장전 — ① 뒤 T 핸들 당기기, ② 눈덩이 8개 톡톡, ③ 핸들 복귀 (뷰모델 장전 연출과 같은 박자) */
+    reloadSnow(dur) {
+      dur = dur || 2.0;
+      const ms = (p) => Math.max(0, p * dur * 1000);
+      /* ① 왼손이 뒤 T 핸들을 잡아 뒤로 땡긴다 */
+      setTimeout(() => {
+        this._tone(430, 200, 0.05, 0.13, 'triangle');
+        this._noise(0.09, 0.16, 'bandpass', 1500, 1.3, 780);
+      }, ms(0.24));
+      /* ② 눈덩이 8개를 하나씩 밀어 넣는 '톡' — 0.34~0.88 구간의 8박자 중앙 */
+      const PR = 0.34, bw = (0.88 - PR) / 8;
+      for (let i = 0; i < 8; i++) {
+        const at = ms(PR + (i + 0.45) * bw);
+        setTimeout(() => {
+          this._tone(320 + i * 12, 205, 0.035, 0.085, 'sine');
+          this._noise(0.045, 0.10, 'bandpass', 1750, 1.2, 900);
+        }, at);
+      }
+      /* ③ 핸들이 앞으로 '착' 복귀 */
+      setTimeout(() => {
+        this._tone(250, 150, 0.06, 0.16, 'square');
+        this._noise(0.07, 0.15, 'highpass', 2100, 1.1, 1200);
+      }, ms(0.90));
     }
     hit() { this._tone(1400, 1000, 0.05, 0.12, 'square'); }
     headshot() { this._tone(2200, 1500, 0.09, 0.16, 'sawtooth'); }

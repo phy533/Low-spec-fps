@@ -62,7 +62,7 @@
       this.poseHip = Object.assign({}, this.poseHipM4);
       this.adsPos = Object.assign({}, this.adsM4);
       this.reloadDurM4 = 2.95;
-      this.reloadDurSnow = 1.35;
+      this.reloadDurSnow = 2.0;
       this.setWeapon('m4a1');
     }
 
@@ -452,21 +452,34 @@
       const trig = mesh(new THREE.BoxGeometry(0.006, 0.028, 0.008), blackRib, 0, -0.058, -0.088);
       trig.rotation.x = 0.18; g.add(trig);
 
-      /* ---- 뒤 검은 당김대 + T 핸들 (땡겼다 놓으면 앞으로!) ---- */
+      /* ---- 뒤 검은 당김대 + T 핸들 (땡겼다 놓으면 앞으로!) ----
+         로드가 흰 원통 '안'까지 깊숙이 들어가 있어서 최대로 땡겨도(0.125+)
+         몸통과 100% 이어져 있고, 뒤통수에는 고정 가이드 슬리브가 로드가
+         빠져나오는 자리를 감싸 로드 끝이 떠 보이는 틈이 생기지 않는다. */
+      this.pullRest = 0.055;   /* 놓인 상태의 당김대 위치 */
+      this.pullDist = 0.070;   /* 최대로 땡겼을 때 뒤로 가는 거리 */
+
+      /* 뒤통수 캡 테이퍼 + '고정' 가이드 슬리브(몸통에 붙어 있음 — 당김대와 함께 움직이지 않는다) */
+      const tailCap = mesh(new THREE.CylinderGeometry(0.026, 0.050, 0.052, 16), whiteDk, 0, 0.004, 0.042);
+      tailCap.rotation.x = Math.PI / 2; g.add(tailCap);
+      const guideSleeve = mesh(new THREE.CylinderGeometry(0.018, 0.021, 0.098, 12), black2, 0, 0.004, 0.108);
+      guideSleeve.rotation.x = Math.PI / 2; g.add(guideSleeve);
+      const guideRing = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 12), blackRib, 0, 0.004, 0.152);
+      guideRing.rotation.x = Math.PI / 2; g.add(guideRing);
+
       const pull = new THREE.Group();
-      pull.position.set(0, 0.004, 0.055);   /* 기본 = 땡겨진 상태 */
+      pull.position.set(0, 0.004, this.pullRest);   /* 기본 = 놓인 상태 */
       g.add(pull);
       this.pullGroup = pull;
-      const rod = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.17, 10), black, 0, 0, 0.105);
+      /* 로드 길이 0.36 — 앞끝이 원통 몸통 안쪽(z≈-0.11)까지 들어가 있다 */
+      const rod = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.360, 10), black, 0, 0, 0.035);
       rod.rotation.x = Math.PI / 2; pull.add(rod);
-      const rodSleeve = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.030, 10), black2, 0, 0, 0.035);
-      rodSleeve.rotation.x = Math.PI / 2; pull.add(rodSleeve);
-      const bar = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.100, 10), black2, 0, -0.012, 0.198);
+      const bar = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.100, 10), black2, 0, -0.012, 0.212);
       bar.rotation.z = Math.PI / 2; pull.add(bar);
-      pull.add(mesh(new THREE.SphereGeometry(0.016, 8, 6), blackRib, 0.050, -0.012, 0.198));
-      pull.add(mesh(new THREE.SphereGeometry(0.016, 8, 6), blackRib, -0.050, -0.012, 0.198));
+      pull.add(mesh(new THREE.SphereGeometry(0.016, 8, 6), blackRib, 0.050, -0.012, 0.212));
+      pull.add(mesh(new THREE.SphereGeometry(0.016, 8, 6), blackRib, -0.050, -0.012, 0.212));
       for (let i = 0; i < 3; i++) {
-        pull.add(mesh(new THREE.BoxGeometry(0.012, 0.020, 0.012), blackRib, 0, 0, 0.075 + i * 0.028));
+        pull.add(mesh(new THREE.BoxGeometry(0.012, 0.020, 0.012), blackRib, 0, 0, 0.120 + i * 0.027));
       }
 
       /* ---- 손 / 팔 ----
@@ -542,7 +555,7 @@
       if (this.snowGun) this.snowGun.visible = sb;
       this.muzzle = sb ? this.snowMuzzle : this.muzzleM4;
       this.dot = sb ? this.snowDot : this.dotM4;
-      this.reloadDur = sb ? (this.reloadDurSnow || 1.35) : (this.reloadDurM4 || 2.95);
+      this.reloadDur = sb ? (this.reloadDurSnow || 2.0) : (this.reloadDurM4 || 2.95);
       if (sb) {
         this.poseHip = { x: 0.170, y: -0.225, z: -0.640, rx: -0.120, ry: 0.095, rz: -0.050 };
         this.adsPos = { x: 0, y: -SNOW_AIM_Y * SNOW_SCALE, z: -0.760 };
@@ -566,7 +579,7 @@
       }
       if (this.snowHandL) this.snowHandL.rotation.set(0, 0, 0);
       if (this.snowPuff) this.snowPuff.visible = false;
-      if (this.pullGroup) this.pullGroup.position.z = 0.055;
+      if (this.pullGroup) this.pullGroup.position.z = (this.pullRest || 0.055);
       if (this.muzzle) this.muzzle.visible = false;
     }
 
@@ -781,72 +794,101 @@
         rlRz = -0.36 * tilt;
 
         if (this.weapon === 'snowball') {
-          /* ❄️ 스노우볼 건 장전 3단계 —
-             ① 뒤 T 핸들을 땡기고 왼손을 손잡이에서 뗀다
-             ② 왼손에 새 눈덩이가 나타나 총구로 올라가 눈덩이를 밀어 넣는다
-             ③ 총구에 눈덩이가 장전되고 핸들이 앞으로 복귀, 왼손은 손잡이로 돌아온다 */
-          rlX = -0.012 * tilt; rlY = 0.022 * tilt;
+          /* ❄️ 스노우볼 건 장전 —
+             ①(0~28%)  왼손이 뒤 T 핸들로 가서 잡고 뒤로 '땡' 당긴다 (당김대가 몸통에 붙어 움직인다)
+             ②(28~88%) 핸들을 땡긴 채 왼손이 총구로 와서 눈덩이를 8번 빠르게 밀어 넣는다
+                        — 박자마다 눈덩이가 손에서 총구로 '톡' 들어가고, 8번째에 총구 눈덩이가 나타난다
+             ③(88~100%) 핸들이 앞으로 '착' 복귀하고 왼손은 앞 손잡이로 돌아온다 */
+          const P1 = 0.28, P2 = 0.88, NLOAD = 8;
+          rlX = -0.030 * tilt; rlY = 0.074 * tilt;
           rlRx = 0.06 * tilt; rlRy = 0.17 * tilt; rlRz = -0.17 * tilt;
 
-          /* ① 뒤 검은 당김대(T 핸들)를 뒤로 땡긴다 — 0.74 부터 놓아준다 */
+          /* ①·②·③ 뒤 검은 당김대(T 핸들) */
+          const pullRest = this.pullRest || 0.055, pullDist = this.pullDist || 0.070;
           let pullK;
-          if (p < 0.05) pullK = 0;
-          else if (p < 0.24) pullK = smooth((p - 0.05) / 0.19);
-          else if (p < 0.74) pullK = 1;
-          else pullK = 1 - smooth((p - 0.74) / 0.16);
-          if (this.pullGroup) this.pullGroup.position.z = 0.055 + 0.068 * pullK;
+          if (p < 0.09) pullK = 0;
+          else if (p < P1) pullK = smooth((p - 0.09) / (P1 - 0.09));   // ① 잡아당김
+          else if (p < P2) pullK = 1;                                 // ② 땡긴 채 유지
+          else pullK = 1 - smooth((p - P2) / 0.06);                   // ③ 놓아서 앞으로 복귀
+          if (this.pullGroup) this.pullGroup.position.z = pullRest + pullDist * pullK;
 
-          /* 왼손 궤적 — 손잡이 → 아래로 뗌 → 총구 앞 → 총구에 밀어 넣기 */
+          /* 왼손 궤적 — 앞 손잡이 → 뒤 T 핸들(따라 당김) → 총구 → 8번 장전 → 앞 손잡이 */
           const R = this.snowLHandRest || { x: -0.030, y: -0.070, z: -0.285 };
           const REST = [R.x, R.y, R.z, 0, 0, 0];
-          const DOWN = [-0.310, -0.280, -0.240, 0.34, -0.52, -0.34];
-          const NEAR = [-0.180, -0.150, -0.505, -0.24, 0.34, 0.78];
-          const PUSH = [-0.095, -0.075, -0.478, -0.04, 0.22, 0.56];
+          const barZ = pullRest + 0.212;                       // T 바 기본 위치
+          const H0 = [-0.048, -0.026, barZ - 0.034, 0.02, -0.26, -0.10];   // 핸들을 잡은 자세
+          const H1 = [-0.048, -0.026, barZ - 0.034 + pullDist, 0.02, -0.30, -0.10]; // 땡긴 자세
+          const OUT = [-0.104, -0.092, -0.442, 0.14, 0.34, 0.42];         // 총구 앞 (눈덩이를 쥔 채)
+          const IN = [-0.062, -0.050, -0.502, -0.02, 0.24, 0.30];         // 총구에 밀어 넣는 자세
+          const MID = [-0.230, -0.190, -0.180, 0.10, 0.10, 0.24];         // 뒤에서 총구로 갈 때 총 몸통 아래를 도는 길
+          const PR = P1 + 0.06;                                // ② 시작 (핸들에서 총구로 출발)
+          const bw = (P2 - PR) / NLOAD;                        // 눈덩이 한 개 박자
           let ax, ay, az, arx, ary, arz;
-          if (p < 0.30) {                        // ① 손을 손잡이에서 아래로 뗀다
-            const k = smooth(p / 0.30);
-            ax = U.lerp(REST[0], DOWN[0], k); ay = U.lerp(REST[1], DOWN[1], k); az = U.lerp(REST[2], DOWN[2], k);
-            arx = DOWN[3] * k; ary = DOWN[4] * k; arz = DOWN[5] * k;
-          } else if (p < 0.62) {                 // ② 눈덩이를 들고 총구 앞으로
-            const k = smooth((p - 0.36) / 0.26);
-            const u = Math.min(1, k);
-            ax = U.lerp(DOWN[0], NEAR[0], u); ay = U.lerp(DOWN[1], NEAR[1], u); az = U.lerp(DOWN[2], NEAR[2], u);
-            arx = U.lerp(DOWN[3], NEAR[3], u); ary = U.lerp(DOWN[4], NEAR[4], u); arz = U.lerp(DOWN[5], NEAR[5], u);
-          } else if (p < 0.75) {                 // ② 총구에 눈덩이를 쓸어 넣는다
-            const u = smooth((p - 0.62) / 0.11);
-            ax = U.lerp(NEAR[0], PUSH[0], u); ay = U.lerp(NEAR[1], PUSH[1], u); az = U.lerp(NEAR[2], PUSH[2], u);
-            arx = U.lerp(NEAR[3], PUSH[3], u); ary = U.lerp(NEAR[4], PUSH[4], u); arz = U.lerp(NEAR[5], PUSH[5], u);
-          } else {                               // ③ 손을 손잡이로 되돌린다
-            const u = smooth((p - 0.78) / 0.22);
-            ax = U.lerp(PUSH[0], REST[0], u); ay = U.lerp(PUSH[1], REST[1], u); az = U.lerp(PUSH[2], REST[2], u);
-            arx = U.lerp(PUSH[3], 0, u); ary = U.lerp(PUSH[4], 0, u); arz = U.lerp(PUSH[5], 0, u);
+          let loadPhase = -1;                                  // 진행 중인 눈덩이 박자 위상(0..1)
+          if (p < 0.10) {                                      // ① 손을 앞 손잡이에서 뒤 핸들로
+            const k = smooth(p / 0.10);
+            ax = U.lerp(REST[0], H0[0], k); ay = U.lerp(REST[1], H0[1], k); az = U.lerp(REST[2], H0[2], k);
+            arx = U.lerp(0, H0[3], k); ary = U.lerp(0, H0[4], k); arz = U.lerp(0, H0[5], k);
+          } else if (p < PR) {                                  // ① 핸들을 잡고 뒤로 땡긴다
+            ax = U.lerp(H0[0], H1[0], pullK); ay = U.lerp(H0[1], H1[1], pullK); az = U.lerp(H0[2], H1[2], pullK);
+            arx = U.lerp(H0[3], H1[3], pullK); ary = U.lerp(H0[4], H1[4], pullK); arz = U.lerp(H0[5], H1[5], pullK);
+          } else if (p < P2) {                                  // ② 핸들을 놓고 총구로 와서 8번 장전
+            const arrive = smooth((p - PR) / (bw * 1.2));       // 핸들 → 총구 앞 (첫 박자 안에 다 도착)
+            const beat = Math.min(NLOAD - 1, Math.floor((p - PR) / bw));
+            const u = U.clamp((p - PR - beat * bw) / bw, 0, 1);
+            loadPhase = u;
+            let tx, ty, tz, trx, try_, trz;
+            if (u < 0.45) {                                    // 박자 앞: 총구에 밀어 넣는다
+              const k = smooth(u / 0.45);
+              tx = U.lerp(OUT[0], IN[0], k); ty = U.lerp(OUT[1], IN[1], k); tz = U.lerp(OUT[2], IN[2], k);
+              trx = U.lerp(OUT[3], IN[3], k); try_ = U.lerp(OUT[4], IN[4], k); trz = U.lerp(OUT[5], IN[5], k);
+            } else {                                           // 박자 뒤: 새 눈덩이를 쥐고 밖으로
+              const k = smooth((u - 0.45) / 0.55);
+              tx = U.lerp(IN[0], OUT[0], k); ty = U.lerp(IN[1], OUT[1], k); tz = U.lerp(IN[2], OUT[2], k);
+              trx = U.lerp(IN[3], OUT[3], k); try_ = U.lerp(IN[4], OUT[4], k); trz = U.lerp(IN[5], OUT[5], k);
+            }
+            if (arrive < 0.5) {                                // 뒤 핸들 → 총 몸통 아래
+              const k = smooth(arrive / 0.5);
+              ax = U.lerp(H1[0], MID[0], k); ay = U.lerp(H1[1], MID[1], k); az = U.lerp(H1[2], MID[2], k);
+              arx = U.lerp(H1[3], MID[3], k); ary = U.lerp(H1[4], MID[4], k); arz = U.lerp(H1[5], MID[5], k);
+            } else {                                           // 총 몸통 아래 → 총구
+              const k = smooth((arrive - 0.5) / 0.5);
+              ax = U.lerp(MID[0], tx, k); ay = U.lerp(MID[1], ty, k); az = U.lerp(MID[2], tz, k);
+              arx = U.lerp(MID[3], trx, k); ary = U.lerp(MID[4], try_, k); arz = U.lerp(MID[5], trz, k);
+            }
+          } else {                                             // ③ 손을 앞 손잡이로 되돌린다
+            const k = smooth((p - P2) / (1 - P2));
+            ax = U.lerp(OUT[0], REST[0], k); ay = U.lerp(OUT[1], REST[1], k); az = U.lerp(OUT[2], REST[2], k);
+            arx = U.lerp(OUT[3], 0, k); ary = U.lerp(OUT[4], 0, k); arz = U.lerp(OUT[5], 0, k);
           }
           if (this.snowLeftArm) {
             this.snowLeftArm.position.set(ax, ay, az);
             this.snowLeftArm.rotation.set(arx, ary, arz);
           }
 
-          /* 눈덩이를 쥘 때만 손목을 돌려 손바닥이 눈덩이를 받치게 한다 */
-          const gripK = (p >= 0.34 ? Math.min(1, smooth((p - 0.34) / 0.10)) : 0) *
-                        (p >= 0.79 ? 1 - smooth((p - 0.79) / 0.15) : 1);
+          /* 눈덩이를 쥐는 동안만 손목을 돌려 손바닥이 눈덩이를 받치게 한다 */
+          const gripK = p < 0.10 ? smooth(p / 0.10) : (p < P2 ? 1 : 1 - smooth((p - P2) / 0.10));
           if (this.snowHandL) this.snowHandL.rotation.set(0.5 * gripK, 0, 0.3 * gripK);
 
-          /* ② 왼손에 든 새 눈덩이 → 총구에 밀어 넣으면 사라진다 */
+          /* ② 왼손 눈덩이 — 박자마다 하나씩 나타났다가 총구로 사라진다 */
           if (this.snowHandBall) {
-            if (p < 0.34 || p >= 0.79) { this.snowHandBall.visible = false; }
+            if (loadPhase < 0) { this.snowHandBall.visible = false; }
             else {
+              /* 밀어 넣으며 작아졌다가, 밖으로 나오며 새 눈덩이가 손에 차오른다 (박자마다 반복, 끊김 없이) */
+              const k1 = smooth(Math.min(1, loadPhase / 0.45));
+              const k2 = smooth(U.clamp((loadPhase - 0.45) / 0.30, 0, 1));
               this.snowHandBall.visible = true;
-              this.snowHandBall.scale.setScalar(p < 0.40 ? U.lerp(0.25, 1, smooth((p - 0.34) / 0.06))
-                : (p < 0.73 ? 1 : U.lerp(1, 0.4, smooth((p - 0.73) / 0.06))));
+              this.snowHandBall.scale.setScalar(loadPhase < 0.45 ? 1 - 0.62 * k1 : 0.38 + 0.62 * k2);
             }
           }
 
-          /* ③ 총구에 눈덩이가 장전된다 (왼손이 밀어 넣는 순간 자라난다) */
+          /* ② 총구 눈덩이는 8번째 눈덩이가 들어가는 순간에 나타난다 */
           if (this.snowBall) {
-            if (p < 0.70) this.snowBall.visible = false;
+            const lastPush = PR + (NLOAD - 1) * bw + bw * 0.45;
+            if (p < lastPush) this.snowBall.visible = false;
             else {
               this.snowBall.visible = true;
-              this.snowBall.scale.setScalar(U.lerp(0.45, 1, smooth((p - 0.70) / 0.12)));
+              this.snowBall.scale.setScalar(U.lerp(0.45, 1, smooth((p - lastPush) / 0.05)));
             }
           }
           this.snowReloadBall = 0;
@@ -913,11 +955,12 @@
         if (this.pullT > 0 && this.reloadT < 0) {      // 장전 중에는 장전 연출이 당김대를 잡는다
           this.pullT += dt;
           const t = this.pullT;
+          const pRest = this.pullRest || 0.055;
           let pz;
-          if (t < 0.055) pz = U.lerp(0.055, -0.020, smooth(t / 0.055));   /* 발사와 함께 앞으로 '탁' */
-          else if (t < 0.13) pz = -0.020;
-          else if (t < 0.52) pz = U.lerp(-0.020, 0.055, smooth((t - 0.13) / 0.39)); /* 다시 천천히 땡긴다 */
-          else pz = 0.055;
+          if (t < 0.055) pz = U.lerp(pRest, pRest - 0.075, smooth(t / 0.055));   /* 발사와 함께 앞으로 '탁' */
+          else if (t < 0.13) pz = pRest - 0.075;
+          else if (t < 0.52) pz = U.lerp(pRest - 0.075, pRest, smooth((t - 0.13) / 0.39)); /* 다시 천천히 땡긴다 */
+          else pz = pRest;
           if (this.pullGroup) this.pullGroup.position.z = pz;
           if (t > 0.54) this.pullT = 0;
         }

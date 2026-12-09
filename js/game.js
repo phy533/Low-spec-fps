@@ -21,7 +21,7 @@
     },
     snowball: {
       id: 'snowball', name: '스노우볼 건', ammo: '눈덩이', snow: true, auto: false,
-      mag: 8, reserve: 64, rate: 0.62, reload: 1.35,
+      mag: 8, reserve: 64, rate: 0.62, reload: 2.0,
       body: 55, head: 95, limb: 35
     }
   };
@@ -4494,7 +4494,7 @@
       P.reloadT = W.reload;
       this._magDropped = false;
       this.vm.reload();
-      if (W.snow) this.audio.reloadSnow(); else this.audio.reload();
+      if (W.snow) this.audio.reloadSnow(W.reload); else this.audio.reload();
       $('ammoBox').classList.add('reloading');
       $('ammoLab').textContent = '장전 중…';
       this.vm.setADS(false);
