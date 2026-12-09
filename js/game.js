@@ -54,8 +54,8 @@
   /* 🗺 맵 카드 (사진 미리보기) — assets/ 안의 실제 맵 썸네일을 보여 준다.
      · 안양역은 개발자 모드에서만 열린다 (data-dev-map). */
   const MAP_CARDS = [
-    { id: 'arena', name: '아레나', desc: '눈 덮인 시가전 훈련 구역 · 웨이브 방여', img: 'assets/map-arena.webp' },
-    { id: 'anyang1st', name: '안양역', desc: '실제 안양역 사거리·만안로를 옴긴 도심 거리', img: 'assets/map-anyang.webp', dev: true }
+    { id: 'arena', name: '아레나', desc: '눈 덮인 시가전 훈련 구역 · 웨이브 방어', img: 'assets/map-arena.webp' },
+    { id: 'anyang1st', name: '안양역', desc: '실제 안양역 사거리·만안로를 옮긴 도심 거리', img: 'assets/map-anyang.webp', dev: true }
   ];
 
   /* 오늘 날짜 (YYYY-MM-DD, 기기 시간대) */
