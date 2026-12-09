@@ -774,7 +774,7 @@
         return;
       }
       /* ---- 도로면 (월드 좌표 UV로 이어 붙인 한 장의 메쉬) ---- */
-      const roadMat = new THREE.MeshLambertMaterial({ map: U.tex.snowRoad() });
+      const roadMat = new THREE.MeshLambertMaterial({ map: U.tex.snowRoad(), color: 0xaab4bd });
       const sideMat = new THREE.MeshLambertMaterial({ map: U.tex.concrete(), color: 0xe6edf3 });
       const asphalt = { pos: [], uv: [] };
       const walk = { pos: [], uv: [] };
@@ -894,7 +894,7 @@
           case 'barrel': this.barrel(p.x, p.z, 'rustMetal'); break;
           case 'barrier': this.barrier(p.x, p.z, ry); break;
           case 'sandbag': this.sandbags(p.x, p.z, 2, 4, ry); break;
-          case 'container': this.container(p.x, p.z, ry, 0x6a5a4a); break;
+          case 'container': this.container(p.x, p.z, ry, U.pick([0x8a4a34, 0x3e5a68, 0x7a5a3a, 0x4f6048])); break;
           case 'planter': this.planter(p.x, p.z, ry); break;
           case 'bollard': this.bollard(p.x, p.z); break;
           case 'stall': this.stall(p.x, p.z, ry); break;

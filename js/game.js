@@ -52,7 +52,7 @@
       this.scene = new THREE.Scene();
       this.mapId = 'arena';
       this.world = new LSF.World(this.scene, this.mapId);
-      this.camera = new THREE.PerspectiveCamera(63, 1, 0.06, 300);
+      this.camera = new THREE.PerspectiveCamera(63, 1, 0.06, 360);
       this.camera.rotation.order = 'YXZ';
       this.scene.add(this.camera);
       this.vm = new LSF.ViewModel();
