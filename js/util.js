@@ -153,14 +153,16 @@ window.LSF = window.LSF || {};
       g.globalAlpha = 1;
     }),
     snowRoad: () => canvasTex('snowRoad', 256, (g, s) => {
-      base(g, s, '#4b5058'); noise(g, s, 22, true);
-      g.globalAlpha = .8;
-      for (let i = 0; i < 44; i++) {
-        g.fillStyle = Math.random() < .45 ? '#eef4fa' : '#cfdae4';
-        g.beginPath(); g.arc(Math.random() * s, Math.random() * s, Math.random() * 30 + 5, 0, 7); g.fill();
+      base(g, s, '#b6bfc7'); noise(g, s, 14, false);
+      g.globalAlpha = .55;
+      for (let i = 0; i < 34; i++) {
+        g.fillStyle = Math.random() < .55 ? '#f3f8fc' : '#dbe4ec';
+        g.beginPath(); g.arc(Math.random() * s, Math.random() * s, Math.random() * 26 + 6, 0, 7); g.fill();
       }
-      g.globalAlpha = .5; g.fillStyle = '#3c4147';
-      for (let i = 0; i < 3; i++) g.fillRect(0, Math.random() * s, s, Math.random() * 9 + 4);
+      g.globalAlpha = .22; g.fillStyle = '#5f666d';
+      for (let i = 0; i < 3; i++) g.fillRect(Math.random() * s, 0, Math.random() * 12 + 5, s);
+      g.globalAlpha = .3; g.fillStyle = '#8b949c';
+      for (let i = 0; i < 5; i++) g.fillRect(0, Math.random() * s, s, Math.random() * 3 + 1);
       g.globalAlpha = 1;
     }),
     window: () => canvasTex('window', 128, (g, s) => {

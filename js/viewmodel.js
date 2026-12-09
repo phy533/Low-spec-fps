@@ -72,6 +72,7 @@
       const magRib = U.flat(0x21252b);
       const glove = U.flat(0x181b1e);
       const sleeve = U.flat(0x363a40);
+      const sightSteel = U.flat(0x2b2f35);   // 가늠쇠·가늠자 (스킨 색을 입히지 않는 부품)
 
       /* ---- upper & lower receiver ---- */
       // lower receiver + magwell
@@ -167,9 +168,9 @@
       // gas block base
       g.add(mesh(new THREE.BoxGeometry(0.024, 0.036, 0.046), receiverDk, 0, 0.022, SIGHT_Z));
       // front + rear slanted A-frame legs
-      const legFront = mesh(new THREE.BoxGeometry(0.014, 0.088, 0.013), receiver, 0, 0.070, SIGHT_Z - 0.015);
+      const legFront = mesh(new THREE.BoxGeometry(0.014, 0.088, 0.013), sightSteel, 0, 0.070, SIGHT_Z - 0.015);
       legFront.rotation.x = -0.18; g.add(legFront);
-      const legRear = mesh(new THREE.BoxGeometry(0.014, 0.088, 0.013), receiver, 0, 0.070, SIGHT_Z + 0.015);
+      const legRear = mesh(new THREE.BoxGeometry(0.014, 0.088, 0.013), sightSteel, 0, 0.070, SIGHT_Z + 0.015);
       legRear.rotation.x = 0.22; g.add(legRear);
       // top bridge + protective sight wings + center post
       g.add(mesh(new THREE.BoxGeometry(0.022, 0.010, 0.022), receiverDk, 0, SIGHT_Y - 0.014, SIGHT_Z));
@@ -186,7 +187,7 @@
       const rearZ = -0.145;
       g.add(mesh(new THREE.BoxGeometry(0.040, 0.014, 0.034), receiverDk, 0, 0.075, rearZ));
       for (const s of [-1, 1]) {
-        g.add(mesh(new THREE.BoxGeometry(0.006, 0.036, 0.018), receiver, s * 0.017, 0.098, rearZ));
+        g.add(mesh(new THREE.BoxGeometry(0.006, 0.036, 0.018), sightSteel, s * 0.017, 0.098, rearZ));
       }
       // peep aperture ring centered at SIGHT_Y
       const peep = mesh(new THREE.TorusGeometry(0.011, 0.0032, 8, 18), edgeHi, 0, SIGHT_Y, rearZ);
@@ -361,7 +362,6 @@
         0x2c3037: 0xc9a13c,   // 배럴 → 금색
         0x2e333a: 0xf1ece0,   // 탄창 → 캔디 흰색
         0x21252b: 0xc4242c,   // 탄창 리브 → 캔디 빨강
-        0x363a40: 0x9c1b1f,   // 소매 → 빨강
         0x1b1f24: 0x2b2f35,   // 장갑 손바닥 (살짝 밝게)
         0x2a2f36: 0x2f3b34,   // 손가락
         0x414750: 0xc9a13c    // 너클 → 금색 포인트
