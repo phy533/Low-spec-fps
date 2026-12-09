@@ -35,7 +35,15 @@
     '<circle cx="21.8" cy="25" r=".36" fill="#fff3e2"/><circle cx="23.6" cy="25" r=".36" fill="#fff3e2"/>' +
     '<circle cx="22.7" cy="26.5" r=".38" fill="#fff3e2"/>' +
     '</svg>';
+  /* 🪙 일반 골드 코인 (인라인 SVG) */
+  const GOLD_SVG = '<svg class="coin-ico gold-ico" viewBox="0 0 24 24" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="10" fill="#f6c64b" stroke="#b5821c" stroke-width="1.3"/>' +
+    '<circle cx="12" cy="12" r="7.4" fill="none" stroke="#ffe9a8" stroke-width="1.2" opacity=".9"/>' +
+    '<path d="M12 7.4 v9.2 M9.2 10.1 h5.6 M9.2 13.6 h4.6" stroke="#8a5c00" stroke-width="1.35" stroke-linecap="round" fill="none"/>' +
+    '<circle cx="18.6" cy="6.6" r="1.1" fill="#fff6d8" opacity=".9"/>' +
+    '</svg>';
   const coinHTML = (n) => COIN_SVG + ' ' + n;
+  const goldHTML = (n) => GOLD_SVG + ' ' + n;
 
   /* 🎄 14일 크리스마스 출석 보상 */
   const ATTEND = [
@@ -149,7 +157,7 @@
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
         deaths: 0, wins: 0,
-        claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false
+        claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0
       };
       /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
@@ -309,13 +317,24 @@
       if (!noCloud) this.queueCloudSync();
     }
     coins() { return Math.max(0, Math.floor(Number(this.profile.coins) || 0)); }
+    goldCoins() { return Math.max(0, Math.floor(Number(this.profile.goldCoins) || 0)); }
+    syncCoinChips() {
+      const c = this.coins(), g = this.goldCoins();
+      if ($('coinChip')) $('coinChip').innerHTML = coinHTML(c);
+      if ($('goldChip')) $('goldChip').innerHTML = goldHTML(g);
+      if ($('invCoins')) $('invCoins').innerHTML = coinHTML(c);
+      if ($('invGold')) $('invGold').innerHTML = goldHTML(g);
+      if ($('acctCoins')) $('acctCoins').innerHTML = coinHTML(c);
+      if ($('acctGold')) $('acctGold').innerHTML = goldHTML(g);
+      if ($('shopCoins')) $('shopCoins').innerHTML = coinHTML(c);
+      if ($('shopGold')) $('shopGold').innerHTML = goldHTML(g);
+    }
     addCoins(n, quiet) {
       const add = Math.floor(Number(n) || 0);
       if (!add) return;
       this.profile.coins = this.coins() + add;
       try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
-      const cc = $('coinChip');
-      if (cc) cc.innerHTML = coinHTML(this.coins());
+      this.syncCoinChips();
       if (!quiet) this.flashCoins(add);
     }
     flashCoins(add) {
@@ -360,6 +379,11 @@
     /* ============================================================
        🎒 인벤토리 (코인 · 총기 스킨)
        ============================================================ */
+    openShop() {
+      this.syncCoinChips();
+      this.showScreen('shopModal');
+      this.audio.ui();
+    }
     openInventory(back) {
       this._invBack = back || 'lobbyScreen';
       this.renderInventory();
@@ -369,7 +393,7 @@
     renderInventory() {
       const grid = $('invGrid');
       if (!grid) return;
-      if ($('invCoins')) $('invCoins').innerHTML = coinHTML(this.coins());
+      this.syncCoinChips();
       if ($('invAttendNote')) $('invAttendNote').textContent = '🎄 출석 ' + this.claimedDays() + ' / ' + ATTEND_MAX + '일';
       const unlocked = this.skinAllowed('xmas');
       const devOnly = unlocked && !this.profile.xmasSkinUnlocked;
@@ -603,8 +627,7 @@
       if ($('lbNick')) $('lbNick').textContent = this.settings.name || '플레이어';
       const st = $('acctStats');
       if (st) st.innerHTML = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬 · ${coinHTML(this.coins())}`;
-      const cc = $('coinChip');
-      if (cc) cc.innerHTML = coinHTML(this.coins());
+      this.syncCoinChips();
     }
     encodeAccountCode() {
       const payload = {
@@ -677,6 +700,7 @@
     cloudState() {
       const st = {
         coins: this.coins(),
+        gold_coins: this.goldCoins(),
         attend_days: this.claimedDays(),
         last_attend: this.profile.lastClaimDate || '',
         kills: Math.max(0, Math.floor(Number(this.profile.totalKills) || 0)),
@@ -700,6 +724,7 @@
       if (!p) return;
       const int = (v, d) => { const x = Math.floor(Number(v)); return isFinite(x) ? Math.max(0, x) : d; };
       this.profile.coins = int(p.coins, this.coins());
+      this.profile.goldCoins = int(p.gold_coins, this.goldCoins());
       this.profile.totalKills = int(p.kills, this.profile.totalKills);
       this.profile.deaths = int(p.deaths, this.profile.deaths || 0);
       this.profile.wins = int(p.wins, this.profile.wins || 0);
@@ -768,7 +793,7 @@
         if ($('acctSaved')) {
           $('acctSaved').textContent = this.cloud.busy ? '저장 중…' : (this.cloud.lastOk ? '☁ 서버에 저장됨' : '서버 연결 중…');
         }
-        if ($('acctCoins')) $('acctCoins').innerHTML = coinHTML(this.coins());
+        this.syncCoinChips();
         if ($('acctAttend')) $('acctAttend').textContent = this.claimedDays() + ' / ' + ATTEND_MAX;
         if ($('acctKills')) $('acctKills').textContent = Math.max(0, Math.floor(Number(this.profile.totalKills) || 0)).toLocaleString();
         if ($('acctWave')) $('acctWave').textContent = Math.max(0, Math.floor(Number(this.profile.bestWave) || 0));
@@ -1150,6 +1175,8 @@
       go('attendClose', () => { this.showScreen(this._attendBack || 'lobbyScreen'); this.audio.ui(); });
       go('attendClaim', () => this.claimAttendance());
       go('btnInv', () => { this.enterFullscreen(); this.openInventory(); });
+      go('btnShop', () => { this.enterFullscreen(); this.audio.ui(); this.openShop(); });
+      go('shopClose', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
       go('invClose', () => { this.showScreen(this._invBack || 'lobbyScreen'); this.audio.ui(); });
       go('invGoAttend', () => { this.openAttendance('invModal'); });
       const invGrid = $('invGrid');

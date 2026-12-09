@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=233">
+<link rel="stylesheet" href="css/style.css?v=234">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -144,10 +144,12 @@
 
     <div class="lb-top">
       <span class="coin-chip" id="coinChip">0</span>
+      <span class="coin-chip gold" id="goldChip" title="일반 골드 코인">0</span>
       <div class="lb-top-btns">
         <button class="lb-tb inv" id="btnInv" type="button">🎒 인벤토리</button>
         <button class="lb-tb attend" id="btnAttend" type="button">🎄 출석</button>
         <button class="lb-tb mail" id="btnMail" type="button">📬 우편함<i class="mail-dot on hidden" id="mailDot"></i></button>
+        <button class="lb-tb shop" id="btnShop" type="button">🛒 상점</button>
         <button class="lb-tb hidden" id="btnDevMail" data-dev-only="1" type="button">📤 우편 발송</button>
         <button class="lb-tb" id="btnSettings" type="button">⚙ 설정</button>
         <button class="lb-tb" id="btnLog" type="button">📋 업데이트 로그</button>
@@ -228,6 +230,7 @@
       <div class="inv-wallet">
         <span class="inv-wallet-lbl">보유 코인</span>
         <b id="invCoins">0</b>
+        <span class="inv-gold-chip" id="invGold" title="일반 골드 코인">0</span>
         <small id="invAttendNote">🎄 출석 0 / 14일</small>
       </div>
       <div class="inv-sec">총기 스킨</div>
@@ -642,6 +645,7 @@
         </div>
         <div class="acct-stats">
           <div><small>코인</small><b id="acctCoins">0</b></div>
+          <div><small>골드</small><b id="acctGold">0</b></div>
           <div><small>출석</small><b id="acctAttend">0 / 14</b></div>
           <div><small>총 처치</small><b id="acctKills">0</b></div>
           <div><small>최고 웨이브</small><b id="acctWave">0</b></div>
@@ -748,6 +752,22 @@
     </div>
   </section>
 
+  <!-- ============ 🛒 상점 (준비 중) ============ -->
+  <section class="screen" id="shopModal">
+    <div class="panel wide">
+      <header><h2>🛒 상점</h2><button class="x" id="shopClose" type="button">✕</button></header>
+      <div class="inv-wallet">
+        <span class="inv-wallet-lbl">보유 코인</span>
+        <b id="shopCoins">0</b>
+        <span class="inv-gold-chip" id="shopGold" title="일반 골드 코인">0</span>
+      </div>
+      <div class="shop-empty">
+        <b>크리스마스 코인 상점 상품을 준비하고 있습니다.</b>
+        <span>새 상품이 열리면 이곳에서 크리스마스 코인으로 교환할 수 있어요.</span>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ PAUSE ============ -->
   <section class="screen" id="pause">
     <div class="panel slim">
@@ -843,14 +863,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=233"></script>
-<script src="js/map_anyang.js?v=233"></script>
-<script src="js/world.js?v=233"></script>
-<script src="js/soldier.js?v=233"></script>
-<script src="js/viewmodel.js?v=233"></script>
-<script src="js/net.js?v=233"></script>
-<script src="js/db.js?v=233"></script>
-<script src="js/game.js?v=233"></script>
+<script src="js/util.js?v=234"></script>
+<script src="js/map_anyang.js?v=234"></script>
+<script src="js/world.js?v=234"></script>
+<script src="js/soldier.js?v=234"></script>
+<script src="js/viewmodel.js?v=234"></script>
+<script src="js/net.js?v=234"></script>
+<script src="js/db.js?v=234"></script>
+<script src="js/game.js?v=234"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
