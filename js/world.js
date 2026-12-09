@@ -39,7 +39,7 @@
       for (const k in U.matCache) cached.push(U.matCache[k]);
       this.root.traverse((o) => {
         if (!o.isMesh && !o.isPoints && !o.isLineSegments) return;
-        if (o.geometry && o.geometry !== U._barrelGeo) o.geometry.dispose();
+        if (o.geometry && o.geometry !== U._barrelGeo && !(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose();
         const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
         for (const m of ms) {
           if (cached.indexOf(m) >= 0) continue;      // 공용 재질·텍스처는 그대로 둔다
@@ -60,8 +60,8 @@
     /* -------- primitives -------- */
     box(w, h, d, x, y, z, mat, opts) {
       opts = opts || {};
-      const g = new THREE.BoxGeometry(w, h, d);
-      const m = new THREE.Mesh(g, mat);
+      const m = new THREE.Mesh(U.unitBox(), mat);
+      m.scale.set(w, h, d);
       m.position.set(x, y, z);
       if (opts.ry) m.rotation.y = opts.ry;
       if (opts.rx) m.rotation.x = opts.rx;
@@ -70,6 +70,15 @@
       this.scene.add(m);
       this.rayMeshes.push(m);
       if (opts.collide !== false) this.collideBox(x, y, z, w, h, d, opts.kind || 'solid');
+      return m;
+    }
+    /* 간판·광고판 판 하나 (공유 평면 지오메트리) */
+    panel(w, h, x, y, z, mat, ry) {
+      const m = new THREE.Mesh(U.planeGeo(), mat);
+      m.scale.set(w, h, 1);
+      m.position.set(x, y, z);
+      if (ry) m.rotation.y = ry;
+      this.scene.add(m);                 // 간판은 얇은 판이라 총알을 막지 않는다
       return m;
     }
     collide(x, y, z, w, h, d, kind) { this.collideBox(x, y, z, w, h, d, kind || 'solid'); }
@@ -412,10 +421,11 @@
 
     /* 눈 쌓임 — 지붕·상자 위에 얇게 덮는 흰 판 (충돌 없음) */
     snowCap(x, y, z, w, d, ry) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.055, d), U.flat(0xf1f7fc));
+      const m = new THREE.Mesh(U.unitBox(), U.flat(0xf1f7fc));
+      m.scale.set(w, 0.055, d);
       m.position.set(x, y, z);
       if (ry) m.rotation.y = ry;
-      this.scene.add(m); this.rayMeshes.push(m);
+      this.scene.add(m);
       return m;
     }
     /* 눈더미 — 낮게 퍼진 흰 덩어리 (장식, 충돌 없음) */
@@ -814,8 +824,8 @@
       const D = (LSF.MAP_DATA && LSF.MAP_DATA.anyang1st) || null;
       const half = D && D.half ? D.half : 80;
       this.bounds = { x0: -half, x1: half, z0: -half, z1: half };
-      this.menuCam = { r: 34, y: 16.5, tx: 0, tz: 0 };
-      this.env(44, 150, half * 3.1, 'snow', half / 2.6, 0xc2ccd6);
+      this.menuCam = { r: 52, y: 34, ty: 9, tx: -4, tz: -44 };
+      this.env(70, 260, half * 3.0, 'snow', half / 2.6, 0xc2ccd6);
 
       if (!D) {
         /* 데이터가 없을 때를 대비한 최소한의 사각 경기장 */
@@ -931,6 +941,10 @@
       const facades = ['facade0', 'facade1', 'facade2'];
       const shops = ['shopfront0', 'shopfront1', 'shopfront2'];
       D.buildings.forEach((b, i) => {
+        if (b.k === 'train_station') { this.anyangStation(b); return; }
+        if (b.k === 'ent6') { this.anyangEnter6(b); return; }
+        if (b.k === 'terminal') { this.anyangTerminal(b); return; }
+        if (b.k === 'block') { this.anyangBlock(b, i); return; }
         this.anyangBuilding(b, i, facades[i % 3], shops[i % 3]);
       });
 
@@ -960,6 +974,38 @@
       this.xmasTree(-2.5, -8.0, 1.15, 0.2);
       this.xmasTree(52, 30, 0.8);
 
+      /* ---- 카카오 로드뷰로 확인한 거리 풍경 ---- */
+      const S = D.street;
+      if (S) {
+        /* 버스 정류장 쉘터 + 역 앞 버스들 */
+        for (const sh of (S.shelters || [])) this.busShelter(sh.x, sh.z, sh.ry, sh.name, sh.code);
+        for (const bs of (S.buses || [])) this.bus(bs.x, bs.z, bs.ry, bs.k);
+        /* 신호등 */
+        for (const lt of (S.lights || [])) this.trafficLight(lt.x, lt.z, lt.ry);
+        /* 공사 현장 — 가림막 + 타워크레인 + 철골 골조 */
+        const C = S.construction;
+        if (C) {
+          this.hoarding(C.x0, C.z0, C.x1, C.z0);
+          this.hoarding(C.x1, C.z0, C.x1, C.z1);
+          this.hoarding(C.x0, C.z1, C.x0, C.z0);
+          this.crane(C.cx, C.cz, 0.6, C.ch || 34);
+          /* 올라가는 철골 골조 (기둥 + 슬래브) */
+          const fw = 16, fd = 14, cols = [-1, -0.34, 0.34, 1];
+          for (let f = 0; f < 3; f++) {
+            const fy = 3.2 + f * 3.4;
+            for (const cx of cols) for (const cz of cols) {
+              this.box(0.5, 3.4, 0.5, C.x1 - 12 + cx * fw / 2, fy - 1.7, C.z0 + 18 + cz * fd / 2, this.texMat('concreteDark', 0.6, 2));
+            }
+            this.box(fw + 1, 0.4, fd + 1, C.x1 - 12, fy, C.z0 + 18, this.texMat('concrete', 4, 3));
+          }
+          for (let i = 0; i < 3; i++) this.container(C.x1 - 6 + i * 3.2, C.z0 + 4, 0.1, U.pick([0xb4533a, 0x3f7d99, 0x6d8a55]));
+        }
+        /* 안양1번가 아치 */
+        if (S.arch) this.arch(S.arch.x, S.arch.z, S.arch.ry, S.arch.text);
+        /* 상가 세로 간판 */
+        for (const sg of (S.signs || [])) this.shopSign(sg.x, sg.y, sg.z, sg.text, { bg: sg.bg, fg: sg.fg }, sg.ry);
+      }
+
       /* ---- 경계 ---- */
       this.boundary(-half, half, -half, half, 4.6);
 
@@ -973,7 +1019,7 @@
         if (d < best) { best = d; this.start = s; }
       }
 
-      this.buildSnow(520);
+      this.buildSnow(760);
     }
 
     /* 안양역 건물 한 채 — 1층 상가 + 위층 사무실/주거 */
@@ -1035,6 +1081,315 @@
         this.scene.add(aw); this.rayMeshes.push(aw);
         this.snowCap(x, gh - 0.42, z + d / 2 + 0.6, w * 0.55, 1.24);
       }
+    }
+
+    /* ============================================================
+       안양역 랜드마크 — 카카오 로드뷰(2025.11~12 촬영) 참고
+       · 역: 유리 커튼월 · 낡은 목재 슬랫 벽 · 캐노피 · 자전거 거치대
+       · 엔터식스: 어두운 화강암 + ENTER 6 + 롯데하이마트 현수막
+       · 시외버스정류장 · 정류장 쉘터 · 경기도 적색버스 · 시내버스
+       · 공사 가림막 + 타워크레인 · 안양1번가 아치 · 한글 간판
+       ============================================================ */
+
+    /* 방향이 있는 충돌 박스 — 회전한 폭/깊이를 AABB로 감싼다 */
+    obb(x, z, w, d, h, ry, yBase) {
+      const cs = Math.abs(Math.cos(ry || 0)), sn = Math.abs(Math.sin(ry || 0));
+      const y0 = yBase || 0;
+      this.collideBox(x, y0 + h / 2, z, w * cs + d * sn, h, w * sn + d * cs, 'solid');
+    }
+    /* 그룹 로컬 좌표 → 월드 좌표 */
+    lp(x, z, ry, lx, lz) {
+      const c = Math.cos(ry || 0), s = Math.sin(ry || 0);
+      return [x + lx * c + lz * s, z - lx * s + lz * c];
+    }
+
+    /* ---- 안양역사 (유리 돔 + 슬랫 벽 + 자전거 거치대) ---- */
+    anyangStation(b) {
+      const x = b.x, z = b.z, w = b.w || 77, d = b.d || 10.1;
+      const zf = z + d / 2;                       // 광장 쪽(남쪽) 면
+      const H = 15.6;
+      /* 1) 아래층 — 콘크리트 + 낡은 목재 슬랫 */
+      this.box(w, 4.6, d, x, 2.3, z, this.texMat('slatWall', w / 13, 1.5), { collide: false });
+      /* 2) 위층 — 유리 커튼월 덩어리 */
+      this.box(w - 3.0, 10.6, d - 1.2, x, 4.6 + 5.3, z - 0.2,
+        this.texMat('stationGlass', w / 15, 2.1), { collide: false });
+      /* 3) 경사진 유리 지붕 + 처마 띠 */
+      this.box(w + 2.6, 0.36, d + 4.2, x, H + 0.2, z + 1.2,
+        this.texMat('stationGlass', w / 15, 0.5), { collide: false, rx: -0.1 });
+      this.box(w + 3.2, 0.5, 0.7, x, 4.95, zf + 0.1, U.flat(0xe4ebf1), { collide: false });
+      /* 4) '안양역 / Anyang Station' 간판 */
+      this.box(27, 3.9, 0.4, x - 2, 13.0, -68.35, U.flat(0x0f1c28), { collide: false });
+      this.panel(26, 3.5, x - 2, 13.0, -68.10,
+        U.signMat('안양역', { sub: 'Anyang Station', bg: '#0f1c28', fg: '#ffffff', w: 1024, h: 160, scale: 0.92 }));
+      /* 5) 출입구 캐노피 — 얇은 지붕 + 기둥 */
+      const cw = 26, cx = x - 8, cz = zf + 3.6;
+      this.box(cw, 0.24, 7.4, cx, 5.1, cz, U.flat(0xdbe7ef), { collide: false });
+      this.box(cw, 0.34, 0.42, cx, 5.28, cz + 3.5, U.flat(0xbcc8d2), { collide: false });
+      for (let i = 0; i < 5; i++) {
+        const px = cx - cw / 2 + 1.3 + i * (cw - 2.6) / 4;
+        this.box(0.3, 5.0, 0.3, px, 2.5, cz + 3.3, this.texMat('metal', 0.5, 3));
+      }
+      /* 6) 유리 출입문 띠 */
+      this.box(17, 3.4, 0.4, cx, 1.7, zf + 0.22, U.mat('glass', 9, 2), { collide: false });
+      /* 7) 자전거 거치대 — 실루엣 판 두 줄 */
+      const bikeMat = new THREE.MeshBasicMaterial({ map: U.bikeTex(), transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, toneMapped: false });
+      for (let r = 0; r < 2; r++) {
+        const bx = x - w * 0.33 + r * 27;
+        this.panel(24, 1.3, bx, 0.98, zf + 2.1, bikeMat);
+        this.panel(24, 1.3, bx, 0.98, zf + 4.1, bikeMat);
+        this.box(24, 0.14, 0.26, bx, 0.86, zf + 2.1, U.flat(0x6d737a), { collide: false });
+        this.box(24, 0.14, 0.26, bx, 0.86, zf + 4.1, U.flat(0x6d737a), { collide: false });
+        this.collideBox(bx, 0.7, zf + 3.1, 24, 1.4, 2.4, 'solid');
+      }
+      /* 8) 파란 역 안내판 (플랫폼 안내) */
+      const sx = x + w * 0.33;
+      this.box(0.22, 3.4, 0.22, sx, 1.7, zf + 2.6, this.texMat('metal', 0.4, 2));
+      this.panel(2.6, 1.6, sx, 3.1, zf + 2.45,
+        U.signMat('안양역', { sub: '1호선 · 경부선', bg: '#12408f', fg: '#ffffff', w: 512, h: 320, scale: 0.9 }));
+      /* 9) 건물 전체 충돌 */
+      this.collideBox(x, H / 2, z, w, H, d, 'building');
+    }
+
+    /* ---- 엔터식스 안양역점 (어두운 화강암 + 유리 + 하이마트) ---- */
+    anyangEnter6(b) {
+      const x = b.x, z = b.z, w = b.w || 26, d = b.d || 24;
+      const zn = z - d / 2;                       // 만안로 쪽(북쪽) 면
+      const H = 29.5;
+      this.box(w, 5.8, d, x, 2.9, z, this.texMat('stoneDark', w / 9, 3), { collide: false });
+      this.box(w - 5, H - 5.8, d - 3, x, 5.8 + (H - 5.8) / 2, z,
+        this.texMat('stoneDark', (w - 5) / 9, (H - 5.8) / 7), { collide: false });
+      /* 앞면 유리 커튼월 */
+      this.box(w - 11, H - 10, 0.9, x, 5.8 + (H - 10) / 2, zn + 0.7,
+        this.texMat('towerGlass', 3.4, 6), { collide: false });
+      /* 동쪽 옆면 유리 */
+      this.box(0.9, H - 11, d - 9, x + w / 2 - 1.6, 5.8 + (H - 11) / 2, z,
+        this.texMat('towerGlass', 3, 6), { collide: false });
+      /* ENTER 6 간판 띠 */
+      this.box(w * 0.68, 3.1, 0.5, x - 1.2, 8.0, zn - 0.2, U.flat(0x191b1e), { collide: false });
+      this.panel(w * 0.64, 2.3, x - 1.2, 8.0, zn - 0.66,
+        U.signMat('ENTER 6', { bg: '#191b1e', fg: '#e8433f', w: 1024, h: 160, scale: 0.82 }), Math.PI);
+      /* 롯데하이마트 현수막 */
+      const himart = this._himart || (this._himart = new THREE.MeshBasicMaterial({ map: U.himartTex(), toneMapped: false }));
+      this.panel(9.6, 12.8, x + w * 0.29, 20.6, -33.75, himart, Math.PI);
+      /* 출입구 + 캐노피 */
+      this.box(11.5, 4.6, 0.5, x - 1.2, 2.3, zn - 0.15, U.mat('glass', 7, 2), { collide: false });
+      this.box(14.5, 0.36, 3.8, x - 1.2, 5.2, zn - 1.9, U.flat(0x1b1d20), { collide: false });
+      this.panel(6.6, 0.95, x - 1.2, 5.2, zn - 3.82,
+        U.signMat('ENTER 6', { bg: '#0e1012', fg: '#ffffff', w: 1024, h: 128, scale: 0.9 }), Math.PI);
+      /* 옥상 난간 + 눈 */
+      this.box(w - 5, 1.0, 0.26, x, H + 0.5, zn + 1.7, this.texMat('concrete', 3, 1), { collide: false });
+      this.box(w - 5, 1.0, 0.26, x, H + 0.5, z + d / 2 - 1.5, this.texMat('concrete', 3, 1), { collide: false });
+      this.snowCap(x, H + 0.08, z, w - 5, d - 3);
+      this.collideBox(x, H / 2, z, w, H, d, 'building');
+    }
+
+    /* ---- 안양역시외버스정류장 (한 층 유리 매표소) ---- */
+    anyangTerminal(b) {
+      const x = b.x, z = b.z, w = b.w || 18, d = b.d || 9;
+      this.box(w, 4.4, d, x, 2.2, z, U.mat('glass', 9, 1.8), { collide: false });
+      this.box(w + 0.4, 1.2, d + 0.4, x, 4.9, z, U.flat(0xe8eef3), { collide: false });
+      this.panel(w * 0.92, 1.05, x, 4.9, z + d / 2 + 0.5,
+        U.signMat('안양역시외버스정류장', { bg: '#20448a', fg: '#ffffff', w: 1024, h: 88, scale: 0.8 }));
+      this.box(w + 1.6, 0.32, d + 1.6, x, 5.6, z, U.flat(0xcfd8df), { collide: false });
+      this.snowCap(x, 5.79, z, w + 1.4, d + 1.4);
+      /* 유료주차장 안내판 */
+      this.box(0.2, 3.0, 0.2, x + w / 2 + 2.4, 1.5, z - d / 2 + 0.6, this.texMat('metal', 0.4, 2));
+      this.panel(2.2, 1.0, x + w / 2 + 2.4, 3.2, z - d / 2 + 0.45,
+        U.signMat('공영유료주차장', { bg: '#f3f6f9', fg: '#1d4f92', w: 512, h: 128, scale: 0.9 }));
+      this.collideBox(x, 2.2, z, w, 4.4, d, 'building');
+    }
+
+    /* ---- 바깥 구역 건물 (저사양: 몸통 + 지붕만) ---- */
+    anyangBlock(b, i) {
+      const w = b.w, d = b.d;
+      const lv = U.clamp(Math.round(b.lv || 3), 2, 6);
+      const H = 3.6 + (lv - 1) * 2.9;
+      const keys = ['facade0', 'facade1', 'facade2'];
+      this.box(w, H, d, b.x, H / 2, b.z,
+        this.texMat(keys[i % 3], Math.max(1, w / 6.5), Math.max(1, lv - 1)), { collide: false });
+      this.snowCap(b.x, H + 0.12, b.z, w + 0.2, d + 0.2);
+      this.collideBox(b.x, H / 2, b.z, w + 0.4, H, d + 0.4, 'building');
+    }
+
+    /* ---- 버스 (경기도 적색 광역 · 시내 파랑 · 시외 보라) ---- */
+    bus(x, z, ry, kind) {
+      const L = kind === 'purple' ? 12.2 : 11.6, Wd = 2.5;
+      const g = new THREE.Group();
+      g.position.set(x, 0, z); g.rotation.y = ry || 0;
+      this.scene.add(g);
+      const put = (w, h, d, px, py, pz, mat, solid) => {
+        const m = new THREE.Mesh(U.unitBox(), mat);
+        m.scale.set(w, h, d); m.position.set(px, py, pz);
+        g.add(m); if (solid) this.rayMeshes.push(m); return m;
+      };
+      const livery = U.pixMat('bus:' + kind, () => U.busTex(kind));
+      const dark = U.flat(0x1b242b);
+      put(L, 2.5, Wd, 0, 1.86, 0, livery, true);
+      put(L - 0.5, 0.34, Wd - 0.22, 0, 3.24, 0, U.flat(0xdfe6eb));
+      put(0.18, 1.55, Wd - 0.28, L / 2 - 0.02, 2.15, 0, dark, true);
+      put(0.18, 1.35, Wd - 0.38, -L / 2 + 0.02, 2.05, 0, dark, true);
+      put(0.34, 0.5, Wd - 0.18, L / 2 + 0.06, 0.62, 0, U.flat(0x3a4148));
+      put(0.34, 0.5, Wd - 0.18, -L / 2 - 0.06, 0.62, 0, U.flat(0x3a4148));
+      const wg = U.wheelGeo();
+      [[L * 0.33, Wd / 2 - 0.06], [L * 0.33, -Wd / 2 + 0.06],
+       [-L * 0.3, Wd / 2 - 0.06], [-L * 0.3, -Wd / 2 + 0.06]].forEach((p) => {
+        const m = new THREE.Mesh(wg, U.flat(0x1a1c1e));
+        m.rotation.x = Math.PI / 2;
+        m.position.set(p[0], 0.52, p[1]);
+        g.add(m);
+      });
+      /* 앞 행선판 */
+      const label = kind === 'blue2' ? '2 안양역' : (kind === 'purple' ? '5188 시외' : (kind === 'gyeonggi' ? '9700 안양역' : '333 안양역'));
+      const sign = new THREE.Mesh(U.planeGeo(),
+        U.signMat(label, { bg: '#0d1114', fg: '#ffe9a8', w: 320, h: 80, scale: 0.8 }));
+      sign.scale.set(1.9, 0.5, 1);
+      sign.position.set(L / 2 + 0.02, 2.98, 0);
+      sign.rotation.y = Math.PI / 2;
+      g.add(sign);
+      /* 지붕 냉방기 + 눈 */
+      put(2.2, 0.4, 1.4, 0, 3.6, 0, U.flat(0xc9d2d8));
+      this.snowCap(x, 3.76, z, 2.2, 1.5, ry);
+      this.obb(x, z, L, Wd, 3.5, ry);
+      return g;
+    }
+
+    /* ---- 버스 정류장 쉘터 (유리 지붕 + 광고판 + 노선 표지) ---- */
+    busShelter(x, z, ry, name, code) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z); g.rotation.y = ry || 0;
+      this.scene.add(g);
+      const put = (w, h, d, px, py, pz, mat) => {
+        const m = new THREE.Mesh(U.unitBox(), mat);
+        m.scale.set(w, h, d); m.position.set(px, py, pz);
+        g.add(m); this.rayMeshes.push(m); return m;
+      };
+      const steel = this.texMat('metal', 1, 2);
+      for (let i = -1; i <= 1; i++) put(0.14, 2.7, 0.14, i * 2.6, 1.35, -0.85, steel);
+      put(5.6, 0.16, 2.1, 0, 2.78, 0, U.flat(0xd7e3ea));
+      put(5.6, 0.3, 0.18, 0, 2.7, 1.02, steel);
+      put(5.2, 2.2, 0.1, 0, 1.5, -0.92, U.mat('glass', 6, 2));
+      const ad = new THREE.Mesh(U.planeGeo(), U.pixMat('busAd', () => U.busAdTex()));
+      ad.scale.set(1.25, 1.65, 1);
+      ad.position.set(1.95, 1.45, -0.85);
+      g.add(ad); this.rayMeshes.push(ad);
+      put(2.0, 0.1, 0.44, -1.2, 0.46, -0.5, this.texMat('wood', 2, 0.5));
+      put(0.1, 0.44, 0.4, -2.1, 0.23, -0.5, U.flat(0x4c5156));
+      put(0.1, 0.44, 0.4, -0.3, 0.23, -0.5, U.flat(0x4c5156));
+      put(0.1, 3.0, 0.1, -3.1, 1.5, 0.3, steel);
+      const plate = new THREE.Mesh(U.planeGeo(),
+        U.signMat(name, { sub: code, bg: '#ffffff', fg: '#1d4f92', w: 320, h: 400, scale: 0.8 }));
+      plate.scale.set(0.95, 1.2, 1);
+      plate.position.set(-3.1, 2.55, 0.42);
+      g.add(plate); this.rayMeshes.push(plate);
+      /* 뒤 유리벽만 막는다 (쉘터 안으로는 들어갈 수 있음) */
+      const back = this.lp(x, z, ry, 0, -0.92);
+      this.obb(back[0], back[1], 5.2, 0.24, 2.2, ry);
+      const post = this.lp(x, z, ry, -3.1, 0.3);
+      this.obb(post[0], post[1], 0.3, 0.3, 3.0, ry);
+      return g;
+    }
+
+    /* ---- 신호등 (차량용 3구 + 보행 신호) ---- */
+    trafficLight(x, z, ry) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z); g.rotation.y = ry || 0;
+      this.scene.add(g);
+      const put = (w, h, d, px, py, pz, mat) => {
+        const m = new THREE.Mesh(U.unitBox(), mat);
+        m.scale.set(w, h, d); m.position.set(px, py, pz);
+        g.add(m); this.rayMeshes.push(m); return m;
+      };
+      const steel = U.flat(0x53585e);
+      put(0.2, 6.0, 0.2, 0, 3.0, 0, steel);
+      put(4.6, 0.16, 0.16, 2.3, 5.6, 0, steel);
+      put(1.05, 0.4, 0.3, 4.3, 5.4, 0, U.flat(0x23272b));
+      [[0xff3b30, -0.32], [0xffcc33, 0], [0x35d07f, 0.32]].forEach((p) => {
+        put(0.2, 0.2, 0.05, 4.3 + p[1], 5.4, 0.17, U.glow(p[0]));
+      });
+      put(0.18, 1.1, 0.26, 0.34, 3.2, 0.1, U.flat(0x23272b));
+      put(0.15, 0.15, 0.05, 0.34, 3.5, 0.25, U.glow(0xff5548));
+      put(0.15, 0.15, 0.05, 0.34, 2.95, 0.25, U.glow(0x35d07f));
+      this.obb(x, z, 0.5, 0.5, 6.0, ry);
+      return g;
+    }
+
+    /* ---- 타워크레인 ---- */
+    crane(x, z, ry, h) {
+      const H = h || 34;
+      const g = new THREE.Group();
+      g.position.set(x, 0, z); g.rotation.y = ry || 0;
+      this.scene.add(g);
+      const put = (w, hh, d, px, py, pz, mat) => {
+        const m = new THREE.Mesh(U.unitBox(), mat);
+        m.scale.set(w, hh, d); m.position.set(px, py, pz);
+        g.add(m); this.rayMeshes.push(m); return m;
+      };
+      const yel = U.flat(0xd9a02b), yel2 = U.flat(0xe8b53f);
+      put(1.8, H, 1.8, 0, H / 2, 0, yel);
+      put(26, 0.8, 0.9, 9, H + 0.6, 0, yel2);
+      put(8, 0.7, 0.8, -4.2, H + 0.6, 0, yel2);
+      put(1.2, 2.2, 1.2, 0, H + 1.4, 0, yel);
+      put(2.6, 1.8, 1.6, -7.4, H - 0.5, 0, U.flat(0x6a6f74));
+      put(0.09, 7, 0.09, 0.9, H + 3.6, 0, U.flat(0x33373a));
+      put(0.09, 11, 0.09, 21, H - 4.4, 0, U.flat(0x33373a));
+      put(0.9, 0.9, 0.9, 20.6, H - 9.6, 0, U.flat(0x2d3236));
+      this.obb(x, z, 2.2, 2.2, H, ry);
+      return g;
+    }
+
+    /* ---- 공사 가림막 (파란 글씨 판) ---- */
+    hoarding(x0, z0, x1, z1, h) {
+      const H = h || 2.9;
+      const dx = x1 - x0, dz = z1 - z0;
+      const L = Math.hypot(dx, dz);
+      if (L < 0.5) return;
+      const ang = Math.atan2(dz, dx);
+      const mat = U.pixMat('hoarding', () => U.hoardingTex());
+      const n = Math.max(1, Math.round(L / 6));
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const cx = x0 + dx * t, cz = z0 + dz * t;
+        const m = new THREE.Mesh(U.unitBox(), mat);
+        m.scale.set(L / n + 0.05, H, 0.2);
+        m.position.set(cx, H / 2, cz);
+        m.rotation.y = -ang;
+        this.scene.add(m); this.rayMeshes.push(m);
+        this.obb(cx, cz, L / n, 0.2, H, -ang);
+      }
+    }
+
+    /* ---- 안양1번가 아치 ---- */
+    arch(x, z, ry, text) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z); g.rotation.y = ry || 0;
+      this.scene.add(g);
+      const put = (w, h, d, px, py, pz, mat) => {
+        const m = new THREE.Mesh(U.unitBox(), mat);
+        m.scale.set(w, h, d); m.position.set(px, py, pz);
+        g.add(m); this.rayMeshes.push(m); return m;
+      };
+      const steel = U.flat(0x3c4750);
+      put(0.6, 6.6, 0.6, -5.2, 3.3, 0, steel);
+      put(0.6, 6.6, 0.6, 5.2, 3.3, 0, steel);
+      put(11.8, 0.5, 0.7, 0, 6.7, 0, steel);
+      const mat = U.signMat(text, { bg: '#1d4f92', fg: '#ffffff', w: 1024, h: 96, scale: 0.9 });
+      const a = new THREE.Mesh(U.planeGeo(), mat);
+      a.scale.set(10.6, 1.15, 1); a.position.set(0, 5.6, -0.36);
+      g.add(a); this.rayMeshes.push(a);
+      const b2 = new THREE.Mesh(U.planeGeo(), mat);
+      b2.scale.set(10.6, 1.15, 1); b2.position.set(0, 5.6, 0.36); b2.rotation.y = Math.PI;
+      g.add(b2); this.rayMeshes.push(b2);
+      this.obb(x, z, 0.8, 0.8, 6.6, ry);
+      const [px2, pz2] = this.lp(x, z, ry, 5.2, 0);
+      const [px3, pz3] = this.lp(x, z, ry, -5.2, 0);
+      this.obb(px2, pz2, 0.8, 0.8, 6.6, ry);
+      this.obb(px3, pz3, 0.8, 0.8, 6.6, ry);
+      return g;
+    }
+
+    /* ---- 상가 세로 간판 ---- */
+    shopSign(x, y, z, text, o, ry) {
+      return this.panel(1.05, 3.0, x, y, z, U.signMat(text, Object.assign({ vert: true }, o || {})), ry || 0);
     }
 
     /* ============================================================
@@ -1164,7 +1519,7 @@
       const pos = new Float32Array(N * 3);
       const spd = new Float32Array(N);
       const pha = new Float32Array(N);
-      const R = this.mapId === 'anyang1st' ? 72 : 56;
+      const R = this.mapId === 'anyang1st' ? 96 : 56;
       for (let i = 0; i < N; i++) {
         pos[i * 3] = U.rand(-R, R);
         pos[i * 3 + 1] = U.rand(0, 26);

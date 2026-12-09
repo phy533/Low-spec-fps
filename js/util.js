@@ -287,6 +287,70 @@ window.LSF = window.LSF || {};
       gr.addColorStop(.62, '#2b3d47'); gr.addColorStop(1, '#151f26');
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
     }),
+    /* ---- 안양역 랜드마크용 (카카오 로드뷰 참고) ---- */
+    /* 역 유리 커튼월 — 흰 창틀 격자 + 하늘 반사 */
+    stationGlass: () => canvasTex('stationGlass', 512, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, s, s);
+      gr.addColorStop(0, '#6ea3c2'); gr.addColorStop(.42, '#3f7093');
+      gr.addColorStop(.52, '#5f9cbc'); gr.addColorStop(1, '#24455c');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      const cw = s / 8, ch = s / 6;
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 6; j++) {
+        const x = i * cw, y = j * ch;
+        g.fillStyle = 'rgba(' + (150 + Math.random() * 70 | 0) + ',' + (200 + Math.random() * 45 | 0) + ',' + (228 + Math.random() * 27 | 0) + ',' + (0.04 + Math.random() * 0.14).toFixed(2) + ')';
+        g.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+        g.fillStyle = 'rgba(255,255,255,.09)'; g.fillRect(x + 2, y + 2, cw - 4, 3);
+      }
+      g.strokeStyle = 'rgba(233,241,247,.9)'; g.lineWidth = 4;
+      for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * cw, 0); g.lineTo(i * cw, s); g.stroke(); }
+      for (let j = 0; j <= 6; j++) { g.beginPath(); g.moveTo(0, j * ch); g.lineTo(s, j * ch); g.stroke(); }
+      g.fillStyle = 'rgba(255,255,255,.12)';
+      g.beginPath(); g.moveTo(0, s * .72); g.lineTo(s * .54, 0); g.lineTo(s * .72, 0); g.lineTo(0, s * .92); g.fill();
+    }),
+    /* 역 앞 낡은 목재 슬랫 벽 (곳곳에 이끼) */
+    slatWall: () => canvasTex('slatWall', 256, (g, s) => {
+      base(g, s, '#9aa0a0'); noise(g, s, 18, false);
+      g.fillStyle = 'rgba(122,126,122,.55)'; g.fillRect(0, s * .74, s, s * .26);
+      for (let x = 0; x < s; x += 8) {
+        const d = 40 + (Math.random() * 60 | 0);
+        g.fillStyle = 'rgba(' + (95 + d * .4 | 0) + ',' + (88 + d * .35 | 0) + ',' + (72 + d * .3 | 0) + ',.88)';
+        g.fillRect(x, 0, 6, s * .8);
+        g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(x, 0, 1.5, s * .8);
+      }
+      g.globalAlpha = .5;
+      for (let i = 0; i < 44; i++) {
+        g.fillStyle = 'rgba(' + (70 + Math.random() * 50 | 0) + ',' + (105 + Math.random() * 60 | 0) + ',' + (40 + Math.random() * 40 | 0) + ',.5)';
+        g.fillRect(Math.random() * s, 0, 2 + Math.random() * 7, s * (.15 + Math.random() * .6));
+      }
+      g.globalAlpha = 1;
+      g.fillStyle = 'rgba(178,184,180,.85)';
+      for (let y = 0; y < s * .8; y += s * .26) g.fillRect(0, y, s, 6);
+      g.fillStyle = 'rgba(60,62,58,.35)'; g.fillRect(0, s * .79, s, 4);
+    }),
+    /* 엔터식스 — 어두운 화강암 + 짙은 유리 */
+    stoneDark: () => canvasTex('stoneDark', 256, (g, s) => {
+      base(g, s, '#43474b'); noise(g, s, 22, true);
+      g.strokeStyle = 'rgba(24,26,28,.5)'; g.lineWidth = 2;
+      for (let y = 0, r = 0; y < s; y += 32, r++) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke();
+        for (let x = (r % 2) * 32; x < s; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); }
+      }
+      g.fillStyle = 'rgba(206,214,220,.05)';
+      for (let i = 0; i < 12; i++) g.fillRect(0, Math.random() * s, s, 2 + Math.random() * 3);
+    }),
+    towerGlass: () => canvasTex('towerGlass', 256, (g, s) => {
+      const gr = g.createLinearGradient(0, 0, s * .6, s);
+      gr.addColorStop(0, '#38525f'); gr.addColorStop(.5, '#22333c'); gr.addColorStop(1, '#16232a');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      const cw = s / 4, ch = s / 8;
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) {
+        g.fillStyle = 'rgba(' + (140 + Math.random() * 60 | 0) + ',' + (180 + Math.random() * 50 | 0) + ',' + (200 + Math.random() * 40 | 0) + ',' + (0.03 + Math.random() * 0.10).toFixed(2) + ')';
+        g.fillRect(i * cw + 2, j * ch + 2, cw - 4, ch - 4);
+      }
+      g.strokeStyle = 'rgba(190,202,210,.5)'; g.lineWidth = 2.5;
+      for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * cw, 0); g.lineTo(i * cw, s); g.stroke(); }
+      for (let j = 0; j <= 8; j++) { g.beginPath(); g.moveTo(0, j * ch); g.lineTo(s, j * ch); g.stroke(); }
+    }),
     dot: () => canvasTex('dot', 64, (g, s) => {
       const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
       gr.addColorStop(0, 'rgba(255,80,60,1)');
@@ -448,6 +512,216 @@ window.LSF = window.LSF || {};
     if (U.matCache[key]) return U.matCache[key];
     U.matCache[key] = new THREE.MeshBasicMaterial({ color: hex });
     return U.matCache[key];
+  };
+
+  /* ---------- 공유 지오메트리 (저사양: 상자·판은 1개를 늘려 쓴다) ---------- */
+  U.unitBox = function () {
+    if (!U._unitBox) {
+      U._unitBox = new THREE.BoxGeometry(1, 1, 1);
+      U._unitBox.userData.shared = true;
+    }
+    return U._unitBox;
+  };
+  U.planeGeo = function () {
+    if (!U._planeGeo) {
+      U._planeGeo = new THREE.PlaneGeometry(1, 1);
+      U._planeGeo.userData.shared = true;
+    }
+    return U._planeGeo;
+  };
+
+  /* ---------- 한글 간판 텍스처 ---------- */
+  const KFONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","NanumGothic",sans-serif';
+  function pixTex(key, W, H, draw) {
+    const k = 'px:' + key;
+    if (texCache[k]) return texCache[k];
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    draw(c.getContext('2d'), W, H);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 2;
+    texCache[k] = t;
+    return t;
+  }
+  U.pixTex = pixTex;
+
+  /* 글자 한 줄/세로쓰기 간판 — 같은 글자는 한 번만 만든다 */
+  U.signTex = function (text, o) {
+    o = o || {};
+    const key = 'tx:' + text + '|' + (o.sub || '') + '|' + (o.bg || '#14161a') + '|' +
+      (o.fg || '#fff') + '|' + (o.vert ? 1 : 0) + '|' + (o.accent || '') + '|' + (o.scale || 1);
+    if (texCache[key]) return texCache[key];
+    const vertical = !!o.vert;
+    const W = vertical ? 128 : (o.w || 512);
+    const H = vertical ? 512 : (o.h || 128);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = o.bg || '#14161a'; g.fillRect(0, 0, W, H);
+    if (o.accent) { g.fillStyle = o.accent; g.fillRect(0, 0, W, Math.max(5, H * 0.08)); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = o.fg || '#ffffff';
+    if (vertical) {
+      const chars = Array.from(text);
+      const rows = chars.length + (o.sub ? 1.3 : 0.3);
+      const cell = H / rows;
+      const fs = Math.min(W * 0.74, cell * 0.84) * (o.scale || 1);
+      g.font = 'bold ' + Math.max(10, fs).toFixed(0) + 'px ' + KFONT;
+      chars.forEach((ch, i) => g.fillText(ch, W / 2, cell * (i + 0.6)));
+      if (o.sub) {
+        g.font = 'bold ' + Math.max(8, fs * 0.42).toFixed(0) + 'px ' + KFONT;
+        g.fillText(o.sub, W / 2, cell * (chars.length + 0.8));
+      }
+    } else {
+      let fs = H * 0.56 * (o.scale || 1);
+      g.font = 'bold ' + fs.toFixed(0) + 'px ' + KFONT;
+      while (fs > 8 && g.measureText(text).width > W * 0.9) {
+        fs *= 0.92;
+        g.font = 'bold ' + fs.toFixed(0) + 'px ' + KFONT;
+      }
+      g.fillText(text, W / 2, o.sub ? H * 0.42 : H * 0.52);
+      if (o.sub) {
+        g.font = 'bold ' + Math.max(8, fs * 0.44).toFixed(0) + 'px ' + KFONT;
+        g.fillStyle = o.subFg || 'rgba(255,255,255,.82)';
+        g.fillText(o.sub, W / 2, H * 0.78);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 2;
+    texCache[key] = t;
+    return t;
+  };
+  /* 간판 재질 — 불 켜진 간판처럼 밝게 (MeshBasic) */
+  U.signMat = function (text, o) {
+    o = o || {};
+    const key = 'sign|' + text + '|' + JSON.stringify(o);
+    if (U.matCache[key]) return U.matCache[key];
+    U.matCache[key] = new THREE.MeshBasicMaterial({
+      map: U.signTex(text, o), transparent: !!o.transparent,
+      alphaTest: o.transparent ? 0.35 : 0, toneMapped: false
+    });
+    return U.matCache[key];
+  };
+  /* 픽셀 텍스처 재질 (버스 도색·공사 가림막 등) */
+  U.pixMat = function (texKey, alloc) {
+    const key = 'pix|' + texKey;
+    if (U.matCache[key]) return U.matCache[key];
+    U.matCache[key] = new THREE.MeshLambertMaterial({ map: alloc(), color: 0xffffff });
+    return U.matCache[key];
+  };
+
+  /* ---- 버스 측면 도색 (경기도 적색·시내 파랑·시외 보라) ---- */
+  U.busTex = function (kind) {
+    return pixTex('bus:' + kind, 512, 128, (g, W, H) => {
+      const P = {
+        red333: { body: '#f6f7f9', band: '#c8332f', num: '333', name: '경기고속', sub: '안양역' },
+        gyeonggi: { body: '#f8f3f5', band: '#d34a63', num: '9700', name: '경기도 GYEONGGIDO', sub: 'G BUS' },
+        blue2: { body: '#eef4fa', band: '#1f57a8', num: '2', name: '안양시내버스', sub: '범계 · 안양역' },
+        purple: { body: '#7d6a96', band: '#4b3a66', num: '5188', name: '한양고속', sub: '시외버스' }
+      }[kind] || { body: '#f6f7f9', band: '#c8332f', num: '333', name: '', sub: '' };
+      g.fillStyle = P.body; g.fillRect(0, 0, W, H);
+      g.fillStyle = P.band; g.fillRect(0, H * 0.72, W, H * 0.28);
+      g.fillRect(0, H * 0.05, W, H * 0.06);
+      for (let i = 0; i < 7; i++) {
+        const x = 18 + i * 70;
+        g.fillStyle = '#1b2730'; g.fillRect(x, H * 0.17, 64, H * 0.44);
+        g.fillStyle = 'rgba(150,190,215,.13)'; g.fillRect(x + 3, H * 0.19, 58, H * 0.16);
+      }
+      g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, H * 0.63, W, 3);
+      /* 뒷문 */
+      g.fillStyle = 'rgba(20,28,34,.85)'; g.fillRect(W * 0.72, H * 0.17, 26, H * 0.55);
+      /* 노선 번호 */
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = kind === 'blue2' ? '#ffd75e' : '#ffffff';
+      g.font = 'bold ' + (kind === 'blue2' ? 52 : 44) + 'px ' + KFONT;
+      g.fillText(P.num, W * 0.18, H * 0.87);
+      g.fillStyle = 'rgba(255,255,255,.92)';
+      g.font = 'bold 20px ' + KFONT;
+      g.textAlign = 'left';
+      g.fillText(P.name, W * 0.34, H * 0.87);
+      g.fillStyle = 'rgba(255,255,255,.7)'; g.font = 'bold 15px ' + KFONT;
+      g.fillText(P.sub, W * 0.34, H * 0.96);
+    });
+  };
+
+  /* ---- 자전거 거치대 줄 (투명 배경 실루엣) ---- */
+  U.bikeTex = function () {
+    return pixTex('bikeRow', 512, 128, (g, W, H) => {
+      g.clearRect(0, 0, W, H);
+      for (let i = 0; i < 11; i++) {
+        const x = 24 + i * 45, y = H * 0.66;
+        g.strokeStyle = i % 3 === 0 ? 'rgba(38,44,50,.95)' : 'rgba(26,30,34,.92)';
+        g.lineWidth = 3.4;
+        g.beginPath(); g.arc(x - 13, y, 12, 0, 7); g.stroke();
+        g.beginPath(); g.arc(x + 14, y, 12, 0, 7); g.stroke();
+        g.beginPath(); g.moveTo(x - 13, y); g.lineTo(x - 2, y - 17); g.lineTo(x + 7, y - 17); g.lineTo(x + 14, y); g.stroke();
+        g.beginPath(); g.moveTo(x - 2, y - 17); g.lineTo(x + 3, y); g.stroke();
+        g.beginPath(); g.moveTo(x + 7, y - 17); g.lineTo(x + 2, y - 26); g.stroke();
+        g.beginPath(); g.moveTo(x - 7, y - 19); g.lineTo(x + 1, y - 19); g.stroke();
+      }
+    });
+  };
+
+  /* ---- 공사 가림막 · 정류장 광고판 ---- */
+  U.hoardingTex = function () {
+    return pixTex('hoarding', 512, 128, (g, W, H) => {
+      g.fillStyle = '#f4f8fb'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#1d4f92'; g.fillRect(0, 0, W, 16);
+      g.fillStyle = '#dfe8f1';
+      for (let x = 0; x < W; x += 128) g.fillRect(x, 16, 3, H - 16);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#1d4f92'; g.font = 'bold 30px ' + KFONT;
+      g.fillText('안양역 푸르지오 더샵 신축공사', W * 0.5, H * 0.42);
+      g.fillStyle = '#c8332f'; g.font = 'bold 20px ' + KFONT;
+      g.fillText('공사중 · 안전제일 · 출입금지', W * 0.5, H * 0.72);
+    });
+  };
+  U.busAdTex = function () {
+    return pixTex('busAd', 128, 128, (g, W, H) => {
+      const gr = g.createLinearGradient(0, 0, W, H);
+      gr.addColorStop(0, '#ffd35c'); gr.addColorStop(1, '#f08a3c');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#20303a'; g.font = 'bold 26px ' + KFONT;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('버스', W / 2, H * 0.28);
+      g.fillText('노선', W / 2, H * 0.5);
+      g.fillStyle = '#fff8e6'; g.font = 'bold 15px ' + KFONT;
+      g.fillText('09145', W / 2, H * 0.72);
+      g.fillStyle = '#1d4f92'; g.fillRect(0, H * 0.86, W, H * 0.14);
+    });
+  };
+
+  /* ---- 롯데하이마트 현수막 (엔터식스 타워) ---- */
+  U.himartTex = function () {
+    return pixTex('himart', 384, 512, (g, W, H) => {
+      g.fillStyle = '#d6246e'; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, 0, W, H * 0.06);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 40px ' + KFONT;
+      g.fillText('가전이 쉬워지는 곳', W / 2, H * 0.2);
+      g.font = 'bold 76px ' + KFONT;
+      g.fillText('롯데하이마트', W / 2, H * 0.42);
+      g.font = 'bold 26px ' + KFONT;
+      g.fillText('엔터식스 안양역점 6F', W / 2, H * 0.58);
+      /* 로고 원 */
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(W / 2, H * 0.78, 46, 0, 7); g.fill();
+      g.fillStyle = '#d6246e'; g.font = 'bold 44px ' + KFONT;
+      g.fillText('L', W / 2, H * 0.78 + 2);
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.font = 'bold 20px ' + KFONT;
+      g.fillText('LOTTE Hi-MART', W / 2, H * 0.92);
+    });
+  };
+
+  /* 공유 바퀴 지오메트리 */
+  U.wheelGeo = function () {
+    if (!U._wheelGeo) {
+      U._wheelGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.34, 10);
+      U._wheelGeo.userData.shared = true;
+    }
+    return U._wheelGeo;
   };
 
   /* ---------- 🛢️ 파란 강철 드럼통 (공유 지오메트리 1개) ----------

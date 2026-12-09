@@ -3656,7 +3656,7 @@
       const t = performance.now() * 0.00018;
       const r = mc.r;
       this.camera.position.set(mc.tx + Math.sin(t) * r, mc.y + Math.sin(t * 2.3) * 1.4, mc.tz + 8 + Math.cos(t) * r);
-      this.camera.lookAt(mc.tx, 2.2, mc.tz);
+      this.camera.lookAt(mc.tx, mc.ty !== undefined ? mc.ty : 2.2, mc.tz);
       this.world.updateSnow(dt, this.camera.position.x, this.camera.position.z);
       this.vm.update(dt, 0, 0, 0);
       this.camera.fov = 60; this.camera.updateProjectionMatrix();
