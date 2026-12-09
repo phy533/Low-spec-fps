@@ -273,7 +273,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   text-shadow:0 2px 18px rgba(255,194,71,.5),0 2px 8px rgba(0,0,0,.9)}
 .hud-top{position:absolute;top:calc(8px + var(--safeT));left:calc(12px + var(--safeL));right:calc(12px + var(--safeR));
   display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.hud-left{width:176px}
+.hud-left{width:172px;display:flex;flex-direction:column;align-items:stretch;gap:5px}
 .bar-wrap{background:rgba(8,10,13,.55);border:1px solid rgba(255,255,255,.09);padding:5px 7px;display:flex;flex-direction:column;gap:4px}
 .bar-row{display:flex;align-items:center;gap:6px;font-size:10px;line-height:1}
 .bar-row .b-lbl{color:var(--dim);flex-shrink:0;letter-spacing:.04em}
@@ -284,7 +284,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .bar i.crit{background:linear-gradient(90deg,#ff3b3b,#ff6b6b)}
 #stamFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#0ea5e9,#38bdf8);transition:width .08s}
 #stamFill.low{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
-.chips{display:flex;gap:6px;margin-top:6px}
+.chips{display:flex;gap:6px;margin-top:0}
+.chips.hidden{display:none}
 .chip{font-size:9px;letter-spacing:.08em;color:var(--dim);border:1px solid rgba(255,255,255,.12);padding:2px 6px;background:rgba(0,0,0,.35)}
 .chip.net{color:var(--blue);border-color:rgba(95,200,255,.35)}
 .hud-mid{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;justify-content:center;gap:10px}
@@ -333,17 +334,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   font-family:var(--mono);font-size:13px;color:var(--amber);opacity:0;transition:opacity .25s}
 #killmark.on{opacity:1}
 
-/* 탄약 표시 — 왼쪽 위 체력·기력·칩 아래에 겹치지 않게 내려 놓는다 */
-#ammoBox{position:absolute;left:calc(12px + var(--safeL));top:calc(76px + var(--safeT));min-width:176px;text-align:left;
-  background:rgba(7,9,12,.78);border:1px solid rgba(255,255,255,.09);
-  padding:4px 10px 5px;backdrop-filter:blur(2px)}
-#ammoBox .wname{font-size:9px;letter-spacing:.14em;color:#b9c4cf;text-shadow:0 1px 2px #000}
+/* 탄약 표시 — 체력·기력 박스 바로 아래에 밀착 (조금 작게, 숫자는 읽기 좋게) */
+#ammoBox{position:relative;left:auto;top:auto;width:100%;min-width:0;text-align:left;
+  background:rgba(7,9,12,.66);border:1px solid rgba(255,255,255,.09);border-radius:3px;
+  padding:3px 8px 4px;backdrop-filter:blur(2px)}
+#ammoBox .wname{font-size:8.5px;letter-spacing:.12em;color:#b9c4cf;text-shadow:0 1px 2px #000}
 #ammoBox .wname em{font-style:normal;color:var(--dim2)}
-#ammoBox .ammo{display:flex;align-items:baseline;justify-content:flex-start;gap:3px;line-height:1;margin-top:2px}
-#ammoBox .ammo b{font-size:21px;color:#fff;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.9)}
-#ammoBox .ammo span{font-size:11px;color:var(--dim)}
+#ammoBox .ammo{display:flex;align-items:baseline;justify-content:flex-start;gap:3px;line-height:1;margin-top:1px}
+#ammoBox .ammo b{font-size:19px;color:#fff;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.9)}
+#ammoBox .ammo span{font-size:10px;color:var(--dim)}
 #ammoBox.low .ammo b{color:var(--red)}
-#ammoBox .wsub{font-size:9px;color:var(--dim2);letter-spacing:.06em;margin-top:3px}
+#ammoBox .wsub{font-size:8.5px;color:var(--dim2);letter-spacing:.05em;margin-top:2px}
 #ammoBox.reloading .wsub{color:var(--amber)}
 
 #dmgdir{position:absolute;inset:0;pointer-events:none}

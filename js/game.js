@@ -108,7 +108,7 @@
       this.sandboxWaves = false;
       this.feedTimers = [];
       this.devUnlocked = localStorage.getItem('lsfps_dev') === '1' || new URLSearchParams(location.search).get('dev') === '5968';
-      this.devOpts = { god: true, infAmmo: true, infStam: false, freezeAi: false };
+      this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false };
       this._devTapN = 0; this._devTapT = 0;
       this.enemySeq = 1;
       this.score = 0;
@@ -1942,6 +1942,19 @@
     /* ============================================================
        MATCH
        ============================================================ */
+    /* ============================================================
+       개발 치트 — 샌드박스 안에서만. 일반 게임엔 절대 새어 나가지 않는다
+       ============================================================ */
+    devOn(key) { return this.mode === 'sandbox' && !!this.devOpts[key]; }
+    resetDevOpts() {
+      this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false };
+      this.freezeAI = false;
+      this.sandboxWaves = false;
+      const bar = $('devBar');
+      if (bar) { bar.classList.add('hidden'); bar.classList.remove('open'); }
+      this.syncDevUI();
+    }
+
     startSandbox() {
       this.audio.init();
       this.mode = 'sandbox';
@@ -1998,6 +2011,7 @@
     }
 
     execDevCmd(raw) {
+      if (this.mode !== 'sandbox') { this.toast('명령어는 개발 샌드박스에서만 쓸 수 있어'); return; }
       const parts = raw.replace(/^\//, '').trim().split(/\s+/);
       const cmd = (parts[0] || '').toLowerCase();
       const arg = Number(parts[1]);
@@ -2055,9 +2069,7 @@
       this.mode = 'solo';
       this.netRole = null;
       this.myId = 'H';
-      this.freezeAI = false;
-      $('devBar').classList.add('hidden');
-      $('devBar').classList.remove('open');
+      this.resetDevOpts();
       this.players.clear();
       this.players.set('H', { name: this.P.name, hp: 100, kills: 0, deaths: 0, dead: false });
       this.beginMatch(true);
@@ -2065,6 +2077,8 @@
 
     beginMatch(authority) {
       this.isAuthority = authority;
+      /* 샌드박스가 아닌 모든 판(싱글·협동·데스매치)에서는 개발 치트를 끈다 */
+      if (this.mode !== 'sandbox') this.resetDevOpts();
       if (!this.world || this.world.mapId !== this.mapId) this.loadMap(this.mapId, false);
       this.profile.gamesPlayed++;
       this.saveSettings();
@@ -2101,10 +2115,14 @@
       $('respawn').classList.add('hidden');
       $('matchBox').classList.toggle('hidden', this.mode !== 'dm');
       $('waveBox').classList.toggle('hidden', this.mode === 'dm');
-      $('netChip').textContent = this.mode === 'solo' ? '싱글'
-        : this.mode === 'sandbox' ? 'DEV'
+      /* 모드 칩 — 싱글일 때는 '싱글' 표시 없이 숨겨서 탄약 박스가 체력 바에 밀착 */
+      const chips = $('hudChips');
+      if (chips) chips.classList.toggle('hidden', this.mode === 'solo');
+      if ($('netChip')) {
+        $('netChip').textContent = this.mode === 'sandbox' ? 'DEV'
           : (this.netRole === 'host' ? 'HOST' : 'GUEST');
-      $('nickChip').textContent = this.P.name;
+      }
+      if ($('nickChip')) $('nickChip').textContent = this.P.name;
       $('muteBtn').textContent = this.settings.sound ? '🔊' : '🔇';
       if ($('scoreNum')) $('scoreNum').textContent = '0';
       $('feed').innerHTML = '';
@@ -2175,6 +2193,7 @@
       this.net.close();
       this.netRole = null;
       this.mode = 'solo';
+      this.resetDevOpts();
       if (this.lobbyMode === 'sandbox') this.lobbyMode = 'solo';
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
       this.enterLobby();
@@ -2922,7 +2941,7 @@
         if ($('btnSprint')) $('btnSprint').classList.remove('on');
       }
       if (wantSprint) {
-        if (!(this.mode === 'sandbox' && this.devOpts.infStam)) {
+        if (!this.devOn('infStam')) {
           P.stamina = Math.max(0, P.stamina - 10 * dt);
         }
         this.stamDelay = 1.8;
@@ -2945,7 +2964,10 @@
       /* speed */
       const walkFatigue = P.stamina < 40 ? ((40 - P.stamina) / 40) * 0.75 : 0;
       let speed = 4.7 - walkFatigue;
-      if (wantSprint) speed = 4.9 + (P.stamina / 100) * 2.8;
+      /* 기력이 남아 있을수록 달리기가 빨라진다 — 무한 기력(개발)은 기력이
+         마르지 않게만 해 주고, 속도 보너스는 주지 않는다(기본 달리기 속도) */
+      const stamSpeed = this.devOn('infStam') ? 0 : P.stamina;
+      if (wantSprint) speed = 4.9 + (stamSpeed / 100) * 2.8;
       if (P.ads) speed = 2.9 - walkFatigue * 0.4;
       if (P.crouch) speed = 2.2 - walkFatigue * 0.3;
       if (P.prone) speed = 1.15 - walkFatigue * 0.2;
@@ -3221,7 +3243,7 @@
         if (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox' || P.reserve > 0) this.reload();
         return;
       }
-      if (!(this.mode === 'sandbox' && this.devOpts.infAmmo)) P.ammo--;
+      if (!this.devOn('infAmmo')) P.ammo--;
       if (P.sprint) {
         P.sprint = false;
         if ($('btnSprint')) $('btnSprint').classList.remove('on');
@@ -3235,7 +3257,7 @@
       $('ammoBox').classList.toggle('low', P.ammo <= 6);
 
       /* stamina drain + fatigue recoil & spread */
-      if (!(this.mode === 'sandbox' && this.devOpts.infStam)) {
+      if (!this.devOn('infStam')) {
         P.stamina = Math.max(0, P.stamina - 1.3);
       }
       this.stamDelay = 1.6;
@@ -3353,7 +3375,7 @@
     }
 
     updateAmmo() {
-      if (this.mode === 'sandbox' && this.devOpts.infAmmo) {
+      if (this.devOn('infAmmo')) {
         $('ammoNum').textContent = '∞';
         $('ammoRes').textContent = '/∞';
         $('ammoBox').classList.remove('low');
@@ -3368,7 +3390,7 @@
        ENEMY AI
        ============================================================ */
     updateEnemies(dt) {
-      if (this.freezeAI) return;
+      if (this.devOn('freezeAi')) return;
       if (!this.isAuthority) {
         /* clients: smooth received positions */
         for (const e of this.enemies.values()) {
@@ -4115,7 +4137,7 @@
 
     hurtLocal(dmg, fromPos) {
       if (this.P.dead) return;
-      if (this.mode === 'sandbox' && this.devOpts.god) return;
+      if (this.devOn('god')) return;
       this.P.hp = Math.max(0, this.P.hp - dmg);
       this.audio.hurt();
       const base = this.hurtBase();

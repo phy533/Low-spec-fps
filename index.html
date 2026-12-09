@@ -37,9 +37,14 @@
           <div class="bar-row"><span class="b-lbl">체력</span><div class="bar"><i id="hpFill"></i></div><b id="hpNum">100</b></div>
           <div class="bar-row"><span class="b-lbl">기력</span><div class="bar"><i id="stamFill"></i></div><b id="stamNum">100</b></div>
         </div>
-        <div class="chips">
+        <div class="chips hidden" id="hudChips">
           <span class="chip hidden" id="nickChip">플레이어</span>
           <span class="chip net" id="netChip">싱글</span>
+        </div>
+        <div id="ammoBox">
+          <div class="wname">M4A1 <em>· 연사</em></div>
+          <div class="ammo"><b id="ammoNum">30</b><span id="ammoRes">/120</span></div>
+          <div class="wsub" id="ammoLab">5.56×45mm · 장전됨</div>
         </div>
       </div>
 
@@ -66,12 +71,6 @@
     <div id="cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
     <div id="hitmark"><i></i><i></i><i></i><i></i></div>
     <div id="killmark">+1</div>
-
-    <div id="ammoBox">
-      <div class="wname">M4A1 <em>· 연사</em></div>
-      <div class="ammo"><b id="ammoNum">30</b><span id="ammoRes">/120</span></div>
-      <div class="wsub" id="ammoLab">5.56×45mm · 장전됨</div>
-    </div>
 
     <div id="dmgdir"></div>
     <div id="respawn" class="hidden"><b>사망</b><span id="respawnT">3.0</span><small>재배치까지</small></div>
@@ -243,6 +242,7 @@
             <li>🎒 인벤토리 · 🎄 출석 · ⚙ 설정 · 📋 업데이트 로그 · 🪙 코인을 <b>로비 한 화면</b>으로 옮겨 모음</li>
             <li>로비에서 <b>모드</b>(싱글 웨이브 / 협동 / 데스매치)와 <b>맵 사진 카드</b>를 고르고 [▶ 게임 시작]으로 바로 출전</li>
             <li>로비에서 <b>방 만들기 · 4자리 코드 참가 · 초대 링크 복사</b> — 방에 모인 친구들은 로비에서 내 캐릭터 옆에 <b>닉네임과 함께 3D로 나란히</b> 서</li>
+            <li>게임 중 왼쪽 위 HUD 정리 — <b>모드 표시(싱글)를 없애고</b> 탄약 박스를 체력·기력 박스 <b>바로 밑에 밀착</b>시켜 조금 작게 다듬음 (숫자는 그대로 읽기 쉽게)</li>
             <li>게임이 끝나면 <b>로비로</b> 돌아와 바로 다음 판을 준비 (일시정지 · 결과 화면)</li>
           </ul>
         </div>
