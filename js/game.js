@@ -1069,6 +1069,8 @@
       if (this.mode !== 'sandbox') { this.toast('샌드박스에서만 쓸 수 있어'); return; }
       this.sandboxWaves = !this.sandboxWaves;
       if (this.sandboxWaves) {
+        /* 데브에서 소환해 둔 적이 웨이브에 섞이지 않게 먼저 정리한다 */
+        this.clearEnemies();
         this.waveQueue = [];
         this.waveBreak = 0;
         this.startWave(Math.max(1, this.wave + 1));
