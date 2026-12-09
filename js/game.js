@@ -1492,6 +1492,12 @@
 
       window.addEventListener('keydown', (e) => {
         unlock();
+        /* 아이디·비밀번호·우편 같은 입력칸에서는 게임 단축키가 글자를 먹지 않게 */
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
+          if (e.code === 'Escape' && t.blur) t.blur();
+          return;
+        }
         this.keys[e.code] = true;
         if (e.code === 'Escape') {
           if (this.state === 'playing') this.pause();
