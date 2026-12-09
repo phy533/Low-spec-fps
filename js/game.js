@@ -114,7 +114,9 @@
       this.decals = [];       // 벽·바닥 탄흔
       this.sandboxWaves = false;
       this.feedTimers = [];
-      this.devUnlocked = localStorage.getItem('lsfps_dev') === '1' || new URLSearchParams(location.search).get('dev') === '5968';
+      /* 🔒 예전 개발자 모드 잠금 해제는 전부 무효 — 새 키(lsfps_dev_v2)로만 열린다 */
+      try { localStorage.removeItem('lsfps_dev'); } catch (e) {}
+      this.devUnlocked = localStorage.getItem('lsfps_dev_v2') === '1' || new URLSearchParams(location.search).get('dev') === '141901';
       this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false, fly: false };
       this._devTapN = 0; this._devTapT = 0;
       this.enemySeq = 1;
@@ -261,9 +263,10 @@
       const submitDevPin = () => {
         const inp = $('devPinInput');
         if (!inp) return;
-        if (inp.value.trim() === '5968') {
+        if (inp.value.trim() === '141901') {
           this.devUnlocked = true;
-          localStorage.setItem('lsfps_dev', '1');
+          try { localStorage.removeItem('lsfps_dev'); } catch (e) {}
+          localStorage.setItem('lsfps_dev_v2', '1');
           this.audio.kill();
           closeDevPin();
           openDevModeSelect();
@@ -954,7 +957,42 @@
     }
 
     /* ---------- 📤 관리자 우편 발송 (개발자 모드 전용 — DEV 메뉴에만 보인다) ---------- */
+    devMailPin() {
+      try { return localStorage.getItem('lsfps_dev_mail_pin') || ''; } catch (e) { return ''; }
+    }
     openDevMail() {
+      if (!this.devUnlocked) return;
+      /* 이 기기에서 아직 비번을 안 넣었으면 처음 한 번만 물어본다 */
+      if (!this.devMailPin()) {
+        const m = $('devMailPinModal'), inp = $('devMailPinInput');
+        if (m && inp) {
+          inp.value = '';
+          inp.placeholder = '••••';
+          m.classList.add('on');
+          setTimeout(() => inp.focus(), 60);
+          return;
+        }
+      }
+      this.openDevMailForm();
+    }
+    closeDevMailPin() {
+      const m = $('devMailPinModal');
+      if (m) m.classList.remove('on');
+    }
+    submitDevMailPin() {
+      const inp = $('devMailPinInput');
+      if (!inp) return;
+      if (inp.value.trim() === '141901') {
+        try { localStorage.setItem('lsfps_dev_mail_pin', '141901'); } catch (e) {}
+        this.closeDevMailPin();
+        this.audio.kill();
+        this.openDevMailForm();
+      } else {
+        inp.value = '';
+        inp.placeholder = '틀림';
+      }
+    }
+    openDevMailForm() {
       if (!this.devUnlocked) return;
       const msg = $('devMailMsg');
       if (msg) {
@@ -971,16 +1009,24 @@
       const body = String(($('devMailBody') && $('devMailBody').value) || '').trim();
       const coins = Math.max(0, Math.floor(Number(($('devMailCoins') && $('devMailCoins').value) || 0)));
       const skin = ($('devMailSkin') && $('devMailSkin').checked) ? 'xmas' : '';
+      const pin = this.devMailPin();
       const msg = $('devMailMsg'), btn = $('devMailSend');
       const setMsg = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
+      if (!pin) { setMsg('비번이 필요해 — 닫고 [📤 우편 발송]을 다시 눌러 줘', 'err'); return; }
       if (!title) { setMsg('제목을 넣어 줘', 'err'); return; }
       this._devMailBusy = true;
       if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
       setMsg('보내는 중…');
-      LSF.DB.adminSendMail('5968', to, title, body, coins, skin).then((res) => {
+      LSF.DB.adminSendMail(pin, to, title, body, coins, skin).then((res) => {
         this._devMailBusy = false;
         if (btn) { btn.disabled = false; btn.textContent = '보내기'; }
-        if (!res || !res.ok) { setMsg((res && res.error) || '보내지 못했어', 'err'); return; }
+        if (!res || !res.ok) {
+          const err = (res && res.error) || '보내지 못했어';
+          /* 서버가 비번을 거절하면 저장된 비번을 지워서 다음에 다시 물어보게 */
+          if (/pin/i.test(err)) { try { localStorage.removeItem('lsfps_dev_mail_pin'); } catch (e) {} }
+          setMsg(err, 'err');
+          return;
+        }
         setMsg((res.target ? '@' + res.target + '에게' : '전체에게') + ' 우편을 보냈어!' + (res.warning ? ' · ' + res.warning : ''), res.warning ? 'err' : 'ok');
         this.toast('📤 우편 발송 완료' + (res.target ? ' → @' + res.target : ' (전체)'), 2600);
         this.audio.ui();
@@ -1045,6 +1091,10 @@
       go('btnDevMail', () => this.openDevMail());
       go('devMailX', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
       go('devMailSend', () => this.sendDevMail());
+      go('devMailPinOk', () => this.submitDevMailPin());
+      go('devMailPinCancel', () => { this.closeDevMailPin(); this.audio.ui(); });
+      go('devMailPinX', () => { this.closeDevMailPin(); this.audio.ui(); });
+      if ($('devMailPinInput')) $('devMailPinInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.submitDevMailPin(); });
       go('btnLog', () => { this.enterFullscreen(); this.openLog(); });
       go('logClose', () => { this.showScreen(this._logBack || (this.state === 'lobby' ? 'lobbyScreen' : 'menu')); this.audio.ui(); });
       const mapCardsEl = $('mapCards');

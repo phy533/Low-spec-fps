@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=229">
+<link rel="stylesheet" href="css/style.css?v=230">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -734,6 +734,19 @@
     </div>
   </section>
 
+  <!-- ============ DEV: 우편 발송 비번 (기기당 한 번만) ============ -->
+  <section class="screen" id="devMailPinModal" style="z-index:60">
+    <div class="panel" style="max-width:300px;text-align:center">
+      <header><h2>📤 우편 발송 비번</h2><button class="x" id="devMailPinX" type="button">✕</button></header>
+      <p style="font-size:12px;color:var(--dim);margin:6px 0 12px">처음 한 번만 넣으면 이 기기에서는 다음부터 안 물어봐</p>
+      <input type="password" inputmode="numeric" maxlength="6" autocomplete="off" id="devMailPinInput" placeholder="••••" style="width:100%;text-align:center;font-size:18px;letter-spacing:.3em;padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:12px">
+      <div style="display:flex;gap:8px">
+        <button class="go alt" id="devMailPinCancel" type="button" style="flex:1">취소</button>
+        <button class="go" id="devMailPinOk" type="button" style="flex:1">확인</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ PAUSE ============ -->
   <section class="screen" id="pause">
     <div class="panel slim">
@@ -829,14 +842,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=229"></script>
-<script src="js/map_anyang.js?v=229"></script>
-<script src="js/world.js?v=229"></script>
-<script src="js/soldier.js?v=229"></script>
-<script src="js/viewmodel.js?v=229"></script>
-<script src="js/net.js?v=229"></script>
-<script src="js/db.js?v=229"></script>
-<script src="js/game.js?v=229"></script>
+<script src="js/util.js?v=230"></script>
+<script src="js/map_anyang.js?v=230"></script>
+<script src="js/world.js?v=230"></script>
+<script src="js/soldier.js?v=230"></script>
+<script src="js/viewmodel.js?v=230"></script>
+<script src="js/net.js?v=230"></script>
+<script src="js/db.js?v=230"></script>
+<script src="js/game.js?v=230"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
