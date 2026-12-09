@@ -1,0 +1,127 @@
+/* ============================================================
+   저사양 FPS · 계정/우편함 클라이언트 (ALPHA v1.8.2)
+   Supabase REST(RPC) 를 fetch 로만 부른다 — SDK 없음, 모바일에서 가볍게.
+   여기 들어가는 키는 공개용 publishable(anon) 키뿐이야.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var URL_BASE = 'https://dnjgkkyntapevjbelfsz.supabase.co';
+  var PUB_KEY = 'sb_publishable_eU92-4grcSarWXZ1D4fbOg_PYuQJyi8';
+  var SKEY = 'lsfps_web_account';
+  var TIMEOUT = 12000;
+
+  var session = null;
+  try {
+    var raw = localStorage.getItem(SKEY);
+    session = raw ? JSON.parse(raw) : null;
+    if (!session || !session.username || !session.token) session = null;
+  } catch (e) { session = null; }
+
+  function saveSession(s) {
+    session = s || null;
+    try {
+      if (session) localStorage.setItem(SKEY, JSON.stringify(session));
+      else localStorage.removeItem(SKEY);
+    } catch (e) {}
+  }
+
+  /* RPC 한 번 호출. 네트워크/서버 오류는 모두 {ok:false,error} 로 돌려준다. */
+  function rpc(name, body) {
+    var ctrl = null, timer = null;
+    try { ctrl = new AbortController(); } catch (e) {}
+    var opts = {
+      method: 'POST',
+      headers: {
+        'apikey': PUB_KEY,
+        'Authorization': 'Bearer ' + PUB_KEY,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(body || {})
+    };
+    if (ctrl) { opts.signal = ctrl.signal; timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, TIMEOUT); }
+    return fetch(URL_BASE + '/rest/v1/rpc/' + name, opts)
+      .then(function (r) {
+        return r.text().then(function (txt) {
+          var data = null;
+          try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+          if (!r.ok) {
+            var msg = (data && (data.message || data.error || data.hint)) || ('서버 오류 ' + r.status);
+            return { ok: false, error: String(msg), status: r.status };
+          }
+          if (!data || typeof data !== 'object') return { ok: false, error: '서버 응답이 비어 있어' };
+          return data;
+        });
+      })
+      .catch(function (err) {
+        var offline = err && (err.name === 'AbortError' || err.name === 'TypeError');
+        return { ok: false, error: offline ? '서버에 연결하지 못했어. 잠시 뒤 다시 해봐' : '알 수 없는 오류' };
+      })
+      .then(function (res) {
+        if (timer) clearTimeout(timer);
+        return res;
+      });
+  }
+
+  function clean(u) { return String(u || '').trim().toLowerCase(); }
+
+  var DB = {
+    url: URL_BASE,
+    session: function () { return session; },
+    signedIn: function () { return !!(session && session.username && session.token); },
+    username: function () { return session ? session.username : ''; },
+    clear: function () { saveSession(null); },
+
+    /* 로그인 상태에서만 토큰이 붙는다 */
+    register: function (user, pass, nick, initState) {
+      return rpc('fps_register', {
+        p_username: clean(user),
+        p_password: String(pass || ''),
+        p_display_name: nick ? String(nick).slice(0, 12) : null,
+        p_init_state: initState || {}
+      }).then(function (res) {
+        if (res && res.ok && res.token) saveSession({ username: res.username || clean(user), token: res.token });
+        return res;
+      });
+    },
+
+    login: function (user, pass) {
+      return rpc('fps_login', { p_username: clean(user), p_password: String(pass || '') })
+        .then(function (res) {
+          if (res && res.ok && res.token) saveSession({ username: res.username || clean(user), token: res.token });
+          return res;
+        });
+    },
+
+    sync: function (state) {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인 안 됨', needLogin: true });
+      return rpc('fps_sync', { p_username: session.username, p_token: session.token, p_state: state || {} });
+    },
+
+    getMail: function () {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인 안 됨', needLogin: true });
+      return rpc('fps_get_mail', { p_username: session.username, p_token: session.token });
+    },
+
+    claimMail: function (id) {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인 안 됨', needLogin: true });
+      return rpc('fps_claim_mail', { p_username: session.username, p_token: session.token, p_mail_id: Number(id) || 0 });
+    },
+
+    /* 개발자 모드 전용 — 관리자 PIN이 서버에서 검증된다 */
+    adminSendMail: function (pin, target, title, body, coins, skin) {
+      return rpc('fps_admin_send_mail', {
+        p_pin: String(pin || ''),
+        p_target_username: String(target || ''),
+        p_title: String(title || ''),
+        p_body: String(body || ''),
+        p_coins: Math.max(0, Math.floor(Number(coins) || 0)),
+        p_skin: skin ? String(skin) : null
+      });
+    }
+  };
+
+  window.LSF = window.LSF || {};
+  window.LSF.DB = DB;
+})();

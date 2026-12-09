@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=227">
+<link rel="stylesheet" href="css/style.css?v=228">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -126,7 +126,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.1</span>
+      <span class="ver" id="verTag">ALPHA v1.8.2</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -147,6 +147,8 @@
       <div class="lb-top-btns">
         <button class="lb-tb inv" id="btnInv" type="button">🎒 인벤토리</button>
         <button class="lb-tb attend" id="btnAttend" type="button">🎄 출석</button>
+        <button class="lb-tb mail" id="btnMail" type="button">📬 우편함<i class="mail-dot on hidden" id="mailDot"></i></button>
+        <button class="lb-tb hidden" id="btnDevMail" data-dev-only="1" type="button">📤 우편 발송</button>
         <button class="lb-tb" id="btnSettings" type="button">⚙ 설정</button>
         <button class="lb-tb" id="btnLog" type="button">📋 업데이트 로그</button>
         <button class="lb-tb back" id="btnLobbyBack" type="button">← 메인으로</button>
@@ -242,6 +244,15 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.2</div>
+          <ul>
+            <li>👤 <b>계정(아이디·비밀번호)</b> 추가 — 메인 화면 [계정]에서 <b>회원가입 · 로그인</b>만 하면 돼 (구글 로그인 없음). 로그인하면 <b>코인 · 스킨 · 출석 · 처치 기록 · 닉네임</b>이 서버에 저장돼서 <b>폰을 바꾸거나 앱을 지워도 그대로</b> 이어져</li>
+            <li>로그인 안 해도 예전처럼 그냥 플레이 가능 — 첫 회원가입 때 <b>기기에 있던 코인·출석·전적이 그대로 계정으로 넘어가</b></li>
+            <li>📬 <b>우편함</b> 추가 — 로비 위쪽 [📬 우편함]에서 보상을 확인하고 <b>[받기]</b>로 코인·스킨을 받아 (안 받은 우편이 있으면 빨간 점이 떠)</li>
+            <li>로그인 상태는 메인 화면 [계정] 버튼에 <b>@아이디</b>로 표시되고, 출석·스킨 변경·전투 기록이 자동으로 서버에 저장</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.1</div>
           <ul>
@@ -602,20 +613,78 @@
 
   <!-- ============ ACCOUNT MODAL ============ -->
   <section class="screen" id="acctModal">
-    <div class="panel">
-      <header><h2>내 계정 정보</h2><button class="x" data-back="menu">✕</button></header>
-      <div class="acct-box" style="margin-top:4px">
-        <div class="s-lab"><span>계정 데이터 저장 · 복원</span><b id="acctStats">최고 웨이브 0 · 총 0킬</b></div>
-        <div class="acct-row">
-          <button class="go alt acct-btn" id="btnExportAcct" type="button">내 계정 코드 복사</button>
+    <div class="panel wide acct-panel">
+      <header><h2>👤 내 계정</h2><button class="x" id="acctX" type="button">✕</button></header>
+
+      <!-- 로그인 전: 아이디 + 비밀번호만 -->
+      <div id="acctGuest">
+        <div class="acct-tabs">
+          <button class="acct-tab on" id="acctTabLogin" type="button">로그인</button>
+          <button class="acct-tab" id="acctTabSignup" type="button">회원가입</button>
         </div>
-        <input type="text" id="acctCodeOut" readonly placeholder="복사 버튼을 누르면 코드가 표시돼" class="acct-code">
-        <div class="acct-row" style="margin-top:8px">
-          <input type="text" id="acctCodeIn" placeholder="LSFPS1-... 계정 코드 붙여넣기" class="acct-code">
-          <button class="go acct-btn" id="btnImportAcct" type="button">불러오기</button>
+        <div class="acct-form">
+          <input type="text" id="acctUser" class="acct-in" maxlength="20" autocapitalize="none" autocorrect="off"
+                 autocomplete="username" spellcheck="false" placeholder="아이디 (영문 소문자·숫자 2~20자)">
+          <input type="password" id="acctPass" class="acct-in" maxlength="64" autocomplete="current-password"
+                 placeholder="비밀번호 (4자 이상)">
+          <input type="text" id="acctNick" class="acct-in hidden" maxlength="12"
+                 placeholder="닉네임 (게임에서 보일 이름)">
+          <button class="go" id="acctSubmit" type="button">로그인</button>
+          <p class="acct-msg" id="acctMsg">로그인하면 코인 · 스킨 · 출석 · 전적이 서버에 저장돼서 폰을 바꿔도 그대로야. 로그인 안 해도 게임은 그냥 할 수 있어.</p>
         </div>
       </div>
-      <button class="go" id="acctDone" type="button" style="margin-top:14px">닫기</button>
+
+      <!-- 로그인 후 -->
+      <div id="acctBox" class="hidden">
+        <div class="acct-who">
+          <b id="acctWho">@user</b>
+          <small id="acctSaved">서버에 저장됨</small>
+        </div>
+        <div class="acct-stats">
+          <div><small>코인</small><b id="acctCoins">0</b></div>
+          <div><small>출석</small><b id="acctAttend">0 / 14</b></div>
+          <div><small>총 처치</small><b id="acctKills">0</b></div>
+          <div><small>최고 웨이브</small><b id="acctWave">0</b></div>
+        </div>
+        <div class="acct-row2">
+          <button class="go alt" id="acctSync" type="button">지금 저장</button>
+          <button class="go ghost" id="acctLogout" type="button">로그아웃</button>
+        </div>
+      </div>
+
+      <!-- 오프라인 백업 코드 (예전 방식 그대로 유지) -->
+      <details class="acct-backup">
+        <summary>오프라인 백업 코드 (로그인 없이 기기에 보관)</summary>
+        <div class="acct-box" style="margin-top:8px">
+          <div class="s-lab"><span>계정 데이터 저장 · 복원</span><b id="acctStats">최고 웨이브 0 · 총 0킬</b></div>
+          <div class="acct-row">
+            <button class="go alt acct-btn" id="btnExportAcct" type="button">내 계정 코드 복사</button>
+          </div>
+          <input type="text" id="acctCodeOut" readonly placeholder="복사 버튼을 누르면 코드가 표시돼" class="acct-code">
+          <div class="acct-row" style="margin-top:8px">
+            <input type="text" id="acctCodeIn" placeholder="LSFPS1-... 계정 코드 붙여넣기" class="acct-code">
+            <button class="go acct-btn" id="btnImportAcct" type="button">불러오기</button>
+          </div>
+        </div>
+      </details>
+
+      <button class="go ghost" id="acctDone" type="button" style="margin-top:12px">닫기</button>
+    </div>
+  </section>
+
+  <!-- ============ MAILBOX ============ -->
+  <section class="screen" id="mailModal">
+    <div class="panel wide mail-panel">
+      <header><h2>📬 우편함</h2><button class="x" id="mailClose" type="button">✕</button></header>
+      <div id="mailGuest" class="mail-guest hidden">
+        <p>우편함은 로그인하면 열려. 로그인하고 보상을 받아 가!</p>
+        <button class="go" id="mailGoLogin" type="button">로그인 하러 가기</button>
+      </div>
+      <div id="mailList" class="mail-list"></div>
+      <div class="attend-foot">
+        <span class="attend-note" id="mailNote">받기 버튼을 누르면 코인·스킨이 바로 들어와.</span>
+        <button class="go alt" id="mailRefresh" type="button">🔄 새로고침</button>
+      </div>
     </div>
   </section>
 
@@ -646,6 +715,22 @@
       <div class="tbtn sprint ed-btn" data-id="btnSprint"><span>달리기</span></div>
       <div class="tbtn leanl ed-btn" data-id="btnLeanL"><span>◀</span></div>
       <div class="tbtn leanr ed-btn" data-id="btnLeanR"><span>▶</span></div>
+    </div>
+  </section>
+
+  <!-- ============ DEV: 관리자 우편 발송 (개발자 모드 전용) ============ -->
+  <section class="screen" id="devMailModal">
+    <div class="panel">
+      <header><h2>📤 우편 발송 <small class="dev-tag">DEV</small></h2><button class="x" id="devMailX" type="button">✕</button></header>
+      <div class="devmail-form">
+        <input type="text" id="devMailTo" class="acct-in" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="받는 사람 아이디 (비우면 전체)">
+        <input type="text" id="devMailTitle" class="acct-in" maxlength="40" placeholder="제목">
+        <textarea id="devMailBody" class="acct-in devmail-body" maxlength="300" placeholder="내용"></textarea>
+        <input type="number" id="devMailCoins" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="코인 (0 또는 비우면 없음)">
+        <label class="devmail-check"><input type="checkbox" id="devMailSkin"><span>🎄 크리스마스 스킨도 같이 보내기</span></label>
+        <button class="go" id="devMailSend" type="button">보내기</button>
+        <p class="acct-msg" id="devMailMsg">보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와.</p>
+      </div>
     </div>
   </section>
 
@@ -744,13 +829,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=227"></script>
-<script src="js/map_anyang.js?v=227"></script>
-<script src="js/world.js?v=227"></script>
-<script src="js/soldier.js?v=227"></script>
-<script src="js/viewmodel.js?v=227"></script>
-<script src="js/net.js?v=227"></script>
-<script src="js/game.js?v=227"></script>
+<script src="js/util.js?v=228"></script>
+<script src="js/map_anyang.js?v=228"></script>
+<script src="js/world.js?v=228"></script>
+<script src="js/soldier.js?v=228"></script>
+<script src="js/viewmodel.js?v=228"></script>
+<script src="js/net.js?v=228"></script>
+<script src="js/db.js?v=228"></script>
+<script src="js/game.js?v=228"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

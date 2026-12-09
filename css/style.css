@@ -588,3 +588,74 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .sb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .sb-head h3{margin:0!important}
 .sb-head .x{width:28px;height:28px;font-size:15px;color:#cbd5e1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:4px;cursor:pointer}
+
+/* ================= ALPHA v1.8.2 · 계정 · 우편함 ================= */
+.panel.acct-panel{width:min(96vw,540px)}
+.acct-tabs{display:flex;gap:6px;margin:2px 0 12px}
+.acct-tab{flex:1;padding:9px 0;font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:.06em;
+  color:var(--dim);background:rgba(10,12,16,.8);border:1px solid var(--line);border-radius:4px;transition:.15s}
+.acct-tab.on{color:#0f1115;background:var(--amber);border-color:var(--amber)}
+.acct-form{display:flex;flex-direction:column;gap:8px}
+.acct-in{width:100%;background:#080a0d;border:1px solid var(--line2);color:var(--txt);
+  font-size:13px;padding:11px 12px;border-radius:4px;letter-spacing:.01em;user-select:text;-webkit-user-select:text}
+.acct-in::placeholder{color:var(--dim2)}
+.acct-in:focus{outline:none;border-color:var(--amber);box-shadow:0 0 0 2px rgba(255,194,71,.12)}
+.acct-form .go{margin-top:4px}
+.acct-msg{margin:8px 2px 0;font-size:11.5px;line-height:1.6;color:var(--dim)}
+.acct-msg.err{color:#ff9b9b}
+.acct-msg.ok{color:var(--green)}
+.acct-who{display:flex;align-items:baseline;gap:8px;padding:10px 12px;background:rgba(101,224,138,.08);
+  border:1px solid rgba(101,224,138,.32);border-radius:5px}
+.acct-who b{font-family:var(--mono);font-size:14px;letter-spacing:.02em;color:#d9ffe6}
+.acct-who small{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--dim)}
+.acct-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.acct-stats>div{padding:8px 6px;text-align:center;background:rgba(10,12,16,.8);border:1px solid var(--line);border-radius:4px}
+.acct-stats small{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--dim2)}
+.acct-stats b{display:block;margin-top:3px;font-size:14px;color:var(--amber)}
+.acct-row2{display:flex;gap:8px}
+.acct-row2 .go{flex:1;margin:0}
+.acct-backup{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.acct-backup summary{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;color:var(--dim2);cursor:pointer;list-style:none}
+.acct-backup summary::-webkit-details-marker{display:none}
+.acct-backup summary::before{content:"▸ ";color:var(--amber)}
+.acct-backup[open] summary::before{content:"▾ "}
+
+/* 로비 우편함 버튼 */
+.lb-tb.mail{color:#ffe6c2;border-color:rgba(255,194,71,.42);position:relative}
+.lb-tb.mail.has-unread{color:#12100a;background:var(--amber);border-color:var(--amber);font-weight:900}
+.lb-tb.mail.has-unread .mail-dot{display:none}
+.mail-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--red);
+  border:1px solid rgba(0,0,0,.6);animation:mailPulse 1.6s ease-in-out infinite}
+@keyframes mailPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.72}}
+
+/* 우편함 */
+.panel.mail-panel{width:min(96vw,620px)}
+.mail-list{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;padding-right:2px;margin-top:2px}
+.mail-card{padding:11px 12px;background:rgba(10,12,16,.85);border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:5px}
+.mail-card.unread{border-left-color:var(--amber);background:rgba(30,24,10,.55)}
+.mail-card.claimed{opacity:.62}
+.mail-head{display:flex;align-items:center;gap:8px}
+.mail-head b{font-size:13px;letter-spacing:.01em;color:#f2f7fc}
+.mail-head .mail-new{font-family:var(--mono);font-size:9px;font-weight:900;color:#12100a;background:var(--amber);
+  padding:1px 5px;border-radius:3px;letter-spacing:.06em}
+.mail-body{margin:6px 0 0;font-size:12px;line-height:1.65;color:#c6d2de;white-space:pre-wrap;word-break:break-word}
+.mail-foot{display:flex;align-items:center;gap:8px;margin-top:9px}
+.mail-reward{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--amber);
+  padding:3px 8px;border:1px solid rgba(255,194,71,.38);border-radius:20px;background:rgba(255,194,71,.08)}
+.mail-reward.skin{color:#c8f7d6;border-color:rgba(101,224,138,.42);background:rgba(101,224,138,.08)}
+.mail-foot .go{margin:0 0 0 auto;width:auto;min-width:104px;padding:7px 14px;font-size:11.5px;letter-spacing:.04em}
+.mail-foot .go:disabled{opacity:.45;filter:saturate(.3);cursor:default}
+.mail-empty{padding:26px 12px;text-align:center;font-size:12.5px;line-height:1.7;color:var(--dim);
+  background:rgba(10,12,16,.65);border:1px dashed var(--line2);border-radius:6px}
+.mail-guest{padding:18px 14px;text-align:center;background:rgba(10,12,16,.7);border:1px dashed var(--line2);border-radius:6px}
+.mail-guest p{margin:0 0 12px;font-size:12.5px;line-height:1.7;color:var(--dim)}
+.mail-guest .go{width:auto;min-width:180px;margin:0 auto;padding:9px 18px;font-size:12px}
+.mail-panel .attend-foot .go{width:auto;min-width:120px;padding:0 14px;font-size:12px}
+
+/* 개발자 모드 · 우편 발송 */
+.dev-tag{font-family:var(--mono);font-size:9px;font-weight:900;letter-spacing:.1em;color:#12100a;
+  background:var(--red);padding:2px 6px;border-radius:3px;vertical-align:middle;margin-left:4px}
+.devmail-form{display:flex;flex-direction:column;gap:8px}
+.devmail-body{min-height:88px;resize:vertical;line-height:1.6}
+.devmail-check{display:flex;align-items:center;gap:8px;font-size:12px;color:#c6d2de;cursor:pointer;padding:2px 0}
+.devmail-check input{width:16px;height:16px;accent-color:var(--amber)}

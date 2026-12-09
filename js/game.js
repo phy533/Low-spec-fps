@@ -145,8 +145,11 @@
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
+        deaths: 0, wins: 0,
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false
       };
+      /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
+      this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
       this.loadSettings();
       /* 저장해 둔 맵으로 시작 (안양역은 개발 모드에서만 열린다) */
       if (!this.devUnlocked && this.settings.map === 'anyang1st') {
@@ -194,6 +197,8 @@
       this.bindUI();
       this.bindInput();
       this.bindNetworkHash();
+      /* ☁ 저장된 계정으로 이어하기 (로그인 안 했으면 예전처럼 로컬 플레이) */
+      this.accountInit();
       this.resize();
       window.addEventListener('resize', () => this.resize());
       window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
@@ -293,10 +298,11 @@
         Object.assign(this.profile, p);
       } catch (e) {}
     }
-    saveSettings() {
+    saveSettings(noCloud) {
       try { localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings)); } catch (e) {}
       try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
       this.updateMenuProfile();
+      if (!noCloud) this.queueCloudSync();
     }
     coins() { return Math.max(0, Math.floor(Number(this.profile.coins) || 0)); }
     addCoins(n, quiet) {
@@ -579,7 +585,7 @@
     }
     updateMenuProfile() {
       const btn = $('btnMenuAcct');
-      if (btn) btn.textContent = this.settings.name || '플레이어';
+      if (btn) btn.textContent = this.cloud && this.cloud.on ? ('@' + this.cloud.username) : (this.settings.name || '플레이어');
       if ($('lbNick')) $('lbNick').textContent = this.settings.name || '플레이어';
       const st = $('acctStats');
       if (st) st.innerHTML = `최고 웨이브 ${this.profile.bestWave} · 총 ${this.profile.totalKills}킬 · ${coinHTML(this.coins())}`;
@@ -641,6 +647,356 @@
     }
 
     /* ============================================================
+       ☁ 서버 계정 (Supabase) · 📬 우편함
+       ============================================================ */
+    /* 저장된 로그인으로 조용히 이어하기 — 서버 값은 로컬보다 작아지지 않음 */
+    accountInit() {
+      if (!window.LSF || !LSF.DB) return;
+      if (!LSF.DB.signedIn()) { this.cloud.on = false; this.syncAccountUI(); return; }
+      this.cloud.on = true;
+      this.cloud.username = LSF.DB.username();
+      this.syncAccountUI();
+      LSF.DB.sync(this.cloudState()).then((res) => this.onCloudResult(res, true)).catch(() => {});
+      this.refreshMail(true);
+    }
+    /* 서버로 올릴 현재 진행 상황 */
+    cloudState() {
+      const st = {
+        coins: this.coins(),
+        attend_days: this.claimedDays(),
+        last_attend: this.profile.lastClaimDate || '',
+        kills: Math.max(0, Math.floor(Number(this.profile.totalKills) || 0)),
+        deaths: Math.max(0, Math.floor(Number(this.profile.deaths) || 0)),
+        wins: Math.max(0, Math.floor(Number(this.profile.wins) || 0)),
+        games: Math.max(0, Math.floor(Number(this.profile.gamesPlayed) || 0)),
+        best_wave: Math.max(0, Math.floor(Number(this.profile.bestWave) || 0)),
+        best_score: Math.max(0, Math.floor(Number(this.profile.bestScore) || 0))
+      };
+      /* 닉네임은 진짜로 지어 둔 경우에만 (새 기기에서 '플레이어'로 덮어쓰지 않게) */
+      if (this.settings.name && this.settings.name !== '플레이어') st.display_name = this.settings.name;
+      /* 스킨을 하나도 모르는 기기에서 서버의 착용 스킨을 끄지 않도록 */
+      if (this.profile.xmasSkinUnlocked) {
+        st.skin = this.settings.skin === 'xmas' ? 'xmas' : 'default';
+        st.skins = ['default', 'xmas'];
+      }
+      return st;
+    }
+    /* 서버 프로필을 이 기기에 반영 */
+    applyCloudProfile(p, quiet) {
+      if (!p) return;
+      const int = (v, d) => { const x = Math.floor(Number(v)); return isFinite(x) ? Math.max(0, x) : d; };
+      this.profile.coins = int(p.coins, this.coins());
+      this.profile.totalKills = int(p.kills, this.profile.totalKills);
+      this.profile.deaths = int(p.deaths, this.profile.deaths || 0);
+      this.profile.wins = int(p.wins, this.profile.wins || 0);
+      this.profile.gamesPlayed = int(p.games, this.profile.gamesPlayed);
+      this.profile.bestWave = int(p.best_wave, this.profile.bestWave);
+      this.profile.bestScore = int(p.best_score, this.profile.bestScore);
+      const days = int(p.attend_days, this.claimedDays());
+      this.profile.claimedDays = clamp(days, 0, ATTEND_MAX);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(p.last_attend || ''))) {
+        const cur = String(this.profile.lastClaimDate || '');
+        if (String(p.last_attend) > cur) this.profile.lastClaimDate = String(p.last_attend);
+      }
+      const skins = Array.isArray(p.owned_skins) ? p.owned_skins : [];
+      if (skins.indexOf('xmas') >= 0) this.profile.xmasSkinUnlocked = true;
+      if (p.display_name && String(p.display_name).trim()) {
+        this.settings.name = String(p.display_name).slice(0, 12);
+        this.P.name = this.settings.name;
+      }
+      if (p.equipped_skin) this.settings.skin = p.equipped_skin === 'xmas' ? 'xmas' : 'default';
+      this.saveSettings(true);
+      this.applySkin();
+      this.syncAttendPill();
+      this.updateMenuProfile();
+      this.syncAccountUI();
+    }
+    queueCloudSync(delay) {
+      if (!this.cloud || !this.cloud.on || !window.LSF || !LSF.DB) return;
+      clearTimeout(this._cloudT);
+      this._cloudT = setTimeout(() => this.cloudSync(), delay || 2600);
+    }
+    cloudSync() {
+      if (!this.cloud || !this.cloud.on || this.cloud.busy) return;
+      this.cloud.busy = true;
+      this.syncAccountUI();
+      LSF.DB.sync(this.cloudState()).then((res) => {
+        this.cloud.busy = false;
+        this.onCloudResult(res, true);
+      }).catch(() => { this.cloud.busy = false; this.syncAccountUI(); });
+    }
+    onCloudResult(res, quiet) {
+      if (!res) return;
+      if (res.ok) {
+        this.cloud.lastOk = Date.now();
+        this.applyCloudProfile(res.profile, true);
+        return;
+      }
+      if (res.needLogin) {
+        LSF.DB.clear();
+        this.cloud.on = false; this.cloud.username = '';
+        this.cloud.mails = []; this.cloud.unread = 0;
+        this.syncAccountUI();
+        this.renderMail();
+        if (!quiet) this.toast('로그인이 만료됐어. 다시 로그인해 줘', 2600);
+        return;
+      }
+      if (!quiet) this.toast(res.error || '서버 저장에 실패했어', 2400);
+    }
+    /* 계정 화면 상태 그리기 */
+    syncAccountUI() {
+      const on = !!this.cloud.on;
+      const g = $('acctGuest'), b = $('acctBox');
+      if (g) g.classList.toggle('hidden', on);
+      if (b) b.classList.toggle('hidden', !on);
+      if (on) {
+        if ($('acctWho')) $('acctWho').textContent = '@' + this.cloud.username;
+        if ($('acctSaved')) {
+          $('acctSaved').textContent = this.cloud.busy ? '저장 중…' : (this.cloud.lastOk ? '☁ 서버에 저장됨' : '서버 연결 중…');
+        }
+        if ($('acctCoins')) $('acctCoins').innerHTML = coinHTML(this.coins());
+        if ($('acctAttend')) $('acctAttend').textContent = this.claimedDays() + ' / ' + ATTEND_MAX;
+        if ($('acctKills')) $('acctKills').textContent = Math.max(0, Math.floor(Number(this.profile.totalKills) || 0)).toLocaleString();
+        if ($('acctWave')) $('acctWave').textContent = Math.max(0, Math.floor(Number(this.profile.bestWave) || 0));
+      }
+      const btn = $('btnMenuAcct');
+      if (btn) btn.textContent = on ? ('@' + this.cloud.username) : (this.settings.name || '플레이어');
+      this.syncMailDot();
+    }
+    openAccount() {
+      this.enterFullscreen();
+      this.setAcctTab(this.acctTab || 'login', true);
+      const msg = $('acctMsg');
+      if (msg) {
+        msg.className = 'acct-msg';
+        msg.textContent = '로그인하면 코인 · 스킨 · 출석 · 전적이 서버에 저장돼서 폰을 바꿔도 그대로야. 로그인 안 해도 게임은 그냥 할 수 있어.';
+      }
+      this.updateMenuProfile();
+      this.syncAccountUI();
+      this.showScreen('acctModal');
+      this.audio.ui();
+    }
+    closeAccount() {
+      this.showScreen(this.state === 'lobby' ? 'lobbyScreen' : 'menu');
+      this.audio.ui();
+    }
+    setAcctTab(tab, quiet) {
+      this.acctTab = tab === 'signup' ? 'signup' : 'login';
+      const login = this.acctTab === 'login';
+      if ($('acctTabLogin')) $('acctTabLogin').classList.toggle('on', login);
+      if ($('acctTabSignup')) $('acctTabSignup').classList.toggle('on', !login);
+      if ($('acctNick')) $('acctNick').classList.toggle('hidden', login);
+      if ($('acctNick') && login) $('acctNick').value = '';
+      if ($('acctSubmit')) $('acctSubmit').textContent = login ? '로그인' : '회원가입';
+      if ($('acctPass')) $('acctPass').setAttribute('autocomplete', login ? 'current-password' : 'new-password');
+      if (!quiet) this.audio.ui();
+    }
+    accountSubmit() {
+      if (!window.LSF || !LSF.DB || this._acctBusy) return;
+      const mode = this.acctTab === 'signup' ? 'signup' : 'login';
+      const u = String(($('acctUser') && $('acctUser').value) || '').trim();
+      const p = String(($('acctPass') && $('acctPass').value) || '');
+      const nk = String(($('acctNick') && $('acctNick').value) || '').trim();
+      const msg = $('acctMsg'), btn = $('acctSubmit');
+      const setMsg = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
+      const label = mode === 'signup' ? '회원가입' : '로그인';
+      if (!/^[a-z0-9_.-]{2,20}$/.test(u.toLowerCase())) { setMsg('아이디는 영문 소문자·숫자·_ . - 로 2~20자야', 'err'); return; }
+      if (p.length < 4) { setMsg('비밀번호는 4자 이상 넣어 줘', 'err'); return; }
+      this._acctBusy = true;
+      if (btn) { btn.disabled = true; btn.textContent = label + ' 중…'; }
+      setMsg('서버에 연결하는 중…');
+      const finish = (res) => {
+        this._acctBusy = false;
+        if (btn) { btn.disabled = false; btn.textContent = label; }
+        if (!res || !res.ok) { setMsg((res && res.error) || '실패했어. 잠시 뒤 다시 해 봐', 'err'); return; }
+        this.afterAuth(res, mode === 'signup');
+      };
+      const req = mode === 'signup'
+        ? LSF.DB.register(u, p, nk, this.cloudState())
+        : LSF.DB.login(u, p);
+      req.then((res) => {
+        /* 로그인 직후, 이 기기에서 놀던 기록도 합쳐 올린다 (서버 값이 줄지 않음) */
+        if (res && res.ok && mode === 'login') {
+          return LSF.DB.sync(this.cloudState()).then((r2) => (r2 && r2.ok ? r2 : res));
+        }
+        return res;
+      }).then(finish).catch(() => finish({ ok: false, error: '서버에 연결하지 못했어' }));
+    }
+    afterAuth(res, isNew) {
+      this.cloud.on = true;
+      this.cloud.username = LSF.DB.username();
+      this.cloud.lastOk = Date.now();
+      const p = res.profile;
+      if (p) this.applyCloudProfile(p, true);
+      this.syncAccountUI();
+      if ($('acctPass')) $('acctPass').value = '';
+      if ($('acctMsg')) {
+        $('acctMsg').className = 'acct-msg ok';
+        $('acctMsg').textContent = isNew
+          ? '@' + this.cloud.username + ' 계정을 만들었어! 이제 어느 기기에서든 이어서 할 수 있어.'
+          : '@' + this.cloud.username + ' 로그인 완료! 코인 · 스킨 · 출석을 불러왔어.';
+      }
+      this.audio.kill();
+      this.toast(isNew ? '계정을 만들었어! ☁ 이제 폰을 바꿔도 이어져' : '로그인했어! ☁ 코인·스킨·출석을 불러왔어', 3000);
+      this.refreshMail(true);
+    }
+    accountLogout() {
+      LSF.DB.clear();
+      this.cloud.on = false; this.cloud.username = '';
+      this.cloud.mails = []; this.cloud.unread = 0; this.cloud.lastOk = 0;
+      clearTimeout(this._cloudT);
+      this.syncAccountUI();
+      this.renderMail();
+      this.setAcctTab('login', true);
+      this.toast('로그아웃했어. 이 기기 기록은 그대로 남아 있어', 2600);
+      this.audio.ui();
+    }
+
+    /* ---------- 📬 우편함 ---------- */
+    openMail() {
+      this.enterFullscreen();
+      this.renderMail(true);
+      this.showScreen('mailModal');
+      this.audio.ui();
+      if (this.cloud.on) this.refreshMail(false);
+    }
+    refreshMail(quiet) {
+      if (!this.cloud.on || !window.LSF || !LSF.DB) return;
+      if (this.cloud.mailBusy) return;
+      this.cloud.mailBusy = true;
+      LSF.DB.getMail().then((res) => {
+        this.cloud.mailBusy = false;
+        if (!res || !res.ok) {
+          if (!quiet && res && res.error && !res.needLogin) this.toast(res.error, 2400);
+          if (res && res.needLogin) this.onCloudResult(res, true);
+          return;
+        }
+        this.cloud.mails = Array.isArray(res.mails) ? res.mails : [];
+        this.cloud.unread = Math.max(0, Math.floor(Number(res.unread) || 0));
+        this.syncMailDot();
+        this.renderMail();
+      }).catch(() => { this.cloud.mailBusy = false; });
+    }
+    syncMailDot() {
+      const btn = $('btnMail'), dot = $('mailDot');
+      const n = this.cloud.on ? Math.max(0, Math.floor(Number(this.cloud.unread) || 0)) : 0;
+      if (btn) btn.classList.toggle('has-unread', n > 0);
+      if (dot) dot.classList.toggle('hidden', n <= 0);
+      if (btn) btn.title = n > 0 ? ('안 받은 우편 ' + n + '통') : '우편함';
+    }
+    renderMail(loading) {
+      const list = $('mailList'), guest = $('mailGuest'), note = $('mailNote');
+      if (!list) return;
+      if (!this.cloud.on) {
+        if (guest) guest.classList.remove('hidden');
+        list.innerHTML = '';
+        if (note) note.textContent = '로그인하면 우편함이 열려.';
+        return;
+      }
+      if (guest) guest.classList.add('hidden');
+      const mails = this.cloud.mails || [];
+      if (!mails.length) {
+        list.innerHTML = '<div class="mail-empty">' +
+          (loading ? '우편함을 확인하는 중…' : '아직 우편이 없어.<br>이벤트 보상이 오면 여기로 도착해!') + '</div>';
+        if (note) note.textContent = '받기 버튼을 누르면 코인·스킨이 바로 들어와.';
+        return;
+      }
+      list.innerHTML = '';
+      for (const m of mails) {
+        const el = document.createElement('div');
+        el.className = 'mail-card' + (m.claimed ? ' claimed' : ' unread');
+        const rewards = [];
+        if (Number(m.coins) > 0) rewards.push('<span class="mail-reward">🪙 +' + Number(m.coins) + ' 코인</span>');
+        if (m.skin) rewards.push('<span class="mail-reward skin">🎄 ' + (m.skin === 'xmas' ? '크리스마스 스킨' : escapeHtml(m.skin)) + '</span>');
+        const hasR = rewards.length > 0;
+        el.innerHTML =
+          '<div class="mail-head"><b>' + escapeHtml(m.title || '우편') + '</b>' +
+          (m.claimed ? '' : '<span class="mail-new">NEW</span>') + '</div>' +
+          (m.body ? '<p class="mail-body">' + escapeHtml(m.body) + '</p>' : '') +
+          '<div class="mail-foot">' + rewards.join('') +
+          (hasR
+            ? '<button class="go" data-mail-claim="' + Number(m.id) + '" type="button"' + (m.claimed ? ' disabled' : '') + '>' + (m.claimed ? '받음' : '받기') + '</button>'
+            : '<span class="mail-reward" style="border:none;background:none;color:var(--dim2)">보상 없음</span>') +
+          '</div>';
+        list.appendChild(el);
+      }
+      if (note) {
+        const n = mails.filter((m) => !m.claimed).length;
+        note.textContent = n > 0 ? ('안 받은 우편 ' + n + '통이 있어!') : '우편을 모두 받았어.';
+      }
+    }
+    claimMail(id) {
+      if (!this.cloud.on) return;
+      const btn = document.querySelector('[data-mail-claim="' + Number(id) + '"]');
+      if (btn) { btn.disabled = true; btn.textContent = '받는 중…'; }
+      LSF.DB.claimMail(id).then((res) => {
+        if (!res || !res.ok) {
+          this.toast((res && res.error) || '받지 못했어', 2600);
+          this.refreshMail(true);
+          return;
+        }
+        if (res.profile) this.applyCloudProfile(res.profile, true);
+        const bits = [];
+        if (Number(res.coins_added) > 0) bits.push('🪙 +' + Number(res.coins_added) + ' 코인');
+        if (res.skin_added) bits.push('🎄 스킨');
+        this.toast('📬 "' + (res.title || '우편') + '" 받았어!' + (bits.length ? ' ' + bits.join(' · ') : ''), 3200);
+        this.audio.kill();
+        this.cloud.unread = Math.max(0, Math.floor(Number(this.cloud.unread) || 0) - 1);
+        /* 받은 우편은 바로 '받음'으로 보이게 */
+        (this.cloud.mails || []).forEach((m) => { if (Number(m.id) === Number(id)) m.claimed = true; });
+        this.syncMailDot();
+        this.renderMail();
+        this.refreshMail(true);
+      }).catch(() => {
+        this.toast('받지 못했어. 잠시 뒤 다시 해 봐', 2400);
+        this.refreshMail(true);
+      });
+    }
+
+    /* ---------- 📤 관리자 우편 발송 (개발자 모드 전용 — DEV 메뉴에만 보인다) ---------- */
+    openDevMail() {
+      if (!this.devUnlocked) return;
+      const msg = $('devMailMsg');
+      if (msg) {
+        msg.className = 'acct-msg';
+        msg.textContent = '받는 사람을 비우면 전체에게 가. 보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와.';
+      }
+      this.showScreen('devMailModal');
+      this.audio.ui();
+    }
+    sendDevMail() {
+      if (!this.devUnlocked || this._devMailBusy) return;
+      const to = String(($('devMailTo') && $('devMailTo').value) || '').trim();
+      const title = String(($('devMailTitle') && $('devMailTitle').value) || '').trim();
+      const body = String(($('devMailBody') && $('devMailBody').value) || '').trim();
+      const coins = Math.max(0, Math.floor(Number(($('devMailCoins') && $('devMailCoins').value) || 0)));
+      const skin = ($('devMailSkin') && $('devMailSkin').checked) ? 'xmas' : '';
+      const msg = $('devMailMsg'), btn = $('devMailSend');
+      const setMsg = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
+      if (!title) { setMsg('제목을 넣어 줘', 'err'); return; }
+      this._devMailBusy = true;
+      if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
+      setMsg('보내는 중…');
+      LSF.DB.adminSendMail('5968', to, title, body, coins, skin).then((res) => {
+        this._devMailBusy = false;
+        if (btn) { btn.disabled = false; btn.textContent = '보내기'; }
+        if (!res || !res.ok) { setMsg((res && res.error) || '보내지 못했어', 'err'); return; }
+        setMsg((res.target ? '@' + res.target + '에게' : '전체에게') + ' 우편을 보냈어!' + (res.warning ? ' · ' + res.warning : ''), res.warning ? 'err' : 'ok');
+        this.toast('📤 우편 발송 완료' + (res.target ? ' → @' + res.target : ' (전체)'), 2600);
+        this.audio.ui();
+        if ($('devMailTitle')) $('devMailTitle').value = '';
+        if ($('devMailBody')) $('devMailBody').value = '';
+        if ($('devMailCoins')) $('devMailCoins').value = '';
+        if ($('devMailSkin')) $('devMailSkin').checked = false;
+        this.refreshMail(true);
+      }).catch(() => {
+        this._devMailBusy = false;
+        if (btn) { btn.disabled = false; btn.textContent = '보내기'; }
+        setMsg('서버에 연결하지 못했어', 'err');
+      });
+    }
+
+    /* ============================================================
        UI
        ============================================================ */
     showScreen(id) {
@@ -661,13 +1017,34 @@
     bindUI() {
       const go = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
       go('btnPlay', () => this.enterLobby());
-      go('btnMenuAcct', () => {
-        this.enterFullscreen();
-        this.updateMenuProfile();
-        this.showScreen('acctModal');
-        this.audio.ui();
+      go('btnMenuAcct', () => this.openAccount());
+      go('acctX', () => this.closeAccount());
+      go('acctDone', () => this.closeAccount());
+      go('acctTabLogin', () => this.setAcctTab('login'));
+      go('acctTabSignup', () => this.setAcctTab('signup'));
+      go('acctSubmit', () => this.accountSubmit());
+      ['acctUser', 'acctPass', 'acctNick'].forEach((id) => {
+        const el = $(id);
+        if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.accountSubmit(); } });
       });
-      go('acctDone', () => { this.showScreen(this.state === 'lobby' ? 'lobbyScreen' : 'menu'); this.audio.ui(); });
+      go('acctSync', () => { this.cloudSync(); this.toast('☁ 서버에 저장하는 중…', 1400); });
+      go('acctLogout', () => this.accountLogout());
+      /* 📬 우편함 */
+      go('btnMail', () => this.openMail());
+      go('mailClose', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
+      go('mailRefresh', () => { this.refreshMail(false); this.audio.ui(); });
+      go('mailGoLogin', () => { this.openAccount(); });
+      const mailListEl = $('mailList');
+      if (mailListEl) {
+        mailListEl.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-mail-claim]');
+          if (b) this.claimMail(b.getAttribute('data-mail-claim'));
+        });
+      }
+      /* 📤 개발자 모드 전용 · 관리자 우편 발송 */
+      go('btnDevMail', () => this.openDevMail());
+      go('devMailX', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
+      go('devMailSend', () => this.sendDevMail());
       go('btnLog', () => { this.enterFullscreen(); this.openLog(); });
       go('logClose', () => { this.showScreen(this._logBack || (this.state === 'lobby' ? 'lobbyScreen' : 'menu')); this.audio.ui(); });
       const mapCardsEl = $('mapCards');
@@ -1425,6 +1802,7 @@
       this.syncAttendPill();
       this.updateMenuProfile();
       this.refreshLobbySkin();
+      if (this.cloud && this.cloud.on) this.refreshMail(true);
       if (U.isTouch() && window.innerHeight > window.innerWidth * 1.15 && $('rotate')) $('rotate').classList.add('on');
     }
 
@@ -2968,6 +3346,10 @@
       const v = this.players.get(victimId);
       if (!v || v.dead) return;
       v.dead = true; v.hp = 0; v.deaths++;
+      if (victimId === 'H') {
+        this.profile.deaths = Math.max(0, Math.floor(Number(this.profile.deaths) || 0)) + 1;
+        this.saveSettings();
+      }
       if (killerId && killerId !== victimId) {
         const k = this.players.get(killerId);
         if (k) k.kills++;
