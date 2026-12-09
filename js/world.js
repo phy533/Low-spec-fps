@@ -576,7 +576,7 @@
        ARENA — 눈 덮인 시가지 (넓힌 전장 + 엄폐물)
        ============================================================ */
     buildArena() {
-      this.bounds = { x0: -52, x1: 52, z0: -58, z1: 60 };
+      this.bounds = { x0: -52, x1: 52, z0: -58, z1: 54 };
       this.menuCam = { r: 24, y: 9.5, tx: 0, tz: 4 };
       this.env(50, 168, 250, 'snow', 34);
       this.snowGround(0);   // env의 바닥이 이미 눈 — 추가 판 없음
@@ -723,11 +723,11 @@
 
       /* 옥상 가구 */
       this.crate(-22.0, -20.0, 1.1, this.roofY);
-      this.sandbags(-18.0, -22.0, 2, 4, 0);
       this.crate(20.0, 14.0, 1.0, this.roofY);
       this.crate(-22.0, 16.0, 1.0, this.roofY);
-      this.sandbags(24.0, -40.0, 2, 4, 0);
-      this.crate(-10.0, 50.0, 1.0, this.roofY);
+      this.crate(24.0, -40.0, 1.0, this.roofY);
+      this.sandbags(-18.0, -22.0, 1, 4, 0);
+      this.crate(6.0, 32.0, 1.0);
 
       /* 경계 담장 */
       this.boundary(B.x0, B.x1, B.z0, B.z1, 5.2);
