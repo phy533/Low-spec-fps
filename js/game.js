@@ -4715,7 +4715,8 @@
              — 가만히 서 있어 중력 때문에 1~2cm 내려앉은 것은 계단이 아니다 */
           const stepUp = top - P.pos.y;
           const movingXZ = Math.hypot(P.vel.x, P.vel.z) > 0.3;
-          if (stepUp > 0.02 && stepUp < 0.7 && movingXZ) {
+          /* 진짜 계단(6cm 이상)만 카메라를 따라 올린다 — 중력으로 1~5cm 내려앉은 것은 제외 */
+          if (stepUp > 0.06 && stepUp < 0.7 && movingXZ) {
             this.stepSmooth = Math.max(-0.55, (this.stepSmooth || 0) - stepUp);
           }
           P.pos.y = top;
@@ -5632,18 +5633,21 @@
         else g.rect(x, y, w, h);
         g.fill();
       };
-      /* 부드러운 눈 머금은 자국 — 살짝 번진 회청색 */
-      g.shadowColor = 'rgba(150,172,196,.55)';
-      g.shadowBlur = 7;
-      g.fillStyle = 'rgba(126,148,172,.80)';
-      round(15, 6, 34, 56, 15);        /* 앞창 */
-      round(19, 64, 26, 24, 10);       /* 뒤꿈치 */
+      /* 눈을 밟아 눌린 자국 — 흰 눈 위에서도 보이게 진한 회청색 + 밀려 올라온 눈 테두리 */
+      g.shadowColor = 'rgba(120,142,166,.75)';
+      g.shadowBlur = 6;
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      round(12, 4, 40, 60, 18);        /* 밀려 올라온 눈 테두리 */
+      round(16, 62, 32, 28, 12);
       g.shadowBlur = 0;
-      /* 접지면(밑창) 무늬 — 조금 더 진한 선 */
-      g.fillStyle = 'rgba(74,94,116,.62)';
-      for (let i = 0; i < 4; i++) round(19, 16 + i * 11, 26, 4, 2);
-      round(22, 68, 20, 4, 2);
-      round(22, 76, 20, 4, 2);
+      g.fillStyle = 'rgba(86,104,126,.95)';
+      round(15, 7, 34, 54, 15);        /* 앞창 */
+      round(19, 64, 26, 23, 10);       /* 뒤꿈치 */
+      /* 접지면(밑창) 무늬 — 더 진한 선 */
+      g.fillStyle = 'rgba(44,58,74,.92)';
+      for (let i = 0; i < 4; i++) round(19, 16 + i * 11, 26, 4.5, 2);
+      round(22, 68, 20, 4.5, 2);
+      round(22, 76, 20, 4.5, 2);
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 1;
@@ -5652,7 +5656,7 @@
     }
     initFootprints() {
       if (this._fpPool) return;
-      const geo = new THREE.PlaneGeometry(0.17, 0.30);
+      const geo = new THREE.PlaneGeometry(0.21, 0.36);
       const tex = this.footprintTex();
       this._fpPool = [];
       for (let i = 0; i < 56; i++) {
@@ -5679,7 +5683,7 @@
       /* 바닥에 눕히고 진행 방향으로 돌린 뒤, 좌우 발은 살짝 벌려 찍는다 */
       m.rotation.set(-Math.PI / 2, 0, yaw + (left ? 0.09 : -0.09));
       m.visible = true;
-      m.material.opacity = 0.62;
+      m.material.opacity = 0.70;
       e.life = 7.0;
     }
     /* 걸을 때 발자국 찍기 — 내 발과 가까운 적 발 */
@@ -5689,7 +5693,7 @@
       const speed = Math.hypot(P.vel.x, P.vel.z);
       if (speed < 0.6) return;
       this.fpDist += speed * dt;
-      if (this.fpDist < 0.52) return;
+      if (this.fpDist < 0.55) return;
       this.fpDist = 0;
       this.fpSide = -this.fpSide;
       const yaw = P.yaw;
@@ -5737,7 +5741,7 @@
           continue;
         }
         const k = e.life / 7.0;
-        e.m.material.opacity = 0.62 * k * k;              /* 천천히 옅어진다 */
+        e.m.material.opacity = 0.70 * k * k;              /* 천천히 옅어진다 */
       }
     }
 
