@@ -370,6 +370,7 @@
       if ($('acctGold')) $('acctGold').innerHTML = goldHTML(g);
       if ($('shopCoins')) $('shopCoins').innerHTML = coinHTML(c);
       if ($('shopGold')) $('shopGold').innerHTML = goldHTML(g);
+      if ($('goldShopGold')) $('goldShopGold').innerHTML = goldHTML(g);
     }
     addCoins(n, quiet) {
       const add = Math.floor(Number(n) || 0);
@@ -481,6 +482,11 @@
     openShop() {
       this.syncCoinChips();
       this.showScreen('shopModal');
+      this.audio.ui();
+    }
+    openGoldShop() {
+      this.syncCoinChips();
+      this.showScreen('goldShopModal');
       this.audio.ui();
     }
     openInventory(back) {
@@ -1336,6 +1342,7 @@
       go('btnInv', () => { this.enterFullscreen(); this.openInventory(); });
       go('btnShop', () => { this.enterFullscreen(); this.audio.ui(); this.openShop(); });
       go('shopClose', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
+      go('goldShopClose', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
       go('invClose', () => { this.showScreen(this._invBack || 'lobbyScreen'); this.audio.ui(); });
       go('invGoAttend', () => { this.openAttendance('invModal'); });
       const invGrid = $('invGrid');
@@ -1469,6 +1476,8 @@
       });
       go('lobbySideClose', () => this.setPlayPanel(false));
       go('lbInvBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openInventory(); });
+      go('lbXmasShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openShop(); });
+      go('lbShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openGoldShop(); });
       document.addEventListener('pointerdown', (e) => {
         if (e.target && (e.target.id === 'menuFsBtn' || e.target.tagName === 'INPUT')) return;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) this.enterFullscreen();
