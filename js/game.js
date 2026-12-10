@@ -5481,6 +5481,9 @@
       const P = this.P;
       const W = this.wpn();
       if (P.reloading || P.dead || this.state !== 'playing') return;
+      /* 🔒 발사 쿨다운 — 버튼을 연타해도 쿨다운 중에는 절대 나가지 않는다
+         (AWP 1.3초 · 스노우볼 건 0.62초 등 단발 무기의 연사 방지) */
+      if (this.gunCool > 0) return;
       if (P.ammo <= 0) {
         this.audio.empty();
         this.gunCool = 0.25;

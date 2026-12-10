@@ -425,55 +425,55 @@
       const grip = mesh(new THREE.BoxGeometry(0.044, 0.108, 0.056), oliveDk, 0, -0.092, 0.038);
       grip.rotation.x = 0.24; g.add(grip);
       g.add(mesh(new THREE.BoxGeometry(0.048, 0.013, 0.058), black2, 0, -0.148, 0.058).rotateX(0.24));
-      g.add(mesh(new THREE.BoxGeometry(0.014, 0.006, 0.080), black2, 0, -0.052, -0.012));
-      g.add(mesh(new THREE.BoxGeometry(0.005, 0.026, 0.007), steel, 0, -0.034, -0.006));
+      g.add(mesh(new THREE.BoxGeometry(0.014, 0.006, 0.080), black2, 0, -0.070, -0.012));
+      g.add(mesh(new THREE.BoxGeometry(0.005, 0.026, 0.007), steel, 0, -0.062, -0.006));
 
-      /* ---- 리시버(총몸) · 포어엔드 ---- */
-      g.add(mesh(new THREE.BoxGeometry(0.062, 0.080, 0.235), olive, 0, 0.008, -0.045));
-      g.add(mesh(new THREE.BoxGeometry(0.064, 0.010, 0.200), oliveHi, 0, 0.047, -0.045));
-      g.add(mesh(new THREE.BoxGeometry(0.058, 0.064, 0.300), olive, 0, -0.006, -0.280));
+      /* ---- 리시버(총몸) · 포어엔드 — 초록 몸통 윗면을 y = 0.012 한 줄로 맞춘다 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.060, 0.072, 0.240), olive, 0, -0.024, -0.045));
+      g.add(mesh(new THREE.BoxGeometry(0.062, 0.008, 0.034), oliveHi, 0, 0.008, 0.066));
+      g.add(mesh(new THREE.BoxGeometry(0.058, 0.056, 0.310), olive, 0, -0.016, -0.290));
+      /* 포어엔드 윗면의 홈 — 총열이 이 줄에 앉힌다 */
+      g.add(mesh(new THREE.BoxGeometry(0.032, 0.003, 0.310), oliveDk, 0, 0.0105, -0.290));
       /* 포어엔드 옆 통풍구 */
       for (const s of [-1, 1]) {
         for (let i = 0; i < 4; i++) {
-          g.add(mesh(new THREE.BoxGeometry(0.003, 0.020, 0.032), black, s * 0.0295, -0.004, -0.200 - i * 0.052));
+          g.add(mesh(new THREE.BoxGeometry(0.003, 0.020, 0.032), black, s * 0.0295, -0.016, -0.210 - i * 0.052));
         }
       }
       /* 포어엔드 아래 레일 — 탄창집(매그웰) 자리는 비워 둔다 */
-      g.add(mesh(new THREE.BoxGeometry(0.050, 0.010, 0.268), oliveDk, 0, -0.036, -0.294));
-      /* 탄창집(매그웰) — 리시버 아래에서 탄창을 감싸는 검은 하우징 */
-      g.add(mesh(new THREE.BoxGeometry(0.050, 0.030, 0.078), black2, 0, -0.040, -0.108));
-      g.add(mesh(new THREE.BoxGeometry(0.044, 0.010, 0.084), U.flat(0x0a0c0e), 0, -0.054, -0.108));
+      g.add(mesh(new THREE.BoxGeometry(0.050, 0.010, 0.268), oliveDk, 0, -0.049, -0.300));
+      /* 탄창집(매그웰) — 초록 몸통 아래로 살짝 내민 검은 하우징 */
+      g.add(mesh(new THREE.BoxGeometry(0.050, 0.034, 0.080), black2, 0, -0.062, -0.108));
+      g.add(mesh(new THREE.BoxGeometry(0.044, 0.010, 0.086), U.flat(0x0a0c0e), 0, -0.080, -0.108));
 
-      /* ---- 총열 · 총구제동기 (무광 검정) ---- */
-      const shank = mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.100, 12), black2, 0, 0.012, -0.340);
-      shank.rotation.x = Math.PI / 2; g.add(shank);
-      const barrel = mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.520, 14), black, 0, 0.012, -0.600);
+      /* ---- 검은 리시버 블록 — 초록 몸통 위에 반듯하게 얹힌 두툼한 사각 블록 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.050, 0.058, 0.222), black, 0, 0.041, -0.079));
+      g.add(mesh(new THREE.BoxGeometry(0.046, 0.006, 0.226), blackRib, 0, 0.0695, -0.079));   // 윗면 판
+      g.add(mesh(new THREE.BoxGeometry(0.052, 0.008, 0.062), black2, 0, 0.0145, -0.079));     // 아래 텍
+
+      /* ---- 총열 — 포어엔드 홈에 앉혀 앞으로 길게 뻣는 매끈한 검정 원통
+         (사진처럼 총구제동기는 없다 — 끝은 크라운 링만 있는 가는 총구) ---- */
+      const barrel = mesh(new THREE.CylinderGeometry(0.0152, 0.0138, 0.960, 14), black, 0, 0.0268, -0.520);
       barrel.rotation.x = Math.PI / 2; g.add(barrel);
-      /* 배럴 위 하이라이트 띠 (무광 검정이 밋밋하지 않게) */
-      g.add(mesh(new THREE.BoxGeometry(0.006, 0.003, 0.500), blackRib, 0, 0.028, -0.600));
-      /* 총구제동기 — 앞뒤 테 + 위쪽 배기 포트 3개 */
-      const mz = mesh(new THREE.CylinderGeometry(0.027, 0.025, 0.090, 12), black2, 0, 0.012, -0.905);
-      mz.rotation.x = Math.PI / 2; g.add(mz);
-      const mzFront = mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.014, 12), blackRib, 0, 0.012, -0.948);
-      mzFront.rotation.x = Math.PI / 2; g.add(mzFront);
-      const bore = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.020, 10), U.flat(0x0a0c0e), 0, 0.012, -0.952);
+      /* 총열 위 얇은 하이라이트 띠 (무광 검정이 밋밋하지 않게) */
+      g.add(mesh(new THREE.BoxGeometry(0.005, 0.0025, 0.700), blackRib, 0, 0.0412, -0.600));
+      /* 총구 — 살짝 들어간 크라운 링 + 구멍 */
+      g.add(mesh(new THREE.TorusGeometry(0.0132, 0.0022, 6, 14), blackRib, 0, 0.0268, -0.9975));
+      const bore = mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.030, 10), U.flat(0x0a0c0e), 0, 0.0268, -0.990);
       bore.rotation.x = Math.PI / 2; g.add(bore);
-      for (let i = 0; i < 3; i++) {
-        g.add(mesh(new THREE.BoxGeometry(0.030, 0.010, 0.016), U.flat(0x0a0c0e), 0, 0.026, -0.878 - i * 0.024));
+
+      /* ---- 위쪽 피카티니 레일 — 리시버 블록 윗면에 바작 얹는다 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.038, 0.013, 0.250), black, 0, 0.0765, -0.095));
+      for (let i = 0; i < 10; i++) {
+        g.add(mesh(new THREE.BoxGeometry(0.041, 0.004, 0.008), blackRib, 0, 0.0845, -0.205 + i * 0.024));
       }
 
-      /* ---- 위쪽 피카티니 레일 ---- */
-      g.add(mesh(new THREE.BoxGeometry(0.042, 0.013, 0.300), black, 0, 0.056, -0.080));
-      for (let i = 0; i < 12; i++) {
-        g.add(mesh(new THREE.BoxGeometry(0.045, 0.005, 0.008), blackRib, 0, 0.062, -0.210 + i * 0.024));
-      }
-
-      /* ---- 큰 망원 스코프 ---- */
-      g.add(mesh(new THREE.BoxGeometry(0.036, 0.022, 0.110), black2, 0, 0.078, -0.060));
-      for (const z of [0.010, -0.200]) {
-        const ring = mesh(new THREE.TorusGeometry(0.030, 0.008, 8, 16), blackRib, 0, AWP_SIGHT_Y, z);
+      /* ---- 큰 망원 스코프 — 레일 위 마운트에 두 링으로 반듯하게 얹는다 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.036, 0.020, 0.120), black2, 0, 0.0855, -0.060));
+      for (const z of [0.000, -0.190]) {
+        const ring = mesh(new THREE.TorusGeometry(0.0295, 0.0075, 8, 16), blackRib, 0, AWP_SIGHT_Y, z);
         g.add(ring);
-        g.add(mesh(new THREE.BoxGeometry(0.030, 0.030, 0.016), black2, 0, 0.086, z));
+        g.add(mesh(new THREE.BoxGeometry(0.034, 0.018, 0.022), black2, 0, 0.0865, z));
       }
       const tube = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.350, 16), black, 0, AWP_SIGHT_Y, AWP_SIGHT_Z);
       tube.rotation.x = Math.PI / 2; g.add(tube);
@@ -509,7 +509,7 @@
 
       /* ---- 오른쪽 노리쇠 손잡이 (사격·장전 때 움직인다) ---- */
       const bolt = new THREE.Group();
-      bolt.position.set(0.040, 0.020, 0.010);
+      bolt.position.set(0.024, 0.036, -0.060);
       g.add(bolt);
       this.awpBolt = bolt;
       const boltBody = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.180, 12), steel, 0, 0, 0);
@@ -521,7 +521,7 @@
       bolt.add(mesh(new THREE.SphereGeometry(0.0185, 10, 8), steel, 0.058, 0, 0.076));
       bolt.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.030, 8), blackRib, 0.010, 0, 0.076).rotateZ(Math.PI / 2));
       /* 배출구 */
-      g.add(mesh(new THREE.BoxGeometry(0.004, 0.022, 0.070), U.flat(0x0a0c0e), 0.031, 0.030, -0.005));
+      g.add(mesh(new THREE.BoxGeometry(0.004, 0.022, 0.070), U.flat(0x0a0c0e), 0.0262, 0.042, -0.005));
 
       /* ---- 손 / 팔 (M4A1·스노우볼 건과 똑같은 형상) ---- */
       /* 왼손은 포어엔드(y -0.041~0.026, x ±0.029)를 왼쪽에서 감싼다 —
@@ -529,7 +529,7 @@
          팔은 뒤·아래에서 비스듬히 올라오게 돌려야 손목이 화면 밖에서 자연스럽다. */
       const armFix = 1 / AWP_SCALE;
       this.awpArmRot = { rx: 0.45, ry: -0.45 };
-      this.awpRestL = { x: -0.022, y: -0.018, z: -0.300 };
+      this.awpRestL = { x: -0.022, y: -0.032, z: -0.300 };
       const armL = this.makeLeftArm();
       armL.scale.setScalar(armFix);
       armL.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
@@ -551,12 +551,12 @@
         map: U.tex.flash(), color: 0xffd9a0, blending: THREE.AdditiveBlending,
         transparent: true, depthWrite: false
       }));
-      this.awpMuzzle.position.set(0, 0.012, -0.965);
+      this.awpMuzzle.position.set(0, 0.0268, -1.005);
       this.awpMuzzle.scale.setScalar(0.24);
       this.awpMuzzle.visible = false;
       g.add(this.awpMuzzle);
       this.awpLight = new THREE.PointLight(0xffc070, 0, 2.2);
-      this.awpLight.position.set(0, 0.012, -0.950);
+      this.awpLight.position.set(0, 0.0268, -0.985);
       g.add(this.awpLight);
 
       /* 조준 기준점 (스코프 광축) */
@@ -777,7 +777,7 @@
         this.boltOpen = 0;
         this.boltHold = false;
         this.awpAmmo = 5;
-        if (this.awpBolt) { this.awpBolt.rotation.z = 0; this.awpBolt.position.set(0.040, 0.020, 0.010); }
+        if (this.awpBolt) { this.awpBolt.rotation.z = 0; this.awpBolt.position.set(0.024, 0.036, -0.060); }
         if (this.awpMag) { this.awpMag.visible = true; this.awpMag.position.y = 0; }
         if (this.awpLeftArm && this.awpRestL) {
           this.awpLeftArm.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
@@ -1401,7 +1401,7 @@
 
       if (this.awpBolt) {
         this.awpBolt.rotation.z = rot;
-        this.awpBolt.position.set(0.040 + pull * 0.04, 0.020, 0.010 + pull);
+        this.awpBolt.position.set(0.024 + pull * 0.04, 0.036, -0.060 + pull);
       }
       if (this.awpMag) {
         this.awpMag.visible = magVis;
