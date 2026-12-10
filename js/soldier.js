@@ -47,9 +47,12 @@
   }
 
   class Soldier {
-    constructor(team) {
+    constructor(team, skin) {
       const T = TEAM[team] || TEAM.red;
       this.team = team;
+      this.skin = 'default';          // 'default' | 'santa'
+      this._dress = {};
+      this._santa = null;
       this.dead = false;
       this.group = new THREE.Group();
       this.hitMeshes = [];
@@ -58,7 +61,7 @@
       const cloth = U.flat(T.cloth);
       const vest = U.flat(T.vest);
       const dark = U.flat(0x14171a);
-      const skin = U.flat(0xb08a6a);
+      const skinMat = U.flat(0xb08a6a);
 
       const root = this.group;
 
@@ -85,6 +88,8 @@
       shoulder.position.y = 0.50; this.torso.add(shoulder);
       const armband = boxM(0.08, 0.10, 0.23, U.flat(T.accent));
       armband.position.set(0.215, 0.44, 0); this.torso.add(armband);
+      /* 기본 복장 부품 — 스킨을 갈아입을 때 색·표시를 바꾼다 */
+      Object.assign(this._dress, { pelvis, chest, vest: v, pouch, pack: backPack, shoulder, armband });
 
       /* head + helmet + visor + mask */
       this.head = new THREE.Group();
@@ -93,9 +98,9 @@
       /* neck + collar — 목이 몸통(어깨판)까지 내려와 틈 없이 붙는다 */
       const collar = cylM(0.098, 0.108, 0.075, 10, vest);
       collar.position.y = 0.545; this.torso.add(collar);
-      const neck = cylM(0.062, 0.088, 0.22, 10, skin);
+      const neck = cylM(0.062, 0.088, 0.22, 10, skinMat);
       neck.position.y = -0.03; this.head.add(neck);
-      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), skin);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), skinMat);
       skull.position.y = 0.12; skull.scale.set(1, 1.12, 1.05); this.head.add(skull);
       const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.138, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), dark);
       helmet.position.y = 0.145; this.head.add(helmet);
@@ -107,6 +112,7 @@
       visor.position.set(0, 0.135, 0.128); this.head.add(visor);
       const mask = boxM(0.10, 0.075, 0.06, U.flat(0x22262a));
       mask.position.set(0, 0.05, 0.10); this.head.add(mask);
+      Object.assign(this._dress, { collar, skull, helmet, brim, goggle, visor, mask });
 
       /* arms */
       const mkArm = (sign) => {
@@ -121,7 +127,7 @@
         fore.position.y = -0.13; elbow.add(fore);
         const hand = boxM(0.10, 0.11, 0.12, dark);
         hand.position.y = -0.30; elbow.add(hand);
-        return { up, elbow };
+        return { up, elbow, upper, fore, hand };
       };
       this.armL = mkArm(-1);
       this.armR = mkArm(1);
@@ -141,10 +147,12 @@
         boot.position.set(0, -0.42, 0.03); knee.add(boot);
         const pad = boxM(0.17, 0.10, 0.19, U.flat(0x3a3a32));
         pad.position.set(0, -0.04, 0.01); knee.add(pad);
-        return { hip, knee };
+        return { hip, knee, thigh, shin, boot, pad };
       };
       this.legL = mkLeg(-1);
       this.legR = mkLeg(1);
+      this._dress.arms = [this.armL, this.armR];
+      this._dress.legs = [this.legL, this.legR];
 
       /* rifle held in front */
       this.rifle = new THREE.Group();
@@ -175,6 +183,9 @@
       this.snowRifle = this.buildSnowRifle();
       this.snowRifle.visible = false;
       this.gunKind = 'm4a1';
+
+      /* 🎅 캐릭터 스킨 — 기본은 기존 SWAT 복장, 'santa'면 산타 복장으로 갈아입는다 */
+      if (skin === 'santa') this.setSkin('santa');
 
       /* soft ground shadow */
       this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05),
@@ -271,6 +282,123 @@
       add(new THREE.SphereGeometry(0.015, 6, 5), black2, 0.042, 0, -0.205);
       add(new THREE.SphereGeometry(0.015, 6, 5), black2, -0.042, 0, -0.205);
       return g;
+    }
+
+    /* ============================================================
+       🎅 산타 캐릭터 스킨
+       빨간 코트·바지 + 흰 털 단(깃·소매·밑단·바지 끝),
+       어두운 갈색 벨트 + 금색 사각 버클, 갈색 부츠·장갑,
+       흰 털 테두리 빨간 모자(삐죽 꺾인 끝 + 흰 방울), 덥수룩한 흰 수염·콧수염
+       ============================================================ */
+    buildSanta() {
+      if (this._santa) return this._santa;
+      const M = {
+        coat: U.flat(0xc2262c), coatDk: U.flat(0x8f1a20),
+        fur: U.flat(0xf7fafc), belt: U.flat(0x4a2c17),
+        buckle: U.flat(0xf3c64c), buckleDk: U.flat(0x7a5210),
+        leather: U.flat(0x7d4b29), mitten: U.flat(0x6a3d20),
+        cheek: U.flat(0xdd8f80), eye: U.flat(0x2a2f35)
+      };
+      const SPH = new THREE.SphereGeometry(1, 12, 9);
+      const torsoG = new THREE.Group();
+      const headG = new THREE.Group();
+      this.torso.add(torsoG);
+      this.head.add(headG);
+      const made = [];
+      const put = (parent, geo, mat, x, y, z, s) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        if (s) m.scale.set(s[0], s[1], s[2]);
+        parent.add(m);
+        m.userData.soldier = this;
+        m.frustumCulled = true;
+        made.push(m);
+        return m;
+      };
+      const BOX = U.unitBox();
+
+      /* ---- 몸통: 코트 밑단 · 흰 털 · 벨트 · 금 버클 · 앞 털 단 · 털 깃 ---- */
+      put(torsoG, BOX, M.coat, 0, -0.05, 0, [0.41, 0.23, 0.255]);
+      put(torsoG, BOX, M.fur, 0, -0.168, 0, [0.43, 0.075, 0.275]);
+      put(torsoG, BOX, M.belt, 0, 0.125, 0, [0.415, 0.09, 0.262]);
+      put(torsoG, BOX, M.buckle, 0, 0.125, 0.134, [0.115, 0.082, 0.024]);
+      put(torsoG, BOX, M.buckleDk, 0, 0.125, 0.147, [0.056, 0.036, 0.012]);
+      put(torsoG, BOX, M.fur, 0, 0.315, 0.117, [0.085, 0.365, 0.022]);
+      /* 털 깃 — 둥근 덩어리 세 개로 폭신하게 */
+      put(torsoG, SPH, M.fur, 0, 0.512, 0.02, [0.155, 0.058, 0.118]);
+      put(torsoG, SPH, M.fur, -0.15, 0.498, 0.02, [0.085, 0.055, 0.10]);
+      put(torsoG, SPH, M.fur, 0.15, 0.498, 0.02, [0.085, 0.055, 0.10]);
+
+      /* ---- 팔: 소매 털 단 ---- */
+      this._dress.arms.forEach((a) => {
+        put(a.elbow, SPH, M.fur, 0, -0.245, 0, [0.082, 0.05, 0.082]);
+      });
+      /* ---- 다리: 바지 끝 털 단 ---- */
+      this._dress.legs.forEach((l) => {
+        put(l.knee, SPH, M.fur, 0, -0.35, 0, [0.088, 0.056, 0.09]);
+      });
+
+      /* ---- 얼굴: 흰 수염 · 콧수염 · 코 · 볼 · 눈 · 눈썹 ---- */
+      put(headG, SPH, M.fur, 0, -0.045, 0.035, [0.130, 0.164, 0.103]);
+      put(headG, SPH, M.fur, 0, -0.185, 0.02, [0.072, 0.094, 0.06]);
+      put(headG, SPH, M.fur, -0.048, 0.058, 0.093, [0.062, 0.032, 0.036]);
+      put(headG, SPH, M.fur, 0.048, 0.058, 0.093, [0.062, 0.032, 0.036]);
+      put(headG, SPH, M.cheek, 0, 0.098, 0.112, [0.031, 0.030, 0.026]);
+      put(headG, SPH, M.cheek, -0.077, 0.068, 0.076, [0.030, 0.027, 0.024]);
+      put(headG, SPH, M.cheek, 0.077, 0.068, 0.076, [0.030, 0.027, 0.024]);
+      put(headG, SPH, M.eye, -0.043, 0.145, 0.098, [0.0145, 0.0145, 0.012]);
+      put(headG, SPH, M.eye, 0.043, 0.145, 0.098, [0.0145, 0.0145, 0.012]);
+      put(headG, SPH, M.fur, -0.047, 0.173, 0.094, [0.042, 0.011, 0.014]);
+      put(headG, SPH, M.fur, 0.047, 0.173, 0.094, [0.042, 0.011, 0.014]);
+
+      /* ---- 모자: 흰 털 테 · 빨간 원뿔 · 옆으로 꺾인 끝 · 흰 방울 ---- */
+      const brim = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.031, 8, 16), M.fur);
+      brim.position.set(0, 0.207, 0);
+      brim.rotation.x = Math.PI / 2;
+      brim.userData.soldier = this;
+      headG.add(brim); made.push(brim);
+      const crown = put(headG, new THREE.ConeGeometry(0.129, 0.21, 12), M.coat, 0, 0.312, 0);
+      crown.rotation.z = -0.10;
+      const tip = put(headG, new THREE.ConeGeometry(0.062, 0.17, 10), M.coat, 0.100, 0.395, -0.02);
+      tip.rotation.z = -2.0;                 /* 오른쪽으로 축 늘어진 끝 */
+      put(headG, SPH, M.fur, 0.185, 0.360, -0.02, [0.055, 0.055, 0.055]);
+
+      this._santa = { torsoG, headG, meshes: made };
+      return this._santa;
+    }
+
+    /* 스킨 갈아입기 — 'default' ↔ 'santa' (기본 부품을 숨기고 색만 바꾼다) */
+    setSkin(id) {
+      const want = id === 'santa' ? 'santa' : 'default';
+      if (this.skin === want) return this;
+      this.skin = want;
+      const on = want === 'santa';
+      if (on && !this._santa) this.buildSanta();
+      const D = this._dress;
+      if (this._santa) {
+        this._santa.torsoG.visible = on;
+        this._santa.headG.visible = on;
+      }
+      ['vest', 'pouch', 'pack', 'armband', 'helmet', 'brim', 'goggle', 'visor', 'mask', 'collar'].forEach((k) => {
+        const m = D[k];
+        if (m) m.visible = !on;
+      });
+      const swap = (m, mat) => {
+        if (!m) return;
+        if (!m.userData.baseMat) m.userData.baseMat = m.material;
+        m.material = on ? mat : m.userData.baseMat;
+      };
+      /* 빨간 코트·바지 */
+      swap(D.chest, U.flat(0xc2262c));
+      swap(D.shoulder, U.flat(0xc2262c));
+      swap(D.pelvis, U.flat(0xc2262c));
+      (D.arms || []).forEach((a) => { swap(a.upper, U.flat(0xc2262c)); swap(a.fore, U.flat(0xc2262c)); swap(a.hand, U.flat(0x6a3d20)); });
+      (D.legs || []).forEach((l) => {
+        swap(l.thigh, U.flat(0xc2262c)); swap(l.shin, U.flat(0xd22c33));
+        swap(l.boot, U.flat(0x7d4b29));
+        if (l.pad) l.pad.visible = !on;
+      });
+      return this;
     }
 
     /* 어떤 무기를 들었는지 (3인칭) */

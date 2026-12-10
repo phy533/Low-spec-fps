@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=250">
+<link rel="stylesheet" href="css/style.css?v=251">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -128,7 +128,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.3</span>
+      <span class="ver" id="verTag">ALPHA v1.8.4</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -268,26 +268,18 @@
     </div>
   </section>
 
-  <!-- ============ INVENTORY ============ -->
+  <!-- ============ INVENTORY (내용은 비워 둔다) ============ -->
   <section class="screen" id="invModal">
     <div class="panel wide inv-panel">
-      <header><h2>🎒 인벤토리</h2><button class="x" id="invClose" type="button">✕</button></header>
-      <div class="inv-wallet">
-        <span class="inv-wallet-lbl">보유 코인</span>
-        <b id="invCoins">0</b>
-        <span class="inv-gold-chip" id="invGold" title="일반 골드 코인">0</span>
-        <small id="invAttendNote">🎄 출석 0 / 14일</small>
-      </div>
-      <div class="inv-body" id="invBody">
-        <div class="inv-sec">무기</div>
-        <div class="inv-grid" id="invWpnGrid"></div>
-        <div class="inv-sec">총기 스킨</div>
-        <div class="inv-grid" id="invGrid"></div>
-      </div>
-      <div class="attend-foot">
-        <span class="attend-note" id="invNote">무기·스킨 칸을 다듬고 있어요. 장착한 무기·스킨은 그대로 적용됩니다.</span>
-        <button class="go alt" id="invGoAttend" type="button">🎄 출석 보러 가기</button>
-      </div>
+      <header>
+        <h2>🎒 인벤토리</h2>
+        <div class="panel-chips">
+          <span class="inv-gold-chip" id="invCoins" title="크리스마스 코인">0</span>
+          <span class="inv-gold-chip" id="invGold" title="일반 골드 코인">0</span>
+          <button class="x" id="invClose" type="button">✕</button>
+        </div>
+      </header>
+      <div class="panel-blank" aria-hidden="true"></div>
     </div>
   </section>
 
@@ -296,6 +288,18 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.4</div>
+          <ul>
+            <li>🎅 <b>산타 캐릭터 스킨</b>을 만들었습니다 — 빨간 코트와 바지에 흰 털 단, 어두운 가죽 벨트와 금색 버클, 갈색 부츠·장갑, 흰 털 테두리 빨간 모자(삐죽 꺾인 끝과 흰 방울), 덥수룩한 흰 수염까지 3D로 입혔습니다</li>
+            <li>👣 <b>눈 위에 발자국</b>이 남습니다 — 걸을 때 좌우 발이 번갈아 찍히고, 약 7초에 걸쳐 서서히 옅어지며 사라집니다 (가까이 지나가는 적 발자국도 남아요)</li>
+            <li>❄️ 맵에 <b>눈더미를 더 풍성하게</b> 쌓았습니다 — 건물 밑동·경계 담장·모서리·상자와 드럼통 옆에 폭신한 눈이 수북합니다</li>
+            <li>🛠 <b>가만히 서 있을 때 덜덜 떨리던 문제</b>를 고쳤습니다 — 서 있는데도 계단 오르기 보정이 계속 걸리던 것과 화면 흔들림의 잔여값을 정리했습니다</li>
+            <li>📱 <b>인벤토리·상점 전체화면</b>이 오른쪽으로 쏠려 <b>✕ 버튼을 못 누르던 문제</b>를 고쳤습니다 — 이제 화면 안에 정확히 들어옵니다</li>
+            <li>🎒 인벤토리·상점은 <b>가운데를 완전히 비웠습니다</b> — 위쪽 제목·코인·✕ 만 남기고 깔끔하게 비어 있어요</li>
+            <li>⚙ 설정에서 <b>총 스킨 항목</b>을 정리했습니다 — 설정은 조작·조준·그래픽·소리만 담당합니다</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.3</div>
           <ul>
@@ -682,10 +686,6 @@
         </div>
       </div>
       <div class="setting row">
-        <span>총 스킨<small class="skin-hint" id="skinHint">🎄 14일 출석으로 해금</small></span>
-        <button class="toggle on" id="skinTog">기본</button>
-      </div>
-      <div class="setting row">
         <span>조작 버튼 배치</span>
         <button class="toggle" id="btnEditHud" type="button">위치 편집</button>
       </div>
@@ -831,33 +831,31 @@
     </div>
   </section>
 
-  <!-- ============ 🛒 상점 (준비 중) ============ -->
+  <!-- ============ 🛒 크리스마스 상점 (내용은 비워 둔다) ============ -->
   <section class="screen" id="shopModal">
     <div class="panel wide">
-      <header><h2>🎁 크리스마스 상점</h2><button class="x" id="shopClose" type="button">✕</button></header>
-      <div class="inv-wallet">
-        <span class="inv-wallet-lbl">보유 크리스마스 코인</span>
-        <b id="shopCoins">0</b>
-      </div>
-      <div class="shop-empty">
-        <b>크리스마스 코인 상점 상품을 준비하고 있습니다.</b>
-        <span>새 상품이 열리면 이곳에서 크리스마스 코인으로 교환할 수 있어요.</span>
-      </div>
+      <header>
+        <h2>🎁 크리스마스 상점</h2>
+        <div class="panel-chips">
+          <span class="inv-gold-chip" id="shopCoins" title="크리스마스 코인">0</span>
+          <button class="x" id="shopClose" type="button">✕</button>
+        </div>
+      </header>
+      <div class="panel-blank" aria-hidden="true"></div>
     </div>
   </section>
 
-  <!-- ============ 🛒 일반 코인 상점 (준비 중) ============ -->
+  <!-- ============ 🛒 일반 코인 상점 (내용은 비워 둔다) ============ -->
   <section class="screen" id="goldShopModal">
     <div class="panel wide">
-      <header><h2>🛒 일반 상점</h2><button class="x" id="goldShopClose" type="button">✕</button></header>
-      <div class="inv-wallet">
-        <span class="inv-wallet-lbl">보유 일반 코인</span>
-        <span class="inv-gold-chip" id="goldShopGold" title="일반 골드 코인">0</span>
-      </div>
-      <div class="shop-empty">
-        <b>준비 중입니다.</b>
-        <span>일반 코인 상점 상품을 준비하고 있습니다. 새 상품이 열리면 이곳에서 골드 코인으로 교환할 수 있어요.</span>
-      </div>
+      <header>
+        <h2>🛒 일반 상점</h2>
+        <div class="panel-chips">
+          <span class="inv-gold-chip" id="goldShopGold" title="일반 골드 코인">0</span>
+          <button class="x" id="goldShopClose" type="button">✕</button>
+        </div>
+      </header>
+      <div class="panel-blank" aria-hidden="true"></div>
     </div>
   </section>
 
@@ -956,14 +954,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=250"></script>
-<script src="js/map_anyang.js?v=250"></script>
-<script src="js/world.js?v=250"></script>
-<script src="js/soldier.js?v=250"></script>
-<script src="js/viewmodel.js?v=250"></script>
-<script src="js/net.js?v=250"></script>
-<script src="js/db.js?v=250"></script>
-<script src="js/game.js?v=250"></script>
+<script src="js/util.js?v=251"></script>
+<script src="js/map_anyang.js?v=251"></script>
+<script src="js/world.js?v=251"></script>
+<script src="js/soldier.js?v=251"></script>
+<script src="js/viewmodel.js?v=251"></script>
+<script src="js/net.js?v=251"></script>
+<script src="js/db.js?v=251"></script>
+<script src="js/game.js?v=251"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

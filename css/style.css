@@ -855,39 +855,40 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
    인벤토리 — 지금은 내용을 비워 둔다 (잠깐)
    ============================================================ */
 .inv-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.inv-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;
-  min-height:170px;padding:26px 14px;text-align:center;border-radius:10px;
-  border:1px dashed rgba(255,255,255,.14);background:rgba(255,255,255,.02)}
-.inv-empty i{font-style:normal;font-size:30px;line-height:1;opacity:.85}
-.inv-empty b{font-size:14px;letter-spacing:.02em;color:#e7eef6}
-.inv-empty span{font-size:11.5px;line-height:1.55;color:var(--dim);max-width:360px}
 
 /* ============================================================
    인벤토리 · 상점 — 작은 팝업 대신 화면 전체를 채우는 패널
+   · 화면 오른쪽으로 쏠리거나 ✕ 가 화면 밖으로 나가지 않게
+     바깥 상자·패널 모두 fixed inset:0 / 100% 로 고정한다
    ============================================================ */
-#invModal, #shopModal, #goldShopModal{place-items:stretch}
+#invModal, #shopModal, #goldShopModal{
+  position:fixed;inset:0;padding:0;display:none;overflow:hidden;place-items:stretch;
+  width:100%;height:100%;max-width:none;max-height:none;margin:0;
+  background:radial-gradient(120% 100% at 50% 0%,rgba(14,20,28,.86),rgba(5,6,8,.96) 60%,rgba(3,4,6,.98) 100%)}
+#invModal.on, #shopModal.on, #goldShopModal.on{display:block}
 #invModal > .panel, #shopModal > .panel, #goldShopModal > .panel{
-  width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;min-height:0;
-  margin:0;border:none;border-radius:0;box-shadow:none;transform:none;
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;min-height:0;
+  margin:0;border:none;border-radius:0;box-shadow:none;transform:none;box-sizing:border-box;
   background:linear-gradient(180deg,#12161d 0%,#0a0d12 55%,#06090d 100%);
   padding:calc(10px + var(--safeT)) calc(14px + var(--safeR)) calc(10px + var(--safeB)) calc(14px + var(--safeL));
   display:flex;flex-direction:column;overflow:hidden}
 #invModal > .panel header, #shopModal > .panel header, #goldShopModal > .panel header{
-  flex:0 0 auto;justify-content:space-between;gap:10px;margin:0 0 10px;padding-bottom:9px;
+  flex:0 0 auto;justify-content:space-between;gap:10px;margin:0;padding-bottom:9px;
   border-bottom:1px solid rgba(255,255,255,.10)}
 #invModal > .panel header h2, #shopModal > .panel header h2, #goldShopModal > .panel header h2{
-  font-size:16px;letter-spacing:.1em;color:#fff}
-#invModal > .panel .inv-wallet, #shopModal > .panel .inv-wallet, #goldShopModal > .panel .inv-wallet{
-  flex:0 0 auto;margin-bottom:10px}
-#invModal > .panel .attend-foot, #shopModal > .panel .attend-foot, #goldShopModal > .panel .attend-foot{
-  flex:0 0 auto;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
-#shopModal > .panel .shop-empty, #goldShopModal > .panel .shop-empty{
-  flex:1 1 auto;justify-content:center;margin:0;padding:24px 18px;border-radius:10px}
+  flex:1 1 auto;min-width:0;font-size:16px;letter-spacing:.1em;color:#fff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel-chips{flex:0 0 auto;display:flex;align-items:center;gap:7px}
+.panel-chips .inv-gold-chip{display:inline-flex;align-items:center;height:30px;padding:0 9px}
+.panel-chips .x{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0}
+/* 가운데는 완전히 비어 있다 (배경만) */
+.panel-blank{flex:1 1 auto;min-height:0}
 @media (max-height:440px){
   #invModal > .panel, #shopModal > .panel, #goldShopModal > .panel{padding:8px calc(12px + var(--safeR)) 8px calc(12px + var(--safeL))}
-  #invModal > .panel header, #shopModal > .panel header, #goldShopModal > .panel header{margin-bottom:7px;padding-bottom:6px}
+  #invModal > .panel header, #shopModal > .panel header, #goldShopModal > .panel header{padding-bottom:6px}
   #invModal > .panel header h2, #shopModal > .panel header h2, #goldShopModal > .panel header h2{font-size:14px}
-  .inv-empty{min-height:120px;padding:16px 12px}
+  .panel-chips .inv-gold-chip{height:26px;font-size:12px}
+  .panel-chips .x{width:26px;height:26px}
 }
 
 /* 🎚 그래픽 품질 (낮음 · 보통 · 높음) 세그먼트 */
@@ -908,7 +909,3 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .lb-gear:hover{border-color:rgba(255,194,71,.9);color:#fff}
 .lb-gear:active{transform:translateY(1px)}
 @media (max-height:440px){ .lb-gear{width:36px;height:36px;border-radius:10px} .lb-gear svg{width:21px;height:21px} }
-
-/* 인벤토리 빈 상태가 패널 높이를 채우게 (폰 가로에서도 허전하지 않게) */
-#invModal .inv-body{display:flex;flex-direction:column}
-#invModal .inv-empty{flex:1 1 auto}

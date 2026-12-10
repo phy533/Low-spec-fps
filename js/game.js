@@ -114,7 +114,7 @@
       this.scene = new THREE.Scene();
       this.mapId = 'arena';
       this.world = new LSF.World(this.scene, this.mapId);
-      this.camera = new THREE.PerspectiveCamera(63, 1, 0.06, 360);
+      this.camera = new THREE.PerspectiveCamera(63, 1, 0.1, 360);
       this.camera.rotation.order = 'YXZ';
       this.scene.add(this.camera);
       this.vm = new LSF.ViewModel();
@@ -147,6 +147,9 @@
       this.supplyDrops = [];  // 📦 하늘에서 내려오는 보급 상자
       this.enemyBullets = []; // 적이 쏜 실제 탄환 (날아가서 맞으면 피해)
       this.decals = [];       // 벽·바닥 탄흔
+      this.footprints = [];   // 👣 눈 위 발자국 (풀)
+      this.fpDist = 0;
+      this.fpSide = 1;
       this.sandboxWaves = false;
       this.feedTimers = [];
       /* 🔒 예전 개발자 모드 잠금 해제는 전부 무효 — 새 키(lsfps_dev_v3)로만 열린다 */
@@ -179,7 +182,7 @@
       this.lastShotT = 0;
 
       this.settings = {
-        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', btnPos: {}, map: 'arena',
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', charSkin: 'default', btnPos: {}, map: 'arena',
         aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid'
       };
       this.profile = {
@@ -547,6 +550,37 @@
       this.toast(want === 'snowball' ? '❄️ 스노우볼 건을 들었습니다!' : 'M4A1 을 들었습니다', 1800);
       return true;
     }
+    /* ============================================================
+       🎬 캐릭터 스킨 (지금은 산타 한 벌) — 계정·개발 모드에서 고른다
+       ============================================================ */
+    /* 지금 입고 있는 캐릭터 스킨 id */
+    charSkinId() {
+      return this.settings.charSkin === 'santa' ? 'santa' : 'default';
+    }
+    /* 로비 3D 캐릭터에 지금 스킨을 입힌다 (친구들도 각자 스킨대로) */
+    applyCharSkin() {
+      const L = this.lobby;
+      const id = this.charSkinId();
+      if (L && L.self && L.self.setSkin) L.self.setSkin(id);
+      if (L && L.mates) {
+        for (const [, ent] of L.mates) {
+          if (!ent.s || !ent.s.setSkin) continue;
+          const rec = this.players.get(ent.id);
+          ent.s.setSkin(rec && rec.sk === 'santa' ? 'santa' : 'default');
+        }
+      }
+      return id;
+    }
+    /* 산타 복장 장착/해제 — 계정·개발 모드·__lsf 에서 호출한다 */
+    equipCharSkin(id) {
+      const want = id === 'santa' ? 'santa' : 'default';
+      this.settings.charSkin = want;
+      this.saveSettings();
+      this.applyCharSkin();
+      this.audio.ui();
+      this.toast(want === 'santa' ? '🎅 산타 복장을 입었습니다' : '기본 복장으로 돌아왔습니다', 1800);
+      return true;
+    }
     applySkin() {
       const owned = !!this.profile.xmasSkinUnlocked;
       const unlocked = this.skinAllowed('xmas');
@@ -593,30 +627,10 @@
       this.audio.ui();
     }
     renderInventory() {
+      this.syncCoinChips();
       const grid = $('invGrid');
       if (!grid) return;
-      this.syncCoinChips();
       if ($('invAttendNote')) $('invAttendNote').textContent = '🎄 출석 ' + this.claimedDays() + ' / ' + ATTEND_MAX + '일';
-      this.renderInventoryEmpty();
-    }
-
-    /* 🎒 인벤토리 내용은 잠시 비워 둔다 — 장착한 무기·스킨 값은 그대로 인게임/로비에 적용된다 */
-    renderInventoryEmpty() {
-      const body = $('invBody');
-      if (!body) return;
-      let e = $('invEmpty');
-      if (!e) {
-        e = document.createElement('div');
-        e.id = 'invEmpty';
-        e.className = 'inv-empty';
-        e.innerHTML = '<i>🎒</i><b>인벤토리를 준비하고 있어요.</b>' +
-          '<span>무기·스킨을 골라 장착하는 칸을 다듬는 중입니다. 지금 장착한 무기와 스킨은 그대로 게임과 로비에 적용돼요.</span>';
-        body.insertBefore(e, body.firstChild);
-      }
-      const wpn = $('invWpnGrid'), sk = $('invGrid');
-      if (wpn) wpn.classList.add('hidden');
-      if (sk) sk.classList.add('hidden');
-      body.querySelectorAll('.inv-sec').forEach((s) => s.classList.add('hidden'));
     }
 
     /* (나중에 다시 쓸 카드 화면) 무기 · 스킨 카드 */
@@ -1006,6 +1020,8 @@
       }
       /* 들고 있는 무기 (서버가 아직 무기 칸을 모르면 무시된다 — 기기 설정에 남는다) */
       st.equipped_weapon = this.settings.weapon === 'snowball' ? 'snowball' : 'm4a1';
+      /* 🎅 캐릭터 스킨 (서버가 아직 모르는 칸이면 그냥 무시된다 — 기기 설정에 남는다) */
+      st.char_skin = this.charSkinId();
       return st;
     }
     /* 서버 프로필을 이 기기에 반영 */
@@ -1046,9 +1062,12 @@
         this.settings.name = String(p.display_name).slice(0, 12);
         this.P.name = this.settings.name;
       }
+      /* 🎅 서버가 캐릭터 스킨을 돌려주면 그대로 입는다 (모르는 서버면 기기 값 유지) */
+      if (p.char_skin === 'santa' || p.char_skin === 'default') this.settings.charSkin = p.char_skin;
       this.saveSettings(true);
       this.applySkin();
       this.applyWeapon();
+      this.applyCharSkin();
       this.syncAttendPill();
       this.updateMenuProfile();
       this.syncAccountUI();
@@ -1747,18 +1766,6 @@
         b.addEventListener('click', () => this.setGfx(b.getAttribute('data-gfx')));
       });
       this.syncGfxUI();
-      go('skinTog', () => {
-        if (!this.skinAllowed('xmas')) {
-          this.audio.ui();
-          this.toast('🎄 14일 출석 보상으로 해금돼요!', 2400);
-          this.openAttendance();
-          return;
-        }
-        this.settings.skin = (this.settings.skin === 'xmas') ? 'default' : 'xmas';
-        this.applySkin();
-        this.saveSettings();
-        this.audio.ui();
-      });
       /* 에임 보정 · 자동 발사 토글 */
       const syncAimTog = () => {
         const a = $('aimAssistTog'), f = $('autoFireTog');
@@ -2540,6 +2547,8 @@
       sol.setHP(100);
       L.scene.add(sol.group);
       L.self = sol;
+      /* 🎅 지금 고른 캐릭터 스킨을 바로 입힌다 */
+      if (this.charSkinId() === 'santa') sol.setSkin('santa');
       /* 손에 쥔 총 — 기본/크리스마스 두 벌을 만들어 두고 장착한 것만 보여 준다 */
       sol.rifle.visible = false;
       const gd = this.makeLobbyGun(false);
@@ -2660,6 +2669,8 @@
       L.gunXmas.visible = xmas;
       if (L.gunSnow) L.gunSnow.visible = sb;
       if (L.self) L.self.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(11,22,34,.76)');
+      /* 🎅 로비 캐릭터 복장(산타)도 함께 맞춘다 */
+      this.applyCharSkin();
     }
 
     /* 로비에서 캐릭터가 들 무기 — 눈싸움 모드면 무조건 스노우볼 건 */
@@ -2690,7 +2701,8 @@
         const color = i % 2 ? '#a8e060' : '#7dd3fc';
         let ent = L.mates.get(m.id);
         if (!ent) {
-          const sol = new LSF.Soldier(i % 2 ? 'green' : 'blue');
+          const sk = (this.players.get(m.id) || {}).sk === 'santa' ? 'santa' : 'default';
+          const sol = new LSF.Soldier(i % 2 ? 'green' : 'blue', sk);
           sol.baseY = 0.31;
           sol.setAim(true);
           sol.setName(m.name, color);
@@ -2698,11 +2710,16 @@
           sol.tag.position.set(0, 1.96, 0);
           sol.setHP(100);
           L.scene.add(sol.group);
-          ent = { s: sol, name: m.name };
+          ent = { s: sol, name: m.name, id: m.id };
           L.mates.set(m.id, ent);
         } else if (ent.name !== m.name) {
           ent.name = m.name;
           ent.s.setName(m.name, color);
+        }
+        /* 상대가 산타 복장이면 로비에서도 산타로 */
+        if (ent.s.setSkin) {
+          const sk = (this.players.get(m.id) || {}).sk === 'santa' ? 'santa' : 'default';
+          if (ent.s.skin !== sk) ent.s.setSkin(sk);
         }
         const x = slots[i] !== undefined ? slots[i] : (i % 2 ? -1 : 1) * (1.3 * Math.ceil((i + 1) / 2));
         ent.s.group.position.set(x, 0.31, 0.5 + Math.abs(x) * 0.05);
@@ -2775,7 +2792,7 @@
     onHostReady(code) {
       this.myId = 'H';
       this.players.clear();
-      this.players.set('H', { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
+      this.players.set('H', { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: this.charSkinId() });
       if ($('roomCode')) $('roomCode').textContent = code;
       if ($('lobbyMode')) $('lobbyMode').textContent = this.modeLabel();
       const st = $('mpStatus');
@@ -2806,11 +2823,11 @@
 
     onJoined(code) {
       this.myId = this.net.peerId || 'C';
-      this.net.send({ t: 'hello', n: this.P.name });
+      this.net.send({ t: 'hello', n: this.P.name, sk: this.charSkinId() });
       clearInterval(this._helloT);
       this._helloT = setInterval(() => {
         if (this.netRole === 'client' && this.state === 'lobby') {
-          this.net.send({ t: 'hello', n: this.P.name });
+          this.net.send({ t: 'hello', n: this.P.name, sk: this.charSkinId() });
         } else clearInterval(this._helloT);
       }, 2500);
       if ($('roomCode')) $('roomCode').textContent = code;
@@ -2827,7 +2844,7 @@
 
     broadcastLobby() {
       if (this.netRole !== 'host' || !this.net.ready) return;
-      const list = [...this.players.entries()].map(([i, p]) => ({ i, n: p.name }));
+      const list = [...this.players.entries()].map(([i, p]) => ({ i, n: p.name, sk: p.sk || 'default' }));
       this.net.broadcast({ t: 'lobby', p: list, m: this.mode, mapId: this.mapId });
     }
 
@@ -3303,6 +3320,12 @@
         this.pushFeed('보스 스폰', 'wave');
       } else if (cmd === 'nuke') {
         this.devNuke();
+      } else if (cmd === 'skin') {
+        /* /skin santa · /skin default — 캐릭터 복장 바꾸기 */
+        const want = (parts[1] || '').toLowerCase();
+        if (want !== 'santa' && want !== 'default') { this.pushFeed('쓰는 법: /skin santa · /skin default', 'wave'); return; }
+        this.equipCharSkin(want);
+        this.pushFeed('캐릭터 스킨: ' + (want === 'santa' ? '🎅 산타' : '기본'), 'wave');
       } else {
         this.pushFeed('알 수 없는 명령어: ' + cmd, 'wave');
       }
@@ -3421,6 +3444,9 @@
       this.magDrops.length = 0;
       for (const d of this.decals) this.scene.remove(d);
       this.decals.length = 0;
+      /* 👣 발자국은 풀이라 지우지 않고 숨긴다 */
+      if (this._fpPool) for (const e of this._fpPool) { e.life = 0; e.m.visible = false; e.m.material.opacity = 0; }
+      this.fpDist = 0;
       for (const s of this.supplyDrops) this.scene.remove(s.g);
       this.supplyDrops.length = 0;
       this.enemyBullets.length = 0;
@@ -3781,10 +3807,11 @@
       switch (msg.t) {
         case 'hello': {
           const name = (msg.n || '플레이어').toString().slice(0, 12);
-          this.players.set(from, { name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
+          const sk = msg.sk === 'santa' ? 'santa' : 'default';
+          this.players.set(from, { name, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk });
           this.net.sendTo(from, {
             t: 'welcome', i: from, m: this.mode, mapId: this.mapId,
-            p: [...this.players.entries()].map(([i, p]) => ({ i, n: p.name }))
+            p: [...this.players.entries()].map(([i, p]) => ({ i, n: p.name, sk: p.sk || 'default' }))
           });
           if (this.state === 'playing') {
             this.net.sendTo(from, { t: 'go', m: this.mode, mapId: this.mapId });
@@ -3798,12 +3825,14 @@
           const p = this.players.get(from);
           if (!p) return;
           this.remoteState[from] = msg;
+          const sk = msg.sk === 'santa' ? 'santa' : 'default';
+          if (p.sk !== sk) p.sk = sk;
           if (this.state === 'playing') {
             if (this.mode === 'coop' && msg.dd && !p.dead) {
               p.dead = true; p.hp = 0; p.deaths++;
               this.checkCoopWipe();
             }
-            this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp, msg.l, msg.w);
+            this.applyRemoteState(from, msg.x, msg.y, msg.z, msg.a, msg.p, msg.c, msg.dd, p.hp, msg.l, msg.w, sk);
           }
           break;
         }
@@ -3872,8 +3901,8 @@
             this.loadMap(msg.mapId, false);
           }
           this.players.clear();
-          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false }));
-          if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false });
+          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: p.sk || 'default' }));
+          if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: this.charSkinId() });
           $('lobbyMode').textContent = this.modeLabel();
           this.updateLobbyList();
           break;
@@ -3884,7 +3913,7 @@
             this.loadMap(msg.mapId, false);
           }
           this.players.clear();
-          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false }));
+          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: p.sk || 'default' }));
           this.updateLobbyList();
           break;
         case 'go':
@@ -4000,11 +4029,12 @@
       }
     }
 
-    ensureRemote(id, name) {
+    ensureRemote(id, name, sk) {
       let r = this.remotes.get(id);
       if (r) return r;
-      const sol = new LSF.Soldier('blue');
       const p = this.players.get(id);
+      const want = sk === 'santa' ? 'santa' : ((p && p.sk) === 'santa' ? 'santa' : 'default');
+      const sol = new LSF.Soldier('blue', want);
       sol.setName(name || (p && p.name) || '플레이어', '#5fc8ff');
       this.scene.add(sol.group);
       r = {
@@ -4015,10 +4045,15 @@
       return r;
     }
 
-    applyRemoteState(id, x, y, z, a, p, c, dead, hp, lean, gun) {
-      const r = this.ensureRemote(id);
+    applyRemoteState(id, x, y, z, a, p, c, dead, hp, lean, gun, sk) {
+      const r = this.ensureRemote(id, undefined, sk);
       /* 상대가 무슨 총을 들었는지도 함께 맞춘다 (3인칭 모델) */
       if (gun && r.s.setGun && r.s.gunKind !== gun) r.s.setGun(gun);
+      /* 🎅 상대 캐릭터 스킨도 함께 맞춘다 */
+      if (sk && r.s.setSkin) {
+        const want = sk === 'santa' ? 'santa' : 'default';
+        if (r.s.skin !== want) r.s.setSkin(want);
+      }
       r.target.set(x, y, z);
       /* 카메라 yaw는 정면이 -Z, Soldier 모델은 정면이 +Z — 180° 돌려서 몸 yaw로 바꾼다 */
       const bodyYaw = (Number(a) || 0) + Math.PI;
@@ -4059,11 +4094,12 @@
         rec.deaths = p.d ?? rec.deaths;
         rec.hp = p.h ?? rec.hp;
         rec.dead = !!p.dd;
+        if (p.sk) rec.sk = p.sk === 'santa' ? 'santa' : 'default';
         if (p.i === this.myId) {
           this.P.kills = rec.kills; this.P.deaths = rec.deaths;
           return;
         }
-        this.applyRemoteState(p.i, p.x, p.y, p.z, p.a, p.p, p.c, !!p.dd, p.h ?? 100, p.l, p.w);
+        this.applyRemoteState(p.i, p.x, p.y, p.z, p.a, p.p, p.c, !!p.dd, p.h ?? 100, p.l, p.w, p.sk);
       });
       if (msg.e) {
         const seen = new Set();
@@ -4105,10 +4141,10 @@
         if (me) { me.hp = this.P.hp; me.kills = this.P.kills; me.deaths = this.P.deaths; me.dead = this.P.dead; }
         for (const [id, p] of this.players) {
           if (id === 'H') {
-            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead, w: this.weapon });
+            ps.push({ i: 'H', n: this.P.name, x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z), a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), h: this.P.hp, k: this.P.kills, d: this.P.deaths, dd: this.P.dead, w: this.weapon, sk: this.charSkinId() });
           } else {
             const st = (this.remoteState || {})[id];
-            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? Number(st.c) || 1 : 0, l: st ? r2(st.l || 0) : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead, w: st ? st.w : undefined });
+            ps.push({ i: id, n: p.name, x: st ? r2(st.x) : 0, y: st ? r2(st.y) : 0, z: st ? r2(st.z) : 0, a: st ? r2(st.a) : 0, p: st ? r2(st.p) : 0, c: st && st.c ? Number(st.c) || 1 : 0, l: st ? r2(st.l || 0) : 0, h: p.hp, k: p.kills, d: p.deaths, dd: p.dead, w: st ? st.w : undefined, sk: p.sk || 'default' });
           }
         }
         const es = [];
@@ -4123,7 +4159,7 @@
         this.net.send({
           t: 'p', x: r2(this.P.pos.x), y: r2(this.P.pos.y), z: r2(this.P.pos.z),
           a: r2(this.P.yaw), p: r2(this.P.pitch), c: this.stanceCode(), l: r2(this.P.leanA), dd: this.P.dead,
-          w: this.weapon
+          w: this.weapon, sk: this.charSkinId()
         });
       }
     }
@@ -4535,6 +4571,8 @@
 
       /* integrate + collide */
       this.moveWithCollision(dt);
+      /* 가만히 서 있을 때 0으로 수렴하던 미세한 속도를 지워 카메라·손이 떨리지 않게 */
+      if (Math.hypot(P.vel.x, P.vel.z) < 0.02) { P.vel.x = 0; P.vel.z = 0; }
 
       /* eye height + camera */
       const eyeTarget = P.slide.t > 0 ? 0.92 : P.prone ? 0.52 : P.crouch ? 1.06 : 1.62;
@@ -4670,9 +4708,11 @@
       if (top === -Infinity) top = 0;
       if (P.pos.y <= top + 0.001) {
         if (P.vel.y <= 0.001) {
-          /* 계단을 올라갈 때 몸은 바로 올라가되, 카메라는 부드럽게 따라 올라간다 */
+          /* 계단을 올라갈 때 몸은 바로 올라가되, 카메라는 부드럽게 따라 올라간다
+             — 가만히 서 있어 중력 때문에 1~2cm 내려앉은 것은 계단이 아니다 */
           const stepUp = top - P.pos.y;
-          if (stepUp > 0.02 && stepUp < 0.7) {
+          const movingXZ = Math.hypot(P.vel.x, P.vel.z) > 0.3;
+          if (stepUp > 0.02 && stepUp < 0.7 && movingXZ) {
             this.stepSmooth = Math.max(-0.55, (this.stepSmooth || 0) - stepUp);
           }
           P.pos.y = top;
@@ -4696,8 +4736,9 @@
       this.stepSmooth = damp(this.stepSmooth || 0, 0, 11, dt);
       if (Math.abs(this.stepSmooth) < 0.001) this.stepSmooth = 0;
       const shakeOn = !!this.settings.shake;
-      const bob = shakeOn ? this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012 : 0;
+      const bob = (shakeOn && this.vm.moving > 0.02) ? this.vm.moving * Math.sin(this.vm.bobT * 2) * 0.012 : 0;
       this.shake = damp(this.shake, 0, 9, dt);
+      if (this.shake < 0.002) this.shake = 0;      /* 남은 티끌은 없애 흔들림이 멎게 */
       const sh = shakeOn ? this.shake : 0;
       const recY = shakeOn ? this.recY : 0;
       const recP = shakeOn ? this.recP : 0;
@@ -5571,6 +5612,132 @@
       while (this.magDrops.length > 5) { const o = this.magDrops.shift(); this.scene.remove(o.m); }
     }
 
+    /* ============================================================
+       👣 눈 위 발자국 — 발바닥 모양 텍스처 하나 + 미리 만들어 둔 56개 풀
+       · 눈 바닥(y < 0.25)을 걸을 때 좌우 번갈아 약 0.52m 간격으로 찍힌다
+       · 7초 동안 서서히 옅어지며 사라진다
+       ============================================================ */
+    footprintTex() {
+      if (this._fpTex) return this._fpTex;
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 96;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 64, 96);
+      const round = (x, y, w, h, r) => {
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x, y, w, h, r);
+        else g.rect(x, y, w, h);
+        g.fill();
+      };
+      /* 부드러운 눈 머금은 자국 — 살짝 번진 회청색 */
+      g.shadowColor = 'rgba(150,172,196,.55)';
+      g.shadowBlur = 7;
+      g.fillStyle = 'rgba(126,148,172,.80)';
+      round(15, 6, 34, 56, 15);        /* 앞창 */
+      round(19, 64, 26, 24, 10);       /* 뒤꿈치 */
+      g.shadowBlur = 0;
+      /* 접지면(밑창) 무늬 — 조금 더 진한 선 */
+      g.fillStyle = 'rgba(74,94,116,.62)';
+      for (let i = 0; i < 4; i++) round(19, 16 + i * 11, 26, 4, 2);
+      round(22, 68, 20, 4, 2);
+      round(22, 76, 20, 4, 2);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 1;
+      this._fpTex = t;
+      return t;
+    }
+    initFootprints() {
+      if (this._fpPool) return;
+      const geo = new THREE.PlaneGeometry(0.17, 0.30);
+      const tex = this.footprintTex();
+      this._fpPool = [];
+      for (let i = 0; i < 56; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex, transparent: true, opacity: 0, depthWrite: false,
+          polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+        });
+        const m = new THREE.Mesh(geo, mat);
+        m.rotation.x = -Math.PI / 2;
+        m.visible = false;
+        m.renderOrder = 1;
+        this.scene.add(m);
+        this.footprints.push({ m, life: 0 });
+      }
+      this._fpPool = this.footprints;
+      this._fpNext = 0;
+    }
+    stampFootprint(x, y, z, yaw, left) {
+      if (!this._fpPool) this.initFootprints();
+      const e = this._fpPool[this._fpNext];
+      this._fpNext = (this._fpNext + 1) % this._fpPool.length;
+      const m = e.m;
+      m.position.set(x, y, z);
+      /* 바닥에 눕히고 진행 방향으로 돌린 뒤, 좌우 발은 살짝 벌려 찍는다 */
+      m.rotation.set(-Math.PI / 2, 0, yaw + (left ? 0.09 : -0.09));
+      m.visible = true;
+      m.material.opacity = 0.62;
+      e.life = 7.0;
+    }
+    /* 걸을 때 발자국 찍기 — 내 발과 가까운 적 발 */
+    updateFootsteps(dt) {
+      const P = this.P;
+      if (P.dead || !P.onGround || P.pos.y > 0.25) return;
+      const speed = Math.hypot(P.vel.x, P.vel.z);
+      if (speed < 0.6) return;
+      this.fpDist += speed * dt;
+      if (this.fpDist < 0.52) return;
+      this.fpDist = 0;
+      this.fpSide = -this.fpSide;
+      const yaw = P.yaw;
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw);      /* 오른쪽 방향 */
+      this.stampFootprint(
+        P.pos.x + rx * 0.14 * this.fpSide,
+        P.pos.y + 0.035,
+        P.pos.z + rz * 0.14 * this.fpSide,
+        yaw, this.fpSide < 0
+      );
+      /* 가까이서 지나가는 적 발자국도 남긴다 */
+      for (const e of this.enemies.values()) {
+        if (!e.alive || e.pos.y > 0.25) continue;
+        const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z;
+        if (dx * dx + dz * dz > 400) continue;           /* 20m 밖은 건너뜀 */
+        const prev = e._fpPrev;
+        if (prev) {
+          const d = Math.hypot(e.pos.x - prev.x, e.pos.z - prev.z);
+          e._fpD = (e._fpD || 0) + d;
+          if (e._fpD > 0.62) {
+            e._fpD = 0;
+            e._fpSide = -(e._fpSide || 1);
+            const myaw = Math.atan2(-(e.pos.x - prev.x), -(e.pos.z - prev.z));
+            this.stampFootprint(
+              e.pos.x + Math.cos(myaw) * 0.13 * e._fpSide,
+              e.pos.y + 0.035,
+              e.pos.z - Math.sin(myaw) * 0.13 * e._fpSide,
+              myaw, e._fpSide < 0
+            );
+          }
+        }
+        e._fpPrev = { x: e.pos.x, z: e.pos.z };
+      }
+    }
+    updateFootprints(dt) {
+      if (!this._fpPool) return;
+      for (let i = 0; i < this._fpPool.length; i++) {
+        const e = this._fpPool[i];
+        if (e.life <= 0) continue;
+        e.life -= dt;
+        if (e.life <= 0) {
+          e.life = 0;
+          e.m.visible = false;
+          e.m.material.opacity = 0;
+          continue;
+        }
+        const k = e.life / 7.0;
+        e.m.material.opacity = 0.62 * k * k;              /* 천천히 옅어진다 */
+      }
+    }
+
     addImpact(point, normal) {
       if (!this._decalGeo) {
         this._decalGeo = new THREE.PlaneGeometry(0.1, 0.1);
@@ -6408,6 +6575,8 @@
       this.updateMedkits(dt);
       this.updateEffects(dt);
       this.updateDrops(dt);
+      this.updateFootsteps(dt);
+      this.updateFootprints(dt);
       this.updateSupplyDrops(dt);
       this.updateEnemyBullets(dt);
       this.updateRevive(dt);
@@ -6530,6 +6699,18 @@
       /* 🎨 스킨·무기 장착 확인용 */
       equipSkin: (id) => { const ok = game.equipSkin(id); return Object.assign({ ok }, window.__lsf.skinInfo()); },
       equipWeapon: (id) => { const ok = game.equipWeapon(id); return Object.assign({ ok }, window.__lsf.skinInfo()); },
+      /* 🎅 캐릭터 스킨 — 'santa' | 'default' */
+      equipCharSkin: (id) => { game.equipCharSkin(id); return window.__lsf.charSkinInfo(); },
+      charSkinInfo: () => {
+        const L = game.lobby;
+        return {
+          charSkin: game.charSkinId(), setting: game.settings.charSkin,
+          lobbySelf: L && L.self ? L.self.skin : null,
+          lobbySelfMeshes: L && L.self && L.self.group ? L.self.group.children.length : null,
+          mates: L ? [...L.mates.values()].map((m) => ({ id: m.id, name: m.name, skin: m.s.skin })) : [],
+          remotes: [...game.remotes.values()].map((r) => r.s.skin)
+        };
+      },
       skinInfo: () => {
         const L = game.lobby;
         return {
