@@ -409,8 +409,6 @@
       const c = this.coins(), g = this.goldCoins();
       if ($('coinChip')) $('coinChip').innerHTML = coinHTML(c);
       if ($('goldChip')) $('goldChip').innerHTML = goldHTML(g);
-      if ($('invCoins')) $('invCoins').innerHTML = coinHTML(c);
-      if ($('invGold')) $('invGold').innerHTML = goldHTML(g);
       if ($('acctCoins')) $('acctCoins').innerHTML = coinHTML(c);
       if ($('acctGold')) $('acctGold').innerHTML = goldHTML(g);
       if ($('shopCoins')) $('shopCoins').innerHTML = coinHTML(c);

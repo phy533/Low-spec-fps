@@ -525,16 +525,20 @@
 
       /* ---- 손 / 팔 (M4A1·스노우볼 건과 똑같은 형상) ---- */
       /* 왼손은 포어엔드(y -0.041~0.026, x ±0.029)를 왼쪽에서 감싼다 —
-         손바닥이 왼쪽 아래 면에 닿고 손가락이 오른쪽으로 감겨 올라간다 */
+         손바닥이 왼쪽 아래 면에 닿고 손가락이 윗면으로 감겨 올라간다.
+         팔은 뒤·아래에서 비스듬히 올라오게 돌려야 손목이 화면 밖에서 자연스럽다. */
       const armFix = 1 / AWP_SCALE;
-      this.awpRestL = { x: -0.020, y: -0.028, z: -0.300 };
+      this.awpArmRot = { rx: 0.45, ry: -0.45 };
+      this.awpRestL = { x: -0.022, y: -0.018, z: -0.300 };
       const armL = this.makeLeftArm();
       armL.scale.setScalar(armFix);
       armL.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
-      armL.rotation.set(0, -0.10, 0);
+      armL.rotation.set(this.awpArmRot.rx, this.awpArmRot.ry, 0);
       g.add(armL);
       this.awpLeftArm = armL;
       this.awpHandL = armL.userData.handL;
+      /* 팔을 돌린 만큼 손목을 반대로 돌려 손바닥은 포어엔드에 붙은 채로 둔다 */
+      this.awpHandL.quaternion.copy(armL.quaternion).invert();
       this.awpRestR = { x: 0.016, y: -0.140, z: 0.040 };
       const armR = this.makeRightArm();
       armR.scale.setScalar(armFix);
@@ -777,7 +781,9 @@
         if (this.awpMag) { this.awpMag.visible = true; this.awpMag.position.y = 0; }
         if (this.awpLeftArm && this.awpRestL) {
           this.awpLeftArm.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
-          this.awpLeftArm.rotation.set(0, -0.10, 0);
+          const ar = this.awpArmRot || { rx: 0.45, ry: -0.45 };
+          this.awpLeftArm.rotation.set(ar.rx, ar.ry, 0);
+          if (this.awpHandL) this.awpHandL.quaternion.copy(this.awpLeftArm.quaternion).invert();
         }
         if (this.awpRightArm && this.awpRestR) {
           this.awpRightArm.position.set(this.awpRestR.x, this.awpRestR.y, this.awpRestR.z);
@@ -1328,7 +1334,7 @@
       const restL = this.awpRestL || { x: -0.020, y: -0.028, z: -0.300 };
       const restR = this.awpRestR || { x: 0.016, y: -0.140, z: 0.040 };
       let rot = this.boltOpen ? 1.45 : 0, pull = this.boltOpen ? 0.105 : 0, boltK = 0, magVis = true, magY = 0;
-      let lx = restL.x, ly = restL.y, lz = restL.z, lrx = 0, lry = -0.10, lrz = 0;
+      let lx = restL.x, ly = restL.y, lz = restL.z, lrx = 0, lry = 0, lrz = 0;
 
       if (this.reloadT >= 0) {
         const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
@@ -1402,8 +1408,11 @@
         this.awpMag.position.y = magY;
       }
       if (this.awpLeftArm) {
+        const ar = this.awpArmRot || { rx: 0.45, ry: -0.45 };
         this.awpLeftArm.position.set(lx, ly, lz);
-        this.awpLeftArm.rotation.set(lrx, lry, lrz);
+        this.awpLeftArm.rotation.set(ar.rx + lrx, ar.ry + lry, lrz);
+        /* 손목은 팔 회전을 되돌려 손바닥이 항상 포어엔드를 감싼 자세를 유지한다 */
+        if (this.awpHandL) this.awpHandL.quaternion.copy(this.awpLeftArm.quaternion).invert();
       }
       if (this.awpRightArm) {
         /* 오른손이 노리쇠 손잡이로 올라가 잡는다 */
