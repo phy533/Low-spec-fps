@@ -5633,21 +5633,21 @@
         else g.rect(x, y, w, h);
         g.fill();
       };
-      /* 눈을 밟아 눌린 자국 — 흰 눈 위에서도 보이게 진한 회청색 + 밀려 올라온 눈 테두리 */
-      g.shadowColor = 'rgba(120,142,166,.75)';
-      g.shadowBlur = 6;
-      g.fillStyle = 'rgba(255,255,255,.85)';
-      round(12, 4, 40, 60, 18);        /* 밀려 올라온 눈 테두리 */
-      round(16, 62, 32, 28, 12);
+      /* 눈을 밟아 눌린 자국 — 눈이 살짝 밀려 오른 테두리 + 진한 회청색 홈 */
+      g.shadowColor = 'rgba(255,255,255,.55)';
+      g.shadowBlur = 5;
+      g.fillStyle = 'rgba(255,255,255,.42)';
+      round(12, 5, 40, 58, 18);        /* 밀려 올라온 눈 테두리 */
+      round(17, 63, 30, 27, 12);
       g.shadowBlur = 0;
-      g.fillStyle = 'rgba(86,104,126,.95)';
-      round(15, 7, 34, 54, 15);        /* 앞창 */
-      round(19, 64, 26, 23, 10);       /* 뒤꿈치 */
-      /* 접지면(밑창) 무늬 — 더 진한 선 */
-      g.fillStyle = 'rgba(44,58,74,.92)';
-      for (let i = 0; i < 4; i++) round(19, 16 + i * 11, 26, 4.5, 2);
-      round(22, 68, 20, 4.5, 2);
-      round(22, 76, 20, 4.5, 2);
+      g.fillStyle = 'rgba(103,121,143,.92)';
+      round(16, 8, 32, 52, 14);        /* 앞창 */
+      round(20, 65, 24, 21, 9);        /* 뒤꿈치 */
+      /* 접지면(밑창) 무늬 — 조금 더 진한 선 */
+      g.fillStyle = 'rgba(62,78,97,.92)';
+      for (let i = 0; i < 4; i++) round(20, 16 + i * 11, 24, 4, 2);
+      round(23, 69, 18, 4, 2);
+      round(23, 76, 18, 4, 2);
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 1;
@@ -5656,7 +5656,7 @@
     }
     initFootprints() {
       if (this._fpPool) return;
-      const geo = new THREE.PlaneGeometry(0.21, 0.36);
+      const geo = new THREE.PlaneGeometry(0.20, 0.33);
       const tex = this.footprintTex();
       this._fpPool = [];
       for (let i = 0; i < 56; i++) {
@@ -5683,7 +5683,7 @@
       /* 바닥에 눕히고 진행 방향으로 돌린 뒤, 좌우 발은 살짝 벌려 찍는다 */
       m.rotation.set(-Math.PI / 2, 0, yaw + (left ? 0.09 : -0.09));
       m.visible = true;
-      m.material.opacity = 0.70;
+      m.material.opacity = 0.66;
       e.life = 7.0;
     }
     /* 걸을 때 발자국 찍기 — 내 발과 가까운 적 발 */
@@ -5741,7 +5741,7 @@
           continue;
         }
         const k = e.life / 7.0;
-        e.m.material.opacity = 0.70 * k * k;              /* 천천히 옅어진다 */
+        e.m.material.opacity = 0.66 * k * k;              /* 천천히 옅어진다 */
       }
     }
 
