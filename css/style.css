@@ -9,15 +9,15 @@
   --safeT:env(safe-area-inset-top,0px); --safeB:env(safe-area-inset-bottom,0px);
   --safeL:env(safe-area-inset-left,0px); --safeR:env(safe-area-inset-right,0px);
   /* 📐 화면 크기에 비례하는 UI — 폰 가로 · 태블릿 · 데스크톱이 같은 비율로 보인다 */
-  --lbtn:clamp(70px, 19vh, 130px);            /* 로비 오른쪽 3버튼 한 변 */
+  --lbtn:clamp(70px, 19vh, 150px);            /* 로비 오른쪽 3버튼 한 변 */
   --lbtn-ico:calc(var(--lbtn) * 0.58);
   --lbtn-gap:clamp(7px, 1.6vh, 14px);
   --lbtn-r:calc(var(--lbtn) * 0.19);
-  --play-h:clamp(44px, 13.4vh, 62px);         /* 하단 [플레이] */
-  --play-fs:clamp(16px, 4.5vh, 23px);
-  --play-minw:clamp(162px, 44vh, 240px);
+  --play-h:clamp(46px, 15vh, 72px);         /* 하단 [플레이] */
+  --play-fs:clamp(17px, 4.6vh, 26px);
+  --play-minw:clamp(162px, 44vh, 280px);
   --play-pad:clamp(14px, 4.2vh, 42px);
-  --gear:clamp(34px, 5.6vh, 48px);            /* 오른쪽 위 설정 */
+  --gear:clamp(34px, 6.4vh, 56px);            /* 오른쪽 위 설정 */
   --edge:clamp(12px, 1.9vh, 22px);            /* 화면 가장자리 여백 */
   --ui-fs:clamp(12px, 1.7vh, 15px);
   --ui-fs-s:clamp(10.5px, 1.42vh, 12.5px);
