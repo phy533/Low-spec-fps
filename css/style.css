@@ -889,3 +889,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   #invModal > .panel header h2, #shopModal > .panel header h2, #goldShopModal > .panel header h2{font-size:14px}
   .inv-empty{min-height:120px;padding:16px 12px}
 }
+
+/* 🎚 그래픽 품질 (낮음 · 보통 · 높음) 세그먼트 */
+.gfx-seg{display:flex;gap:4px}
+.gfx-btn{min-width:52px;padding:6px 10px;border-radius:5px;font-size:11px;font-weight:800;
+  color:#aebbc9;background:rgba(17,22,29,.9);border:1px solid rgba(255,255,255,.14);cursor:pointer;transition:.15s}
+.gfx-btn:hover{color:#fff;border-color:var(--line2)}
+.gfx-btn.on{color:#171206;background:var(--amber);border-color:var(--amber);font-weight:900}
+@media (max-height:440px){ .gfx-btn{padding:5px 8px;font-size:10px;min-width:44px} }

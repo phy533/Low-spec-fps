@@ -29,6 +29,14 @@
   const LEAN_ANGLE = 0.314;  // ≈ 18°
   const ROOM_CHARS = '0123456789';
 
+  /* 🎚 그래픽 품질 — 픽셀 비율 · 눈 송이 수 · 가시거리 */
+  const GFX = {
+    low:  { pr: 0.8,  snow: 0.42, fog: 0.72, label: '낮음' },
+    mid:  { pr: 1.25, snow: 1.00, fog: 1.00, label: '보통' },
+    high: { pr: 2.0,  snow: 1.60, fog: 1.22, label: '높음' }
+  };
+  const gfxOf = (id) => GFX[id] || GFX.mid;
+
   /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
   const COIN_SVG = '<svg class="coin-ico" viewBox="0 0 32 32" aria-hidden="true">' +
     '<circle cx="16" cy="16" r="14.6" fill="#eaf6ff"/>' +
@@ -171,8 +179,8 @@
       this.lastShotT = 0;
 
       this.settings = {
-        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'hold', skin: 'default', btnPos: {}, map: 'arena',
-        aimAssist: true, autoFire: true, weapon: 'm4a1'
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', btnPos: {}, map: 'arena',
+        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid'
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
@@ -194,6 +202,7 @@
       this.updateMenuProfile();
       this.applySkin();
       this.applyWeapon();
+      this.applyGfx(true);
       this.syncMapUI();
       this.syncAttendPill();
 
@@ -437,6 +446,69 @@
       if (this.weapon === 'snowball') el.textContent = '스노우볼 건 · 눈덩이 발사';
       else el.textContent = this.settings.skin === 'xmas' ? 'M4A1 크리스마스 스킨' : 'M4A1 기본 스킨';
     }
+
+    /* ============================================================
+       🎚 그래픽 품질 — 낮음 / 보통 / 높음 (즉시 적용 · 설정에 저장)
+       ============================================================ */
+    gfx() { return gfxOf(this.settings.gfx); }
+    captureQualityBase() {
+      const w = this.world;
+      if (!w) return;
+      const fog = w.outScene && w.outScene.fog;
+      if (fog && !w._fogBase) w._fogBase = { near: fog.near, far: fog.far };
+      if (!w._snowBase && w.snow && w.snow.geometry) w._snowBase = w.snow.geometry.attributes.position.count;
+    }
+    applyGfx(silent) {
+      const q = this.gfx();
+      const dpr = window.devicePixelRatio || 1;
+      const down = this.qualityStep === 1 ? 0.8 : (this.qualityStep >= 2 ? 0.64 : 1);
+      try {
+        this.renderer.setPixelRatio(Math.max(0.5, Math.min(dpr, q.pr * down)));
+        this.resize();
+      } catch (e) {}
+      const w = this.world;
+      if (w) {
+        this.captureQualityBase();
+        const base = w._snowBase || 640;
+        const want = Math.max(120, Math.round(base * q.snow));
+        const have = (w.snow && w.snow.geometry) ? w.snow.geometry.attributes.position.count : 0;
+        if (w.buildSnow && Math.abs(have - want) > Math.max(70, Math.round(base * 0.18))) {
+          try {
+            if (w.snow) {
+              w.outScene.remove(w.snow);
+              if (w.snow.geometry) w.snow.geometry.dispose();
+              if (w.snow.material) w.snow.material.dispose();
+              w.snow = null;
+            }
+            w.buildSnow(want);
+          } catch (e) {}
+        }
+        const fog = w.outScene && w.outScene.fog;
+        if (fog && w._fogBase) {
+          fog.near = w._fogBase.near * q.fog;
+          fog.far = w._fogBase.far * q.fog;
+        }
+      }
+      this.syncGfxUI();
+      if (!silent) {
+        this.saveSettings();
+        this.toast('그래픽 품질 · ' + q.label, 1500);
+      }
+    }
+    setGfx(id) {
+      this.settings.gfx = GFX[id] ? id : 'mid';
+      this.qualityStep = 0; this.lowQualityT = 0;
+      this.applyGfx();
+      this.audio.ui();
+    }
+    syncGfxUI() {
+      const id = GFX[this.settings.gfx] ? this.settings.gfx : 'mid';
+      document.querySelectorAll('#gfxSeg .gfx-btn').forEach((b) => {
+        const on = b.getAttribute('data-gfx') === id;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
     /* 인벤토리에서 무기를 고른다 (개발자 모드면 소유 기록 없이도 들 수 있다) */
     equipWeapon(id) {
       const want = id === 'snowball' ? 'snowball' : 'm4a1';
@@ -640,6 +712,7 @@
         this.saveSettings();
       }
       this.syncMapUI();
+      this.applyGfx(true);
       return this.world;
     }
 
@@ -1651,6 +1724,11 @@
         if (!isToggle) this.input.ads = false;
         this.saveSettings();
       });
+      /* 🎚 그래픽 품질 (낮음 · 보통 · 높음) */
+      document.querySelectorAll('#gfxSeg .gfx-btn').forEach((b) => {
+        b.addEventListener('click', () => this.setGfx(b.getAttribute('data-gfx')));
+      });
+      this.syncGfxUI();
       go('skinTog', () => {
         if (!this.skinAllowed('xmas')) {
           this.audio.ui();
@@ -1743,6 +1821,7 @@
       $('shakeTog').classList.toggle('on', this.settings.shake);
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
+      this.syncGfxUI();
       if (this.syncAimTog) this.syncAimTog();
       this.applySkin();
       this.updateMenuProfile();
@@ -2970,7 +3049,9 @@
       this.updateLobbyList();
       this.syncLobbyStartButton();
       if (!silent && was) this.toast('방에서 나왔어요', 1600);
-      this.refreshOpenRooms(true);
+      /* 방 행 삭제가 끝난 뒤에 목록을 다시 읽는다 (내 방이 목록에 남아 보이던 문제) */
+      clearTimeout(this._roomsRefreshT);
+      this._roomsRefreshT = setTimeout(() => this.refreshOpenRooms(), 420);
     }
 
     onPeerOpen(id) {
@@ -6285,9 +6366,7 @@
             if (this.lowQualityT > 2.5 && this.qualityStep < 2) {
               this.qualityStep++;
               this.lowQualityT = 0;
-              const pr = this.qualityStep === 1 ? 1.0 : 0.8;
-              this.renderer.setPixelRatio(pr);
-              this.resize();
+              this.applyGfx(true);
             }
           } else this.lowQualityT = 0;
         }

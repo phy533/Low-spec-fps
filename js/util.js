@@ -883,7 +883,7 @@ window.LSF = window.LSF || {};
 
   /* ---------- audio ---------- */
   U.Audio = class {
-    constructor() { this.ctx = null; this.on = true; this.noiseBuf = null; }
+    constructor() { this.ctx = null; this.on = true; this.noiseBuf = null; this.gunBuf = null; this.gunTrying = false; }
     init() {
       if (this.ctx) return;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -897,6 +897,42 @@ window.LSF = window.LSF || {};
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.5;
       this.master.connect(this.ctx.destination);
+      this.loadGunSample();
+    }
+    /* 🎯 M4A1 진짜 총성 — audio/lmg_fire01.mp3 를 한 번만 디코드해 두고 매 발마다 새 소스로 겹쳐 재생 */
+    loadGunSample() {
+      if (!this.ctx || this.gunBuf || this.gunTrying) return;
+      if (!window.fetch) return;
+      this.gunTrying = true;
+      const ctx = this.ctx;
+      fetch('audio/lmg_fire01.mp3', { cache: 'force-cache' })
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sfx ' + r.status))))
+        .then((ab) => new Promise((res, rej) => {
+          let settled = false;
+          const ok = (b) => { if (!settled) { settled = true; res(b); } };
+          const bad = (e) => { if (!settled) { settled = true; rej(e || new Error('decode')); } };
+          try {
+            const p = ctx.decodeAudioData(ab, ok, bad);
+            if (p && p.then) p.then(ok).catch(bad);
+          } catch (e) { bad(e); }
+        }))
+        .then((b) => { this.gunBuf = b; this.gunTrying = false; })
+        .catch(() => { this.gunTrying = false; });
+    }
+    /* 샘플 한 발 — 겹쳐 재생해도 서로 끊기지 않는다 (빠른 연사 대응) */
+    playGun(vol, rate) {
+      if (!this.on || !this.ctx || !this.gunBuf) return false;
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.gunBuf;
+      src.playbackRate.value = rate || 1;
+      const dur = Math.min(0.34, (this.gunBuf.duration || 0.3));
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol == null ? 0.85 : vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      src.connect(g); g.connect(this.master);
+      src.start(t); src.stop(t + dur + 0.03);
+      return true;
     }
     resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
     _noise(dur, vol, type, freq, q, sweep) {
@@ -921,6 +957,11 @@ window.LSF = window.LSF || {};
       o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
     }
     shot() {
+      /* 실제 총성 샘플(폴리포닉·랜덤 피치) — 아직 안 받았거나 실패하면 합성음으로 대체 */
+      if (this.playGun(0.85, 0.965 + Math.random() * 0.07)) {
+        this._tone(120, 42, 0.085, 0.15, 'sawtooth');
+        return;
+      }
       this._noise(0.18, 0.72, 'bandpass', 1800, 0.7, 260);
       this._noise(0.055, 0.55, 'highpass', 2400, 0.9, 900);
       this._tone(135, 38, 0.11, 0.34, 'sawtooth');

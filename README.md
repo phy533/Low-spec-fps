@@ -62,3 +62,9 @@ python3 -m http.server 8000
 ```
 
 같은 브라우저 두 탭에서 네트워크 없이 멀티플레이 프로토콜을 시험하려면 `?net=bc`를 붙입니다(테스트 전용 BroadcastChannel 전송).
+
+## 사운드 · 크레딧
+
+- **M4A1 총성**: `audio/lmg_fire01.mp3` — *Gunshot SFX: KuraiWolf (CC-BY 4.0)*
+  (Web Audio 로 한 번 디코드해 두고 발마다 새 소스로 겹쳐 재생 → 연사에도 끊기지 않음)
+- 나머지 효과음(눈싸움·장전·피격 등)은 코드로 합성한 소리입니다.

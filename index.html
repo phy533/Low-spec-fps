@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=246">
+<link rel="stylesheet" href="css/style.css?v=247">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -298,6 +298,9 @@
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.3</div>
           <ul>
+            <li>🔫 <b>M4A1 총성</b>을 실제 사격음 샘플로 바꿨습니다 — 연사를 해도 소리가 끊기지 않게 여러 발이 겹쳐 납니다 <small>(Gunshot SFX: KuraiWolf · CC-BY 4.0)</small></li>
+            <li>🎚 설정에 <b>그래픽 품질</b>(낮음 · 보통 · 높음)을 추가했습니다 — 낮음은 해상도·는 송이·가시거리를 줄여 저사양 폰에서 더 부드럽고, 높음은 더 선명하고 멀리까지 보입니다</li>
+            <li>🎯 기본 설정을 손봤습니다 — <b>정조준은 토글</b>, <b>에임 보정·자동 발사는 꺼진 상태</b>로 시작합니다 (설정에서 언제든 바꿀 수 있어요)</li>
             <li>🎄 <b>로비에 들어가면 오늘 출석 팝업이 저절로 뜹니다</b> — 오늘 출석을 아직 안 받았을 때만 한 번씩 뜨고, 받고 나면 다시 뜨지 않아요</li>
             <li>🚪 <b>공개 방</b>이 생겼습니다 — 협동·데스매치·눈싸움 방을 만들 때 <b>[공개 방] / [비공개 방]</b>을 고르고, 공개 방은 <b>[현재 열린 방]</b> 목록에 올라와서 친구가 <b>코드 없이 [입장] 한 번</b>으로 들어옵니다 (방장이 나가면 목록에서 사라짐)</li>
             <li>🎨 로비 오른쪽 버튼 세 개를 시스템 이모지 대신 <b>게임용 벡터 아이콘</b>(인벤토리·상점·크리스마스 상점)으로 바꿨습니다 — 폰에서도 또렷하게 보입니다</li>
@@ -647,11 +650,11 @@
       </div>
       <div class="setting row">
         <span>에임 보정<small class="hint-line">조준선 근처의 적을 부드럽게 끌어당깁니다</small></span>
-        <button class="toggle on" id="aimAssistTog">켜짐</button>
+        <button class="toggle" id="aimAssistTog">꺼짐</button>
       </div>
       <div class="setting row">
         <span>자동 발사<small class="hint-line">조준선이 적 위에 있으면 알아서 사격합니다</small></span>
-        <button class="toggle on" id="autoFireTog">켜짐</button>
+        <button class="toggle" id="autoFireTog">꺼짐</button>
       </div>
       <div class="setting">
         <div class="s-lab"><span>닉네임</span></div>
@@ -667,7 +670,15 @@
       </div>
       <div class="setting row">
         <span>정조준 방식</span>
-        <button class="toggle on" id="adsModeTog">홀드</button>
+        <button class="toggle on" id="adsModeTog">토글</button>
+      </div>
+      <div class="setting row">
+        <span>그래픽 품질<small class="hint-line">낮을수록 저사양 폰에서 부드럽게 돌아갑니다</small></span>
+        <div class="gfx-seg" id="gfxSeg" role="group" aria-label="그래픽 품질">
+          <button class="gfx-btn" data-gfx="low" type="button" aria-pressed="false">낮음</button>
+          <button class="gfx-btn on" data-gfx="mid" type="button" aria-pressed="true">보통</button>
+          <button class="gfx-btn" data-gfx="high" type="button" aria-pressed="false">높음</button>
+        </div>
       </div>
       <div class="setting row">
         <span>총 스킨<small class="skin-hint" id="skinHint">🎄 14일 출석으로 해금</small></span>
@@ -944,14 +955,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=246"></script>
-<script src="js/map_anyang.js?v=246"></script>
-<script src="js/world.js?v=246"></script>
-<script src="js/soldier.js?v=246"></script>
-<script src="js/viewmodel.js?v=246"></script>
-<script src="js/net.js?v=246"></script>
-<script src="js/db.js?v=246"></script>
-<script src="js/game.js?v=246"></script>
+<script src="js/util.js?v=247"></script>
+<script src="js/map_anyang.js?v=247"></script>
+<script src="js/world.js?v=247"></script>
+<script src="js/soldier.js?v=247"></script>
+<script src="js/viewmodel.js?v=247"></script>
+<script src="js/net.js?v=247"></script>
+<script src="js/db.js?v=247"></script>
+<script src="js/game.js?v=247"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
