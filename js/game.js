@@ -2253,8 +2253,8 @@
     buildLobbyProps(root) {
       const bagMat = U.mat('sandbag', 2, 1);
       /* ☀️ 밝은 낮 조명에서 하얗게 날아가지 않도록 로비 소품만 살짝 어둡게 튜닝 */
-      const woodMat = U.mat('wood', 1, 1).clone(); woodMat.color.setHex(0xc9a97e);
-      const metalMat = U.mat('metal', 1, 1).clone(); metalMat.color.setHex(0x9aa7b4);
+      const woodMat = U.mat('wood', 1, 1).clone(); woodMat.color.setHex(0xbfa079);
+      const metalMat = U.mat('metal', 1, 1).clone(); metalMat.color.setHex(0x6e7a86);
       const box = (w, h, d, x, y, z, mat, ry) => {
         const m = new THREE.Mesh(U.unitBox(), mat);
         m.scale.set(w, h, d); m.position.set(x, y, z);
