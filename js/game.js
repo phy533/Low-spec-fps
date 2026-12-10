@@ -2139,6 +2139,15 @@
     chatShow(name, text, mine) {
       /* 게임 안 피드 */
       const log = $('gameChatLog');
+      if (!mine && $('gameChatBar') && $('gameChatBar').classList.contains('hidden')) {
+        /* 채팅창이 닫혀 있을 때 새 소식이 오면 💬 버튼에 빨간 점 */
+        const dot = $('gameChatDot');
+        if (dot) {
+          dot.classList.remove('hidden');
+          clearTimeout(this._chatDotT);
+          this._chatDotT = setTimeout(() => dot.classList.add('hidden'), 6000);
+        }
+      }
       if (log) {
         const row = document.createElement('div');
         row.className = 'gc-line' + (mine ? ' me' : '');
@@ -2167,6 +2176,7 @@
       bar.classList.toggle('hidden', !on);
       if (on) {
         const inp = $('gameChatInput');
+        if ($('gameChatDot')) $('gameChatDot').classList.add('hidden');
         if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 30); }
       } else { if ($('gameChatInput')) $('gameChatInput').blur(); }
     }
