@@ -191,6 +191,7 @@
       /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
       this.loadSettings();
+      this.migrateDefaults();
       /* 저장해 둔 맵으로 시작 (안양역은 개발 모드에서만 열린다) */
       if (!this.devUnlocked && this.settings.map === 'anyang1st') {
         this.settings.map = 'arena';
@@ -364,6 +365,22 @@
         localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile));
         localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings));
         localStorage.setItem(KEY, '1');
+        return true;
+      } catch (e) { return false; }
+    }
+    /* 🎯 한 번만 — 기존 기기에 예전 기본값(홀드·에임보정·자동발사 켜짐)이 남아 있으면
+       새 기본값(토글·둘 다 꺼짐·그래픽 보통)으로 맞춰 준다. 그 뒤에는 사용자가 고른 값을 따른다. */
+    migrateDefaults() {
+      const KEY = 'lsfps_defaults_2';
+      try {
+        if (localStorage.getItem(KEY) === '1') return false;
+        this.settings.adsMode = 'toggle';
+        this.settings.aimAssist = false;
+        this.settings.autoFire = false;
+        if (!GFX[this.settings.gfx]) this.settings.gfx = 'mid';
+        if (this.input) this.input.ads = false;
+        localStorage.setItem(KEY, '1');
+        this.saveSettings(true);
         return true;
       } catch (e) { return false; }
     }
