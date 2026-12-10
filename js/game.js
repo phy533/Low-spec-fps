@@ -21,7 +21,7 @@
     },
     snowball: {
       id: 'snowball', name: '스노우볼 건', ammo: '눈덩이', snow: true, auto: false,
-      mag: 8, reserve: 64, rate: 0.62, reload: 2.0,
+      mag: 3, reserve: 64, rate: 0.62, reload: 2.4,
       body: 55, head: 95, limb: 35
     },
     /* 🎯 AWP — 볼트액션 저격총: 5발 탄창 · 한 발 1.3초 · 몸통 100 / 머리 150 / 팔·다리 75 */
@@ -5508,7 +5508,7 @@
         else this.ejectShell('rifle');
       }
       this.updateAmmo();
-      $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 2 : (W.sniper ? 1 : 6)));
+      $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 1 : (W.sniper ? 1 : 6)));
 
       /* stamina drain + fatigue recoil & spread — 에땁은 한 발에 7 */
       if (!this.devOn('infStam')) {
@@ -6216,7 +6216,7 @@
          좌표(리시버 오른쪽)를 그 총의 현재 자세로 변환해 월드 좌표를 얻는다
          (지향·정조준·반동·장전 모션 모두 그대로 따라간다) */
       const p = sniper
-        ? new THREE.Vector3(0.045, 0.028, 0.010)      // 🎯 에땁 오른쪽 배출구
+        ? new THREE.Vector3(0.032, 0.042, -0.010)     // 🎯 에땁 오른쪽 배출구 (새 리시버 블록)
         : new THREE.Vector3(0.0265, 0.0205, -0.2135); // 🔫 M4A1 리시버 오른쪽
       const gunGroup = sniper ? this.vm.awp : this.vm.gun;
       if (this.vm && gunGroup) {
@@ -6241,13 +6241,18 @@
       const rY = U.rand(0, 6.28);
       m.rotation.set(Math.PI / 2, rY, 0);
       this.scene.add(m);
-      const sp = sniper ? 1.5 : 1;
+      /* 💥 탄피가 힘차게 — 오른쪽·위로 세게 튀고 빠르게 돈다 */
+      const sp = sniper ? 1.3 : 1;
+      const out = U.rand(2.9, 4.3) * sp;      // 오른쪽으로
+      const rise = U.rand(1.6, 2.5) * sp;     // 위로
+      const ahead = U.rand(0.10, 0.55);       // 살짝 앞으로
       const v = V3(
-        right.x * U.rand(1.3, 2.1) * sp + up.x * U.rand(0.7, 1.2) + fwd.x * U.rand(0.05, 0.3),
-        right.y * U.rand(1.3, 2.1) * sp + up.y * U.rand(0.7, 1.2) + fwd.y * U.rand(0.05, 0.3),
-        right.z * U.rand(1.3, 2.1) * sp + up.z * U.rand(0.7, 1.2) + fwd.z * U.rand(0.05, 0.3)
+        right.x * out + up.x * rise + fwd.x * ahead,
+        right.y * out + up.y * rise + fwd.y * ahead,
+        right.z * out + up.z * rise + fwd.z * ahead
       );
-      this.shellsW.push({ m, v, life: 5.0, floor: false, half: sniper ? 0.017 : 0.0105, flat: [Math.PI / 2, rY, 0] });
+      const spin = [U.rand(-26, -16), U.rand(-14, 14), U.rand(-34, -18)];
+      this.shellsW.push({ m, v, spin, life: 5.0, floor: false, half: sniper ? 0.017 : 0.0105, flat: [Math.PI / 2, rY, 0] });
       while (this.shellsW.length > 40) { const o = this.shellsW.shift(); this.scene.remove(o.m); }
     }
 
@@ -6425,8 +6430,10 @@
           const prevY = m.position.y;
           d.v.y -= 12 * dt;
           m.position.addScaledVector(d.v, dt);
-          m.rotation.x += dt * 14;
-          m.rotation.z += dt * 9;
+          const sn = d.spin;
+          m.rotation.x += dt * (sn ? sn[0] : 14);
+          m.rotation.y += dt * (sn ? sn[1] : 0);
+          m.rotation.z += dt * (sn ? sn[2] : 9);
           /* 바닥면은 '떨어지기 전 높이'로 찾는다 — 한 프레임에 많이 떨어져도
              상자·모래주머니·지붕처럼 높이 올라앉은 바닥을 건너뛰지 않는다 */
           const top = this.surfaceBelow(m.position.x, Math.max(prevY, m.position.y) + 0.02, m.position.z);
