@@ -514,8 +514,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   color:#aebbc9;background:rgba(17,22,29,.9);border:1px solid rgba(255,255,255,.12);transition:.15s}
 .lb-mode:hover{color:#fff;border-color:var(--line2)}
 .lb-mode.on{color:#171206;background:var(--amber);border-color:var(--amber);font-weight:900}
-.lb-mode.sb.on{color:#06131c;background:#8fe3ff;border-color:#8fe3ff}
-.lb-mode.sb:not(.on){border-color:rgba(143,227,255,.45);color:#9fdcf5}
+.lb-mode.snow.on{color:#06131c;background:#8fe3ff;border-color:#8fe3ff}
+.lb-mode.snow:not(.on){border-color:rgba(143,227,255,.45);color:#9fdcf5}
 .lb-mode.dev{border-color:rgba(251,191,36,.5);color:#fbbf24}
 .lb-mode.dev.on{color:#171206;background:#f5b942}
 .lb-maps{display:flex;flex-direction:column;gap:5px;margin:0}
@@ -759,9 +759,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .play-modes .lb-mode:hover{border-color:var(--amber)}
 .play-modes .lb-mode.on{color:#171206;background:linear-gradient(180deg,#ffd063,#f5b138);border-color:var(--amber);box-shadow:0 0 0 1px rgba(255,194,71,.5),0 8px 22px rgba(242,120,8,.25)}
 .play-modes .lb-mode.on .pm-body small{color:rgba(23,18,6,.72)}
-.play-modes .lb-mode.sb.on{color:#06131c;background:linear-gradient(180deg,#b6ecff,#8fe3ff);border-color:#8fe3ff}
-.play-modes .lb-mode.sb.on .pm-body small{color:rgba(6,19,28,.7)}
-.play-modes .lb-mode.sb:not(.on){border-color:rgba(143,227,255,.42)}
+.play-modes .lb-mode.snow.on{color:#06131c;background:linear-gradient(180deg,#b6ecff,#8fe3ff);border-color:#8fe3ff}
+.play-modes .lb-mode.snow.on .pm-body small{color:rgba(6,19,28,.7)}
+.play-modes .lb-mode.snow:not(.on){border-color:rgba(143,227,255,.42)}
 .play-modes .lb-mode.dev{border-color:rgba(251,191,36,.5)}
 
 /* 맵 고르기 — 왼쪽 맵 카드 · 오른쪽 방/시작 */
