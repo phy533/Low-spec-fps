@@ -135,11 +135,11 @@
     /* ============================================================
        🚪 공개 방 목록 — 방장이 10초마다 heartbeat, 35초 지나면 목록에서 빠짐
        ============================================================ */
-    roomHeartbeat: function (code, mode, mapId, host, players, isPublic) {
+    roomHeartbeat: function (code, mode, mapId, host, players, isPublic, username) {
       return rpc('fps_room_heartbeat', {
         p_code: String(code || ''), p_mode: String(mode || 'coop'), p_map: String(mapId || 'arena'),
         p_host: String(host || '플레이어').slice(0, 12), p_players: Math.max(1, Math.min(8, Math.floor(Number(players) || 1))),
-        p_public: isPublic !== false
+        p_public: isPublic !== false, p_username: username ? String(username) : null
       });
     },
 
@@ -149,6 +149,57 @@
 
     roomsList: function (mode) {
       return rpc('fps_rooms_list', { p_mode: mode ? String(mode) : null });
+    },
+
+    /* ============================================================
+       👥 친구 · 가입자 목록 · 1:1 쪽지 (ALPHA v1.8.5)
+       토큰은 로그인 세션에서만 붙고, 서버는 비번 해시·토큰을 돌려주지 않는다.
+       ============================================================ */
+    usersSearch: function (query) {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
+      return rpc('fps_users_search', {
+        p_username: session.username, p_token: session.token, p_query: String(query || '')
+      });
+    },
+
+    friendRequest: function (target) {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
+      return rpc('fps_friend_request', {
+        p_username: session.username, p_token: session.token, p_target: String(target || '')
+      });
+    },
+
+    friendRespond: function (target, accept) {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
+      return rpc('fps_friend_respond', {
+        p_username: session.username, p_token: session.token, p_target: String(target || ''),
+        p_accept: accept !== false
+      });
+    },
+
+    friendsList: function () {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
+      return rpc('fps_friends_list', { p_username: session.username, p_token: session.token });
+    },
+
+    dmSend: function (to, body) {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
+      return rpc('fps_dm_send', {
+        p_username: session.username, p_token: session.token,
+        p_to: String(to || ''), p_body: String(body || '')
+      });
+    },
+
+    dmList: function (withUser) {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
+      return rpc('fps_dm_list', {
+        p_username: session.username, p_token: session.token, p_with: String(withUser || '')
+      });
+    },
+
+    dmUnread: function () {
+      if (!session) return Promise.resolve({ ok: false, error: '로그인하지 않았어요', needLogin: true });
+      return rpc('fps_dm_unread', { p_username: session.username, p_token: session.token });
     }
   };
 

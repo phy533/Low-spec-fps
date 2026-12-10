@@ -182,6 +182,9 @@
       /* ❄️ 스노우볼 건 — 3인칭(로비·멀티 상대) 모델, 필요할 때만 보인다 */
       this.snowRifle = this.buildSnowRifle();
       this.snowRifle.visible = false;
+      /* 🎯 AWP (에땁) — 볼트액션 저격총 3인칭 모델 */
+      this.awpRifle = this.buildAwpRifle();
+      this.awpRifle.visible = false;
       this.gunKind = 'm4a1';
 
       /* 🎅 캐릭터 스킨 — 기본은 기존 SWAT 복장, 'santa'면 산타 복장으로 갈아입는다 */
@@ -403,10 +406,12 @@
 
     /* 어떤 무기를 들었는지 (3인칭) */
     setGun(kind) {
-      this.gunKind = kind === 'snowball' ? 'snowball' : 'm4a1';
+      this.gunKind = kind === 'snowball' ? 'snowball' : (kind === 'awp' ? 'awp' : 'm4a1');
       const sb = this.gunKind === 'snowball';
-      if (this.rifle) this.rifle.visible = !sb;
+      const ap = this.gunKind === 'awp';
+      if (this.rifle) this.rifle.visible = !sb && !ap;
       if (this.snowRifle) this.snowRifle.visible = sb;
+      if (this.awpRifle) this.awpRifle.visible = ap;
     }
 
     setName(n, color, outline, pill) {
@@ -442,7 +447,65 @@
       this.flash.visible = true;
       this.flash.material.rotation = Math.random() * 6.28;
       this.flash.scale.setScalar(U.rand(0.35, 0.6));
+      if (this.flashAwp) {
+        this.flashAwp.visible = true;
+        this.flashAwp.material.rotation = Math.random() * 6.28;
+        this.flashAwp.scale.setScalar(U.rand(0.45, 0.75));
+      }
       this.muzzleT = 0.055;
+    }
+
+    /* 🎯 AWP 3인칭 모델 — 올리브 스톡 + 검은 총열·큰 스코프·볼트 손잡이 */
+    buildAwpRifle() {
+      const g = new THREE.Group();
+      const olive = U.flat(0x556042);
+      const oliveDk = U.flat(0x434f39);
+      const black = U.flat(0x171a1d);
+      const black2 = U.flat(0x252a2f);
+      const add = (m, x, y, z) => {
+        m.position.set(x, y, z); g.add(m); return m;
+      };
+      /* 개머리판(엄지 구멍) · 볼 레스트 */
+      add(boxM(0.046, 0.078, 0.17, olive), 0, -0.004, -0.155);
+      add(boxM(0.044, 0.026, 0.13, black), 0, 0.042, -0.145);
+      add(boxM(0.05, 0.095, 0.015, black2), 0, -0.004, -0.245);
+      add(boxM(0.052, 0.068, 0.20, olive), 0, 0.004, 0.03);
+      add(boxM(0.048, 0.052, 0.24, olive), 0, -0.004, 0.245);
+      add(boxM(0.046, 0.014, 0.20, U.flat(0x6b7752)), 0, 0.040, 0.245);
+      const grip = add(boxM(0.038, 0.09, 0.048, oliveDk), 0, -0.070, 0.005);
+      grip.rotation.x = 0.24;
+      /* 총열 · 총구제동기 */
+      const bar = add(cylM(0.013, 0.013, 0.44, 8, black), 0, 0.010, 0.585);
+      bar.rotation.x = Math.PI / 2;
+      const mz = add(cylM(0.020, 0.019, 0.070, 10, black2), 0, 0.010, 0.835);
+      mz.rotation.x = Math.PI / 2;
+      /* 큰 망원 스코프 */
+      const scope = add(cylM(0.020, 0.020, 0.28, 12, black), 0, 0.080, 0.03);
+      scope.rotation.x = Math.PI / 2;
+      const bell = add(cylM(0.031, 0.022, 0.07, 14, black2), 0, 0.080, 0.195);
+      bell.rotation.x = Math.PI / 2;
+      const eye = add(cylM(0.026, 0.021, 0.06, 14, black2), 0, 0.080, -0.115);
+      eye.rotation.x = Math.PI / 2;
+      add(boxM(0.03, 0.022, 0.10, black2), 0, 0.052, 0.03);
+      /* 5발 탄창 · 볼트 손잡이 · 접힌 양각대 */
+      const mag = add(boxM(0.038, 0.075, 0.085, black), 0, -0.075, 0.02);
+      mag.rotation.x = -0.06;
+      add(boxM(0.012, 0.012, 0.06, black2), 0.030, 0.020, -0.03);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 5), black2), 0.042, 0.020, -0.03);
+      for (const s of [-1, 1]) {
+        const leg = add(cylM(0.005, 0.006, 0.15, 6, black2), s * 0.016, -0.045, 0.50);
+        leg.rotation.x = -1.32;
+      }
+      /* 총구 화염 */
+      this.flashAwp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.flash(), color: 0xffe2b0, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false
+      }));
+      this.flashAwp.position.set(0, 0.010, 0.880);
+      this.flashAwp.scale.setScalar(0.55);
+      this.flashAwp.visible = false;
+      g.add(this.flashAwp);
+      return g;
     }
 
     animate(dt, speed, aiming) {
@@ -465,10 +528,15 @@
         this.armR.up.rotation.z = U.lerp(-0.08, -0.32, aim);
         this.armR.elbow.rotation.x = U.lerp(-0.4, -0.75, aim);
         this.rifle.rotation.x = U.lerp(0.12, 0.0, aim);
+        if (this.snowRifle) this.snowRifle.rotation.x = U.lerp(0.12, 0.0, aim);
+        if (this.awpRifle) this.awpRifle.rotation.x = U.lerp(0.12, 0.0, aim);
       }
       if (this.muzzleT > 0) {
         this.muzzleT -= dt;
-        if (this.muzzleT <= 0) this.flash.visible = false;
+        if (this.muzzleT <= 0) {
+          this.flash.visible = false;
+          if (this.flashAwp) this.flashAwp.visible = false;
+        }
       }
       if (this.dead) {
         this.group.rotation.x = U.damp(this.group.rotation.x, -Math.PI / 2 * 0.92, 6, dt);

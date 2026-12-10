@@ -23,6 +23,12 @@
       id: 'snowball', name: '스노우볼 건', ammo: '눈덩이', snow: true, auto: false,
       mag: 8, reserve: 64, rate: 0.62, reload: 2.0,
       body: 55, head: 95, limb: 35
+    },
+    /* 🎯 AWP — 볼트액션 저격총: 5발 탄창 · 한 발 1.3초 · 몸통 100 / 머리 150 / 팔·다리 75 */
+    awp: {
+      id: 'awp', name: 'AWP', ammo: '.338 Lapua', snow: false, sniper: true, auto: false,
+      mag: 5, reserve: 30, rate: 1.3, reload: 3.4,
+      body: 100, head: 150, limb: 75
     }
   };
   const ENEMY_HP = 150;       // 일반 AI 적 체력
@@ -180,10 +186,13 @@
       this.killT = 0;
       this.gunCool = 0;
       this.lastShotT = 0;
+      /* 🎯 에땁 스코프 배율 (1×~4×) — 설정에 저장, 슬라이더로 바로 바꿈 */
+      this.awpZoom = 2.0;
+      this.awpScopeOn = false;
 
       this.settings = {
         sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', charSkin: 'default', btnPos: {}, map: 'arena',
-        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid'
+        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid', awpZoom: 2.0
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
@@ -195,6 +204,7 @@
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
       this.loadSettings();
       this.migrateDefaults();
+      this.awpZoom = clamp(Number(this.settings.awpZoom) || 2, 1, 4);
       /* 저장해 둔 맵으로 시작 (안양역은 개발 모드에서만 열린다) */
       if (!this.devUnlocked && this.settings.map === 'anyang1st') {
         this.settings.map = 'arena';
@@ -433,15 +443,21 @@
        ============================================================ */
     /* 이 무기를 지금 들 수 있는지 — 눈싸움 모드에서는 누구나, 개발자 모드에서도 */
     weaponAllowed(id) {
+      if (id === 'awp') return !!this.devUnlocked || this._sbForce === 'awp';
       if (id !== 'snowball') return true;
       return this.mode === 'sb' || this._sbForce || !!this.profile.snowballUnlocked || !!this.devUnlocked;
     }
     /* 지금 들고 있는 무기의 성능표 */
     wpn() { return WEAPONS[this.weapon] || WEAPONS.m4a1; }
+    weaponLabel(id) {
+      if (id === 'awp') return 'AWP <em>· 볼트액션</em>';
+      if (id === 'snowball') return '스노우볼 건 <em>· 한 발씩</em>';
+      return 'M4A1 <em>· 연사</em>';
+    }
     applyWeapon() {
-      let w = this.settings.weapon === 'snowball' ? 'snowball' : 'm4a1';
+      let w = this.settings.weapon === 'snowball' ? 'snowball' : (this.settings.weapon === 'awp' ? 'awp' : 'm4a1');
       if (this.mode === 'sb' || this._sbForce) w = 'snowball';
-      if (w === 'snowball' && !this.weaponAllowed('snowball')) w = 'm4a1';
+      if (!this.weaponAllowed(w)) w = 'm4a1';
       const changed = this.weapon !== w;
       this.weapon = w;
       if (this.vm && this.vm.setWeapon) this.vm.setWeapon(w);
@@ -454,8 +470,9 @@
       const lab = $('ammoLab');
       if (lab) lab.textContent = W.ammo + ' · 장전됨';
       const wn = $('wname');
-      if (wn) wn.innerHTML = W.snow ? '스노우볼 건 <em>· 한 발씩</em>' : 'M4A1 <em>· 연사</em>';
+      if (wn) wn.innerHTML = this.weaponLabel(w);
       if ($('ammoBox')) $('ammoBox').classList.toggle('snow', !!W.snow);
+      if ($('ammoBox')) $('ammoBox').classList.toggle('sniper', !!W.sniper);
       this.updateLobbySkinName();
       this.refreshLobbySkin();
       if ($('invGrid')) this.renderInventory();
@@ -463,7 +480,8 @@
     updateLobbySkinName() {
       const el = $('lbSkinName');
       if (!el) return;
-      if (this.weapon === 'snowball') el.textContent = '스노우볼 건 · 눈덩이 발사';
+      if (this.weapon === 'awp') el.textContent = 'AWP · 볼트액션 저격총';
+      else if (this.weapon === 'snowball') el.textContent = '스노우볼 건 · 눈덩이 발사';
       else el.textContent = this.settings.skin === 'xmas' ? 'M4A1 크리스마스 스킨' : 'M4A1 기본 스킨';
     }
 
@@ -531,7 +549,11 @@
     }
     /* 인벤토리에서 무기를 고른다 (개발자 모드면 소유 기록 없이도 들 수 있다) */
     equipWeapon(id) {
-      const want = id === 'snowball' ? 'snowball' : 'm4a1';
+      const want = id === 'awp' ? 'awp' : (id === 'snowball' ? 'snowball' : 'm4a1');
+      if (want === 'awp' && !this.weaponAllowed('awp')) {
+        this.toast('🎯 AWP 는 개발자 모드에서 시험할 수 있어요', 2400);
+        return false;
+      }
       if (want === 'snowball' && !this.weaponAllowed('snowball')) {
         this.toast('❄️ 스노우볼 건은 7일 출석 보상으로 열려요!', 2600);
         this.openAttendance('invModal');
@@ -547,7 +569,8 @@
       this.applyWeapon();
       this.saveSettings();
       this.audio.ui();
-      this.toast(want === 'snowball' ? '❄️ 스노우볼 건을 들었습니다!' : 'M4A1 을 들었습니다', 1800);
+      this.toast(want === 'awp' ? '🎯 AWP 를 들었습니다! 조준하면 스코프 · 오른쪽 슬라이더로 1×~4×'
+        : (want === 'snowball' ? '❄️ 스노우볼 건을 들었습니다!' : 'M4A1 을 들었습니다'), 2200);
       return true;
     }
     /* ============================================================
@@ -1651,6 +1674,64 @@
       go('lbSettingsBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openSettings('lobbyScreen'); });
       go('lbXmasShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openShop(); });
       go('lbShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openGoldShop(); });
+      /* 👥 친구 · 1:1 쪽지 · 💬 채팅 · 🎯 스코프 슬라이더 (ALPHA v1.8.5) */
+      go('lbFriendsBtn', () => this.openFriends('friends'));
+      go('friendsClose', () => this.closeFriends());
+      go('frDmBack', () => { this._frWith = null; if ($('frDM')) $('frDM').classList.add('hidden'); this.refreshFriends(true); this.audio.ui(); });
+      go('frDmSend', () => this.sendDM());
+      go('frSearchBtn', () => { this.audio.ui(); this.searchUsers($('frSearchInput') ? $('frSearchInput').value : ''); });
+      document.querySelectorAll('#frTabs .fr-tab').forEach((b) => {
+        b.addEventListener('click', () => { this.setFrTab(b.getAttribute('data-frtab')); this.audio.ui(); });
+      });
+      if ($('frSearchInput')) $('frSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.searchUsers(e.target.value); } });
+      if ($('frDmInput')) $('frDmInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.sendDM(); } });
+      if ($('friendsModal')) {
+        $('friendsModal').addEventListener('click', (e) => {
+          const add = e.target.closest('[data-fr-add]');
+          if (add) { this.frAdd(add.getAttribute('data-fr-add')); return; }
+          const acc = e.target.closest('[data-fr-accept]');
+          if (acc) { this.frRespond(acc.getAttribute('data-fr-accept'), true); return; }
+          const rej = e.target.closest('[data-fr-reject]');
+          if (rej) { this.frRespond(rej.getAttribute('data-fr-reject'), false); return; }
+          const dm = e.target.closest('[data-fr-dm]');
+          if (dm) { this.openDM(dm.getAttribute('data-fr-dm'), dm.getAttribute('data-fr-dm-name')); return; }
+          const fol = e.target.closest('[data-fr-follow]');
+          if (fol) {
+            const code = fol.getAttribute('data-fr-follow');
+            const mode = fol.getAttribute('data-fr-mode');
+            this.closeFriends();
+            this.enterFullscreen();
+            this.setLobbyMode(mode === 'dm' || mode === 'sb' ? mode : 'coop');
+            this.joinRoomCode(code, mode);
+          }
+        });
+      }
+      if ($('roomChatSend')) $('roomChatSend').addEventListener('click', () => {
+        const i = $('roomChatInput'); if (i) { this.chatSend(i.value); i.value = ''; i.focus(); }
+      });
+      if ($('roomChatInput')) $('roomChatInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); this.chatSend(e.target.value); e.target.value = ''; }
+      });
+      if ($('gameChatSend')) $('gameChatSend').addEventListener('click', () => {
+        const i = $('gameChatInput');
+        if (i) { this.chatSend(i.value); i.value = ''; }
+        this.chatToggle(false);
+      });
+      if ($('gameChatInput')) $('gameChatInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); this.chatSend(e.target.value); e.target.value = ''; this.chatToggle(false); }
+        if (e.key === 'Escape') { e.preventDefault(); this.chatToggle(false); }
+      });
+      go('gameChatToggle', () => this.chatToggle());
+      go('devAwp', () => {
+        const ok = this.equipWeapon('awp');
+        this.syncDevUI();
+        if (ok) this.pushFeed('🎯 AWP 장착 · 조준하면 1×~4× 스코프', 'wave');
+      });
+      go('devUsers', () => this.openDevUsers());
+      go('devUsersClose', () => this.showScreen(this.state === 'lobby' ? 'lobbyScreen' : 'menu'));
+      go('devUsersRefresh', () => this.devUsersSearch($('devUsersSearch') ? $('devUsersSearch').value : ''));
+      if ($('devUsersSearch')) $('devUsersSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.devUsersSearch(e.target.value); } });
+      this.bindAwpZoom();
       document.addEventListener('pointerdown', (e) => {
         if (e.target && (e.target.id === 'menuFsBtn' || e.target.tagName === 'INPUT')) return;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) this.enterFullscreen();
@@ -1976,6 +2057,384 @@
     /* ============================================================
        INPUT
        ============================================================ */
+    /* ============================================================
+       🎯 AWP 스코프 · 1×~4× 배율 슬라이드
+       ============================================================ */
+    setAwpZoom(z, save) {
+      this.awpZoom = clamp(Number(z) || 1, 1, 4);
+      const k = (this.awpZoom - 1) / 3;
+      const lab = $('awpZoomLbl');
+      if (lab) lab.textContent = this.awpZoom.toFixed(1) + '×';
+      const fill = $('awpZoomFill');
+      if (fill) fill.style.height = (k * 100).toFixed(1) + '%';
+      const knob = $('awpZoomKnob');
+      if (knob) knob.style.bottom = (k * 100).toFixed(1) + '%';
+      if (save) { this.settings.awpZoom = this.awpZoom; this.saveSettings(); }
+    }
+    syncAwpScope(on) {
+      if (this.awpScopeOn === on) return;
+      this.awpScopeOn = on;
+      const el = $('awpScope');
+      if (el) el.classList.toggle('on', on);
+      if ($('cross')) $('cross').style.opacity = on ? '0' : '';
+      if (on) this.setAwpZoom(this.awpZoom, false);
+    }
+    bindAwpZoom() {
+      const track = $('awpZoomTrack');
+      if (!track) return;
+      this.setAwpZoom(this.awpZoom, false);
+      let dragging = false;
+      const applyFromEvent = (e) => {
+        const r = track.getBoundingClientRect();
+        const k = clamp(1 - (e.clientY - r.top) / Math.max(1, r.height), 0, 1);
+        this.setAwpZoom(1 + k * 3, false);
+      };
+      const down = (e) => {
+        dragging = true;
+        try { track.setPointerCapture(e.pointerId); } catch (err) {}
+        applyFromEvent(e);
+        e.preventDefault(); e.stopPropagation();
+      };
+      const move = (e) => { if (!dragging) return; applyFromEvent(e); e.preventDefault(); };
+      const up = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        this.settings.awpZoom = this.awpZoom; this.saveSettings();
+        this.audio.ui();
+      };
+      track.addEventListener('pointerdown', down);
+      track.addEventListener('pointermove', move);
+      track.addEventListener('pointerup', up);
+      track.addEventListener('pointercancel', up);
+    }
+
+    /* ============================================================
+       💬 방 채팅 — 로비·게임 안에서 같은 방 사람끼리
+       ============================================================ */
+    chatName() { return (this.P && this.P.name) || this.settings.name || '플레이어'; }
+    inRoom() { return !!(this.net && this.net.code && (this.netRole === 'host' || this.netRole === 'client')); }
+    syncChatVisible() {
+      const room = this.inRoom();
+      const lobby = this.state === 'lobby';
+      const play = this.state === 'playing' || this.state === 'paused';
+      const rc = $('roomChat'), gc = $('gameChat');
+      if (rc) rc.classList.toggle('hidden', !(room && lobby));
+      if (gc) gc.classList.toggle('hidden', !(room && play));
+      if (!(room && play) && $('gameChatBar')) $('gameChatBar').classList.add('hidden');
+    }
+    chatSend(raw) {
+      const text = String(raw || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+      if (!text) return;
+      const name = this.chatName();
+      if (this.inRoom()) {
+        const m = { t: 'chat', n: name, x: text };
+        if (this.netRole === 'host') this.net.broadcast(m);
+        else this.net.send(m);
+      }
+      this.chatShow(name, text, true);
+      this.audio.ui();
+    }
+    chatShow(name, text, mine) {
+      /* 게임 안 피드 */
+      const log = $('gameChatLog');
+      if (log) {
+        const row = document.createElement('div');
+        row.className = 'gc-line' + (mine ? ' me' : '');
+        row.innerHTML = '<b>' + escapeHtml(name) + '</b>' + escapeHtml(text);
+        log.appendChild(row);
+        while (log.children.length > 8) log.removeChild(log.firstChild);
+        setTimeout(() => { row.style.transition = 'opacity .6s'; row.style.opacity = '0'; setTimeout(() => { if (row.parentNode) row.remove(); }, 700); }, 11000);
+      }
+      /* 로비 방 채팅 기록 */
+      const rlog = $('roomChatLog');
+      if (rlog) {
+        const empty = rlog.querySelector('.rc-empty');
+        if (empty) empty.remove();
+        const row = document.createElement('div');
+        row.className = 'rc-line' + (mine ? ' me' : '');
+        row.innerHTML = '<b>' + escapeHtml(name) + '</b>' + escapeHtml(text);
+        rlog.appendChild(row);
+        while (rlog.children.length > 40) rlog.removeChild(rlog.firstChild);
+        rlog.scrollTop = rlog.scrollHeight;
+      }
+    }
+    chatToggle(force) {
+      const bar = $('gameChatBar');
+      if (!bar) return;
+      const on = force === undefined ? bar.classList.contains('hidden') : !!force;
+      bar.classList.toggle('hidden', !on);
+      if (on) {
+        const inp = $('gameChatInput');
+        if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 30); }
+      } else { if ($('gameChatInput')) $('gameChatInput').blur(); }
+    }
+    chatRefreshRoom() {
+      const rlog = $('roomChatLog');
+      if (rlog && !rlog.children.length) rlog.innerHTML = '<div class="rc-empty">같은 방 친구와 여기서 대화해요.</div>';
+    }
+
+    /* ============================================================
+       👥 친구 · 가입자 목록 · 1:1 쪽지
+       ============================================================ */
+    frName(u) { return (u && (u.display_name || u.username)) || '플레이어'; }
+    frWhen(iso) {
+      if (!iso) return '';
+      const t = new Date(iso).getTime();
+      if (!t) return '';
+      const d = Math.max(0, (Date.now() - t) / 1000);
+      if (d < 60) return '방금';
+      if (d < 3600) return Math.floor(d / 60) + '분 전';
+      if (d < 86400) return Math.floor(d / 3600) + '시간 전';
+      return Math.floor(d / 86400) + '일 전';
+    }
+    frAvatar(name) { return escapeHtml((name || '?').slice(0, 1)); }
+    openFriends(tab) {
+      this.enterFullscreen();
+      if (!this.isLoggedIn()) {
+        this.toast('로그인하면 친구를 추가하고 1:1 쪽지를 주고받을 수 있어요', 2800);
+        this.openAccount();
+        return;
+      }
+      $('frDM').classList.add('hidden');
+      this._frWith = null;
+      this.setFrTab(tab || 'friends');
+      this.showScreen('friendsModal');
+      this.audio.ui();
+      this.refreshFriends(true);
+      if (!this._frPoll) {
+        this._frPoll = setInterval(() => {
+          if (!$('friendsModal') || !$('friendsModal').classList.contains('on')) return;
+          if (this._frWith) this.loadDM(this._frWith, true);
+          else this.refreshFriends(false);
+        }, 4000);
+      }
+    }
+    closeFriends() {
+      $('friendsModal').classList.remove('on');
+      this._frWith = null;
+      if (this.state === 'lobby') this.showScreen('lobbyScreen');
+      else if (this.state === 'menu') this.showScreen('menu');
+      else this.hideScreens();
+      this.audio.ui();
+    }
+    setFrTab(tab) {
+      this._frTab = tab === 'requests' || tab === 'find' ? tab : 'friends';
+      document.querySelectorAll('#frTabs .fr-tab').forEach((b) => {
+        b.classList.toggle('on', b.getAttribute('data-frtab') === this._frTab);
+      });
+      $('frPaneFriends').classList.toggle('hidden', this._frTab !== 'friends');
+      $('frPaneRequests').classList.toggle('hidden', this._frTab !== 'requests');
+      $('frPaneFind').classList.toggle('hidden', this._frTab !== 'find');
+      $('frFoot').textContent = this._frTab === 'find'
+        ? '아이디를 눌러 친구 요청을 보낼 수 있어요. (받은 요청은 서로 수락하면 친구가 됩니다)'
+        : '친구에게 💬 를 누르면 1:1 쪽지를 보낼 수 있어요.';
+      if (this._frTab === 'find' && !this._frUsers) this.searchUsers('');
+    }
+    refreshFriends(noToast) {
+      return LSF.DB.friendsList().then((res) => {
+        if (!res || !res.ok) {
+          if (!noToast) this.toast((res && res.error) || '친구 목록을 불러오지 못했어요', 2200);
+          return res;
+        }
+        this._frData = res;
+        this.renderFriends();
+        this.updateFriendBadge(res.request_count, res.unread);
+        return res;
+      });
+    }
+    renderFriends() {
+      const d = this._frData;
+      if (!d) return;
+      if ($('frMe')) $('frMe').textContent = '@' + (d.me ? d.me.username : '');
+      if ($('frCntFriends')) $('frCntFriends').textContent = d.friend_count || 0;
+      if ($('frCntReq')) $('frCntReq').textContent = d.request_count || 0;
+      /* 친구 목록 */
+      const fl = $('frFriendsList');
+      if (fl) {
+        if (!(d.friends || []).length) {
+          fl.innerHTML = '<div class="fr-empty">아직 친구가 없어요.<br>[유저 찾기]에서 아이디로 친구를 추가해 보세요.</div>';
+        } else {
+          fl.innerHTML = d.friends.map((f) => {
+            const nm = this.frName(f);
+            const state = f.online ? '<span class="on">● 온라인</span>' : '○ ' + this.frWhen(f.last_seen_at);
+            const room = f.room ? '<span class="on"> · 방 ' + escapeHtml(f.room.code) + '</span>' : '';
+            const unread = f.unread ? '<i class="fr-badge">' + f.unread + '</i>' : '';
+            const follow = f.room ? '<button class="fr-btn pri" data-fr-follow="' + escapeHtml(f.room.code) + '" data-fr-mode="' + escapeHtml(f.room.mode || 'coop') + '">방 따라가기</button>' : '';
+            return '<div class="fr-row' + (f.online ? ' on' : '') + '">' +
+              '<span class="fr-av">' + this.frAvatar(nm) + '</span>' +
+              '<span class="fr-info"><b>' + escapeHtml(nm) + '</b><small>@' + escapeHtml(f.username) + ' · ' + state + room + '</small></span>' +
+              '<span class="fr-acts">' + follow +
+              '<button class="fr-btn" data-fr-dm="' + escapeHtml(f.username) + '" data-fr-dm-name="' + escapeHtml(nm) + '">💬' + unread + '</button>' +
+              '</span></div>';
+          }).join('');
+        }
+      }
+      /* 받은 요청 */
+      const rl = $('frReqList');
+      if (rl) {
+        if (!(d.incoming || []).length) rl.innerHTML = '<div class="fr-empty">받은 친구 요청이 없어요.</div>';
+        else rl.innerHTML = d.incoming.map((r) => {
+          const nm = this.frName(r);
+          return '<div class="fr-row"><span class="fr-av">' + this.frAvatar(nm) + '</span>' +
+            '<span class="fr-info"><b>' + escapeHtml(nm) + '</b><small>@' + escapeHtml(r.username) + ' · ' + this.frWhen(r.created_at) + '</small></span>' +
+            '<span class="fr-acts"><button class="fr-btn good" data-fr-accept="' + escapeHtml(r.username) + '">수락</button>' +
+            '<button class="fr-btn bad" data-fr-reject="' + escapeHtml(r.username) + '">거절</button></span></div>';
+        }).join('');
+      }
+      const ol = $('frOutList');
+      if (ol) {
+        if (!(d.outgoing || []).length) ol.innerHTML = '<div class="fr-empty">보낸 요청이 없어요.</div>';
+        else ol.innerHTML = d.outgoing.map((r) => {
+          const nm = this.frName(r);
+          return '<div class="fr-row"><span class="fr-av">' + this.frAvatar(nm) + '</span>' +
+            '<span class="fr-info"><b>' + escapeHtml(nm) + '</b><small>@' + escapeHtml(r.username) + ' · 수락을 기다리는 중</small></span></div>';
+        }).join('');
+      }
+    }
+    searchUsers(q) {
+      const list = $('frUserList');
+      if (list) list.innerHTML = '<div class="fr-empty">찾는 중…</div>';
+      return LSF.DB.usersSearch(q).then((res) => {
+        if (!res || !res.ok) {
+          if (list) list.innerHTML = '<div class="fr-empty">' + escapeHtml((res && res.error) || '불러오지 못했어요') + '</div>';
+          if (res && res.needLogin) this.toast('로그인이 필요해요', 2200);
+          return res;
+        }
+        this._frUsers = res.users || [];
+        this.renderUsers();
+        return res;
+      });
+    }
+    renderUsers() {
+      const list = $('frUserList');
+      if (!list) return;
+      const arr = this._frUsers || [];
+      if (!arr.length) { list.innerHTML = '<div class="fr-empty">찾는 가입자가 없어요.</div>'; return; }
+      list.innerHTML = arr.map((u) => {
+        const nm = this.frName(u);
+        const st = u.friend ? '<span class="on">● 친구</span>' : (u.incoming ? '<span class="on">받은 요청</span>' : (u.outgoing ? '요청 보냄' : '○ ' + this.frWhen(u.last_seen_at)));
+        let act;
+        if (u.friend) act = '<button class="fr-btn" data-fr-dm="' + escapeHtml(u.username) + '" data-fr-dm-name="' + escapeHtml(nm) + '">💬</button>';
+        else if (u.incoming) act = '<button class="fr-btn good" data-fr-accept="' + escapeHtml(u.username) + '">수락</button>';
+        else if (u.outgoing) act = '<button class="fr-btn" disabled>요청됨</button>';
+        else act = '<button class="fr-btn pri" data-fr-add="' + escapeHtml(u.username) + '">친구 추가</button>';
+        return '<div class="fr-row"><span class="fr-av">' + this.frAvatar(nm) + '</span>' +
+          '<span class="fr-info"><b>' + escapeHtml(nm) + '</b><small>@' + escapeHtml(u.username) + ' · ' + st + '</small></span>' +
+          '<span class="fr-acts">' + act + '</span></div>';
+      }).join('');
+    }
+    frAdd(username) {
+      return LSF.DB.friendRequest(username).then((res) => {
+        if (!res || !res.ok) { this.toast((res && res.error) || '요청을 보내지 못했어요', 2400); return res; }
+        this.toast(res.status === 'accepted' ? '🤝 바로 친구가 되었어요!' : '👥 친구 요청을 보냈어요', 2000);
+        this.audio.ui();
+        this.refreshFriends(true);
+        if (this._frUsers) { const u = this._frUsers.find((x) => x.username === username); if (u) { u.outgoing = res.status !== 'accepted'; u.friend = res.status === 'accepted'; this.renderUsers(); } }
+        return res;
+      });
+    }
+    frRespond(username, accept) {
+      return LSF.DB.friendRespond(username, accept).then((res) => {
+        if (!res || !res.ok) { this.toast((res && res.error) || '처리하지 못했어요', 2400); return res; }
+        this.toast(accept ? '🤝 친구가 되었어요!' : '요청을 거절했어요', 1800);
+        this.audio.ui();
+        this.refreshFriends(true);
+        if (this._frUsers) { this.searchUsers($('frSearchInput') ? $('frSearchInput').value : ''); }
+        return res;
+      });
+    }
+    openDM(username, name) {
+      this._frWith = username;
+      if ($('frDmName')) $('frDmName').textContent = name || username;
+      if ($('frDmLog')) $('frDmLog').innerHTML = '<div class="fr-empty">불러오는 중…</div>';
+      $('frDM').classList.remove('hidden');
+      this.loadDM(username, true);
+      const inp = $('frDmInput');
+      if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 40); }
+    }
+    loadDM(username, quiet) {
+      return LSF.DB.dmList(username).then((res) => {
+        if (!res || !res.ok) {
+          if (!quiet && $('frDmLog')) $('frDmLog').innerHTML = '<div class="fr-empty">' + escapeHtml((res && res.error) || '쪽지를 불러오지 못했어요') + '</div>';
+          return res;
+        }
+        if (this._frWith !== username) return res;
+        if ($('frDmName') && res.with) $('frDmName').textContent = this.frName(res.with);
+        if ($('frDmState') && res.with) $('frDmState').textContent = res.with.online ? '● 온라인' : this.frWhen(res.with.last_seen_at) + ' 접속';
+        const log = $('frDmLog');
+        if (log) {
+          const msgs = res.messages || [];
+          if (!msgs.length) log.innerHTML = '<div class="fr-empty">첫 쪽지를 보내 보세요.</div>';
+          else {
+            const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+            log.innerHTML = msgs.map((m) => {
+              const t = new Date(m.created_at);
+              const hh = (t.getHours() < 10 ? '0' : '') + t.getHours() + ':' + (t.getMinutes() < 10 ? '0' : '') + t.getMinutes();
+              return '<div class="dm ' + (m.mine ? 'me' : 'you') + '">' + escapeHtml(m.body) + '<small>' + hh + '</small></div>';
+            }).join('');
+            if (atBottom || quiet === false) log.scrollTop = log.scrollHeight;
+          }
+        }
+        this.updateFriendBadge();
+        return res;
+      });
+    }
+    sendDM() {
+      const inp = $('frDmInput');
+      if (!inp || !this._frWith) return;
+      const body = inp.value.trim();
+      if (!body) return;
+      inp.value = '';
+      LSF.DB.dmSend(this._frWith, body).then((res) => {
+        if (!res || !res.ok) { this.toast((res && res.error) || '쪽지를 보내지 못했어요', 2400); return; }
+        this.loadDM(this._frWith, false);
+      });
+    }
+    updateFriendBadge(reqCount, unread) {
+      if (reqCount === undefined || unread === undefined) {
+        const d = this._frData || {};
+        reqCount = d.request_count || 0; unread = d.unread || 0;
+      }
+      this._frBadge = (reqCount || 0) + (unread || 0);
+      const dot = $('friendsDot');
+      if (dot) dot.classList.toggle('hidden', !(this._frBadge > 0));
+      if ($('frCntFriends') && this._frData) $('frCntFriends').textContent = this._frData.friend_count || 0;
+      if ($('frCntReq')) $('frCntReq').textContent = reqCount || 0;
+    }
+    pollFriendBadge() {
+      if (!this.isLoggedIn()) { this.updateFriendBadge(0, 0); return; }
+      LSF.DB.friendsList().then((res) => {
+        if (!res || !res.ok) return;
+        this._frData = res;
+        if ($('friendsModal') && $('friendsModal').classList.contains('on')) this.renderFriends();
+        this.updateFriendBadge(res.request_count, res.unread);
+      });
+    }
+    openDevUsers() {
+      this.showScreen('devUsersModal');
+      this.devUsersSearch('');
+    }
+    devUsersSearch(q) {
+      const list = $('devUsersList');
+      if (list) list.innerHTML = '<div class="fr-empty">불러오는 중…</div>';
+      return LSF.DB.usersSearch(q).then((res) => {
+        if (!res || !res.ok) {
+          if (list) list.innerHTML = '<div class="fr-empty">' + escapeHtml((res && res.error) || '불러오지 못했어요') + (res && res.needLogin ? ' — 로그인이 필요합니다' : '') + '</div>';
+          return res;
+        }
+        const arr = res.users || [];
+        if ($('devUsersCnt')) $('devUsersCnt').textContent = arr.length + '명';
+        if (!list) return res;
+        if (!arr.length) { list.innerHTML = '<div class="fr-empty">가입자가 없어요.</div>'; return res; }
+        list.innerHTML = arr.map((u) => {
+          const nm = this.frName(u);
+          return '<div class="fr-row"><span class="fr-av">' + this.frAvatar(nm) + '</span>' +
+            '<span class="fr-info"><b>' + escapeHtml(nm) + '</b><small>@' + escapeHtml(u.username) + ' · 코인 ' + (u.coins || 0) + ' · ' + this.frWhen(u.last_seen_at) + (u.friend ? ' · 친구' : '') + '</small></span></div>';
+        }).join('');
+        return res;
+      });
+    }
+
     bindInput() {
       const canvas = this.canvas;
       const unlock = () => { this.audio.init(); this.audio.resume(); };
@@ -1994,6 +2453,7 @@
           else if (this.state === 'paused') this.resume();
         }
         if (e.code === 'KeyR' && this.state === 'playing') this.reload();
+        if (e.code === 'Enter' && this.state === 'playing') { e.preventDefault(); this.chatToggle(true); }
         if (e.code === 'KeyF' && this.state === 'playing') this.reviveHolding = true;
         if (this.state === 'playing') {
           if (e.code === 'KeyZ' && !this._proneKHeld) { this._proneKHeld = true; this.toggleProne(); }
@@ -2301,6 +2761,15 @@
       this.updateMenuProfile();
       this.refreshLobbySkin();
       if (this.cloud && this.cloud.on) this.refreshMail(true);
+      /* 👥 친구 배지 — 로비에 있는 동안 가끔씩 새 쪽지·요청을 확인 */
+      this.pollFriendBadge();
+      if (!this._frBadgeT) {
+        this._frBadgeT = setInterval(() => {
+          if (this.state === 'lobby' || this.state === 'playing') this.pollFriendBadge();
+        }, 25000);
+      }
+      this.syncChatVisible();
+      this.chatRefreshRoom();
       if (U.isTouch() && window.innerHeight > window.innerWidth * 1.15 && $('rotate')) $('rotate').classList.add('on');
       this.maybeAutoAttendance();
     }
@@ -2552,8 +3021,8 @@
       sol.setAim(true);
       /* ☀️ 밝은 하늘 위에서도 읽히게 — 진한 남색 글씨 + 흰 테두리 */
       sol.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(11,22,34,.76)');
-      sol.tag.scale.set(1.5, 0.375, 1);
-      sol.tag.position.set(0, sol.skin === 'santa' ? 2.34 : 1.96, 0);
+      sol.tag.scale.set(1.18, 0.295, 1);
+      sol.tag.position.set(0, sol.skin === 'santa' ? 2.28 : 1.90, 0);
       sol.setHP(100);
       L.scene.add(sol.group);
       L.self = sol;
@@ -2577,6 +3046,57 @@
       gsn.visible = false;
       sol.torso.add(gsn);
       L.gunSnow = gsn;
+      /* 🎯 AWP (에땁) — 개발자 모드에서 장착하면 로비 캐릭터도 들고 있는다 */
+      const gap = this.makeLobbyAwp();
+      gap.position.set(0.10, 0.335, 0.16);
+      gap.rotation.x = 0.03;
+      gap.visible = false;
+      sol.torso.add(gap);
+      L.gunAwp = gap;
+    }
+
+    /* 로비용 AWP — 올리브 스톡 + 검은 총열·스코프 (3인칭) */
+    makeLobbyAwp() {
+      const g = new THREE.Group();
+      const olive = U.flat(0x556042);
+      const oliveDk = U.flat(0x434f39);
+      const black = U.flat(0x171a1d);
+      const black2 = U.flat(0x252a2f);
+      const add = (geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z); g.add(m); return m;
+      };
+      /* 스톡 · 리시버 */
+      add(new THREE.BoxGeometry(0.046, 0.078, 0.17), olive, 0, -0.004, -0.155);
+      add(new THREE.BoxGeometry(0.044, 0.026, 0.13), black, 0, 0.042, -0.145);
+      add(new THREE.BoxGeometry(0.05, 0.095, 0.015), black2, 0, -0.004, -0.245);
+      add(new THREE.BoxGeometry(0.052, 0.068, 0.20), olive, 0, 0.004, 0.03);
+      add(new THREE.BoxGeometry(0.048, 0.052, 0.24), olive, 0, -0.004, 0.245);
+      const grip = add(new THREE.BoxGeometry(0.038, 0.09, 0.048), oliveDk, 0, -0.070, 0.005);
+      grip.rotation.x = 0.24;
+      /* 총열 · 총구제동기 */
+      const bar = add(new THREE.CylinderGeometry(0.013, 0.013, 0.44, 8), black, 0, 0.010, 0.585);
+      bar.rotation.x = Math.PI / 2;
+      const mz = add(new THREE.CylinderGeometry(0.020, 0.019, 0.070, 10), black2, 0, 0.010, 0.835);
+      mz.rotation.x = Math.PI / 2;
+      /* 스코프 */
+      const scope = add(new THREE.CylinderGeometry(0.020, 0.020, 0.28, 12), black, 0, 0.080, 0.03);
+      scope.rotation.x = Math.PI / 2;
+      const bell = add(new THREE.CylinderGeometry(0.031, 0.022, 0.07, 14), black2, 0, 0.080, 0.195);
+      bell.rotation.x = Math.PI / 2;
+      const eye = add(new THREE.CylinderGeometry(0.026, 0.021, 0.06, 14), black2, 0, 0.080, -0.115);
+      eye.rotation.x = Math.PI / 2;
+      add(new THREE.BoxGeometry(0.03, 0.022, 0.10), black2, 0, 0.052, 0.03);
+      /* 탄창 · 볼트 손잡이 · 접힌 양각대 */
+      const mag = add(new THREE.BoxGeometry(0.038, 0.075, 0.085), black, 0, -0.075, 0.02);
+      mag.rotation.x = -0.06;
+      add(new THREE.BoxGeometry(0.012, 0.012, 0.06), black2, 0.030, 0.020, -0.03);
+      add(new THREE.SphereGeometry(0.015, 6, 5), black2, 0.042, 0.020, -0.03);
+      for (const s of [-1, 1]) {
+        const leg = add(new THREE.CylinderGeometry(0.005, 0.006, 0.15, 6), black2, s * 0.016, -0.045, 0.50);
+        leg.rotation.x = -1.32;
+      }
+      return g;
     }
 
     /* 로비용 스노우볼 건 — 하얀 원통 · 검은 총구 테 · 총구 속 눈덩이 · 뒤 당김대 */
@@ -2673,11 +3193,14 @@
     refreshLobbySkin() {
       const L = this.lobby;
       if (!L || !L.gunDefault) return;
-      const sb = this.lobbyWeapon() === 'snowball';
-      const xmas = !sb && this.settings.skin === 'xmas' && this.skinAllowed('xmas');
-      L.gunDefault.visible = !sb && !xmas;
+      const lw = this.lobbyWeapon();
+      const sb = lw === 'snowball';
+      const ap = lw === 'awp';
+      const xmas = !sb && !ap && this.settings.skin === 'xmas' && this.skinAllowed('xmas');
+      L.gunDefault.visible = !sb && !ap && !xmas;
       L.gunXmas.visible = xmas;
       if (L.gunSnow) L.gunSnow.visible = sb;
+      if (L.gunAwp) L.gunAwp.visible = ap;
       if (L.self) L.self.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(11,22,34,.76)');
       /* 🎅 로비 캐릭터 복장(산타)도 함께 맞춘다 */
       this.applyCharSkin();
@@ -2686,6 +3209,7 @@
     /* 로비에서 캐릭터가 들 무기 — 눈싸움 모드면 무조건 스노우볼 건 */
     lobbyWeapon() {
       if (this.lobbyMode === 'sb' || this.mode === 'sb') return 'snowball';
+      if (this.settings.weapon === 'awp' && this.weaponAllowed('awp')) return 'awp';
       if (this.settings.weapon === 'snowball' && (this.profile.snowballUnlocked || this.devUnlocked)) return 'snowball';
       return 'm4a1';
     }
@@ -2716,8 +3240,8 @@
           sol.baseY = 0.31;
           sol.setAim(true);
           sol.setName(m.name, color);
-          sol.tag.scale.set(1.5, 0.375, 1);
-          sol.tag.position.set(0, sol.skin === 'santa' ? 2.34 : 1.96, 0);
+          sol.tag.scale.set(1.18, 0.295, 1);
+          sol.tag.position.set(0, sol.skin === 'santa' ? 2.28 : 1.90, 0);
           sol.setHP(100);
           L.scene.add(sol.group);
           ent = { s: sol, name: m.name, id: m.id };
@@ -2731,7 +3255,7 @@
           const sk = (this.players.get(m.id) || {}).sk === 'santa' ? 'santa' : 'default';
           if (ent.s.skin !== sk) {
             ent.s.setSkin(sk);
-            ent.s.tag.position.set(0, sk === 'santa' ? 2.34 : 1.96, 0);
+            ent.s.tag.position.set(0, sk === 'santa' ? 2.28 : 1.90, 0);
           }
         }
         const x = slots[i] !== undefined ? slots[i] : (i % 2 ? -1 : 1) * (1.3 * Math.ceil((i + 1) / 2));
@@ -2743,6 +3267,7 @@
     updateLobby(dt) {
       const L = this.lobby;
       if (!L) return;
+      this.syncChatVisible();
       L.t += dt;
       const R = 4.5 + L.mates.size * 0.42;
       const a = Math.sin(L.t * 0.14) * 0.24;
@@ -2962,7 +3487,8 @@
       if (!this.roomPublic) return;
       if (!window.LSF || !LSF.DB || !LSF.DB.roomHeartbeat) return;
       this._roomBeatN = this.players.size || 1;
-      LSF.DB.roomHeartbeat(code, this.mode, this.mapId, this.P.name, this.players.size || 1, true)
+      LSF.DB.roomHeartbeat(code, this.mode, this.mapId, this.P.name, this.players.size || 1, true,
+        (LSF.DB.session && LSF.DB.session() ? LSF.DB.session().username : null))
         .then((res) => { if (res && res.ok === false) this.stopRoomHeartbeat(); })
         .catch(() => {});
     }
@@ -3283,10 +3809,20 @@
     }
 
     execDevCmd(raw) {
-      if (this.mode !== 'sandbox') { this.toast('명령어는 개발 샌드박스에서만 쓸 수 있어요'); return; }
       const parts = raw.replace(/^\//, '').trim().split(/\s+/);
       const cmd = (parts[0] || '').toLowerCase();
       const arg = Number(parts[1]);
+      /* 🎯 무기 교체는 개발자 모드면 어느 모드에서든 된다 (/gun awp · /gun m4a1 · /gun snowball) */
+      if (cmd === 'gun' || cmd === 'weapon' || cmd === 'wpn') {
+        if (!this.devUnlocked) { this.toast('무기 교체는 개발자 모드에서만 됩니다'); return; }
+        const want = (parts[1] || '').toLowerCase();
+        const id = (want === 'awp' || want === 'sniper' || want === '저격') ? 'awp'
+          : ((want === 'snowball' || want === 'snow') ? 'snowball' : 'm4a1');
+        const ok = this.equipWeapon(id);
+        this.pushFeed('무기: ' + (id === 'awp' ? '🎯 AWP' : (id === 'snowball' ? '❄️ 스노우볼 건' : 'M4A1')) + (ok ? '' : ' (장착 안 됨)'), 'wave');
+        return;
+      }
+      if (this.mode !== 'sandbox') { this.toast('명령어는 개발 샌드박스에서만 쓸 수 있어요'); return; }
       if (cmd === 'spawn') {
         const n = clamp(isNaN(arg) ? 1 : Math.round(arg), 1, 20);
         for (let i = 0; i < n; i++) this.spawnEnemyNear(7, 12);
@@ -3471,6 +4007,7 @@
     }
 
     quitMatch() {
+      this.syncAwpScope(false);
       clearInterval(this._helloT);
       this.hideScreens();
       $('hud').classList.add('hidden');
@@ -3854,8 +4391,12 @@
           if (r && !r.dead) r.s.muzzle();
           if (msg.a && msg.b) {
             const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
-            if (msg.k) { this.spawnSnowballShot(a, b); this.audio.enemySnowShot(); }
-            else {
+            if (msg.k === 1) { this.spawnSnowballShot(a, b); this.audio.enemySnowShot(); }
+            else if (msg.k === 2) {
+              /* 🎯 저격총 — 굵고 밝은 궤적 */
+              this.spawnTracer(a, b, 0xfff2cc);
+              this.spawnBulletStreak(a, b, 0xffe6a8, { trail: 2.6, speed: 150, width: 1.9 });
+            } else {
               this.spawnTracer(a, b, 0xffb060);
               this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
             }
@@ -3897,7 +4438,15 @@
           this.syncLobbyPlayers();
           break;
         }
-        case 'chat': break;
+        case 'chat': {
+          /* 💬 방 채팅 — 방장이 보낸 사람 이름을 붙여 모두에게 다시 뿌린다 */
+          const nm = (msg.n || (this.players.get(from) || {}).name || '플레이어').toString().slice(0, 12);
+          const tx = String(msg.x || '').slice(0, 120).replace(/[\r\n]+/g, ' ').trim();
+          if (!tx) break;
+          this.chatShow(nm, tx, false);
+          this.net.broadcast({ t: 'chat', n: nm, x: tx, i: from });
+          break;
+        }
         case 'revive': this.hostRevive(from, msg.i); break;
         case 'nuke': {
           /* 손님이 요청한 핵폭탄 — 방장이 판정하고 모두에게 방송 */
@@ -3946,6 +4495,12 @@
         case 'snap':
           this.applySnapshot(msg);
           break;
+        case 'chat': {
+          const nm = (msg.n || '플레이어').toString().slice(0, 12);
+          const tx = String(msg.x || '').slice(0, 120).replace(/[\r\n]+/g, ' ').trim();
+          if (tx) this.chatShow(nm, tx, false);
+          break;
+        }
         case 'hp': {
           const p = this.players.get(msg.i);
           if (p) p.hp = msg.h;
@@ -4011,13 +4566,18 @@
         case 'fire': {
           if (msg.i === this.myId) break;
           const r = this.remotes.get(msg.i);
-          if (msg.k) {
+          if (msg.k === 1) {
             if (r && !r.dead) this.audio.enemySnowShot();
+          } else if (msg.k === 2) {
+            if (r && !r.dead) { r.s.muzzle(); this.audio.awpShot(); }
           } else if (r && !r.dead) { r.s.muzzle(); this.audio.enemyShot(); }
           if (msg.a && msg.b) {
             const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
-            if (msg.k) this.spawnSnowballShot(a, b);
-            else {
+            if (msg.k === 1) this.spawnSnowballShot(a, b);
+            else if (msg.k === 2) {
+              this.spawnTracer(a, b, 0xfff2cc);
+              this.spawnBulletStreak(a, b, 0xffe6a8, { trail: 2.6, speed: 150, width: 1.9 });
+            } else {
               this.spawnTracer(a, b, 0xffb060);
               this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
             }
@@ -4551,9 +5111,13 @@
       this.vm.setADS(wantAds && this.mode !== 'paused');
       this.vm.sprinting = wantSprint;
       $('cross').classList.toggle('ads', wantAds);
-      const fovTarget = wantAds ? 44 : wantSprint ? 68 : 63;
-      this.camera.fov = damp(this.camera.fov, fovTarget, 12, dt);
+      /* 🎯 에땁 — 조준하면 스코프 오버레이 + 1×~4× 배율만큼 카메라 FOV 를 좁힌다 */
+      const awpAds = this.weapon === 'awp' && wantAds && this.mode !== 'paused';
+      const fovTarget = awpAds ? Math.max(9, 44 / this.awpZoom)
+        : (wantAds ? 44 : (wantSprint ? 68 : 63));
+      this.camera.fov = damp(this.camera.fov, fovTarget, awpAds ? 20 : 12, dt);
       this.camera.updateProjectionMatrix();
+      this.syncAwpScope(awpAds);
 
       /* speed */
       const walkFatigue = P.stamina < 40 ? ((40 - P.stamina) / 40) * 0.75 : 0;
@@ -4661,10 +5225,11 @@
       P.lean = 0; P.leanA = 0;
       P.ads = !!this.input.ads && !P.reloading;
       P.eye = damp(P.eye, 1.62, 14, dt);
+      this.syncAwpScope(this.weapon === 'awp' && P.ads);
       this.vm.lean = 0;
       this.vm.moving = 0;
       this.vm.setADS(!!P.ads);
-      this.camera.fov = damp(this.camera.fov, 63, 10, dt);
+      this.camera.fov = damp(this.camera.fov, (this.weapon === 'awp' && P.ads) ? Math.max(9, 44 / this.awpZoom) : 63, 10, dt);
       this.camera.updateProjectionMatrix();
       this.applyCamera(dt);
       this.gunCool -= dt;
@@ -4895,12 +5460,18 @@
         if ($('btnSprint')) $('btnSprint').classList.remove('on');
       }
       this.gunCool = W.rate;
-      if (W.snow) this.audio.snowShot(); else this.audio.shot();
+      if (W.snow) this.audio.snowShot();
+      else if (W.sniper) { this.audio.awpShot(); this.audio.awpBolt(); }
+      else this.audio.shot();
       const tiredPre = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
-      this.vm.shoot(1 + tiredPre * 0.7);
-      if (!W.snow) this.ejectShell();
+      this.vm.shoot(1 + tiredPre * 0.7, W.sniper ? (this.devOn('infAmmo') ? 99 : P.ammo) : undefined);
+      if (!W.snow) {
+        /* 🎯 저격총 탄피는 노리쇠를 당기는 순간(약 0.2초 뒤)에 크게 튀어나온다 */
+        if (W.sniper) setTimeout(() => this.ejectShell('sniper'), 200);
+        else this.ejectShell('rifle');
+      }
       this.updateAmmo();
-      $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 2 : 6));
+      $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 2 : (W.sniper ? 1 : 6)));
 
       /* stamina drain + fatigue recoil & spread */
       if (!this.devOn('infStam')) {
@@ -4909,17 +5480,19 @@
       this.stamDelay = 1.6;
       const tired = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
 
-      /* recoil — 눈덩이는 묵직하게 한 발씩 */
+      /* recoil — 눈덩이는 묵직하게 한 발씩, 저격총은 한 방에 확 */
       const adsK = (P.ads ? 0.55 : 1) * (1 + tired * 1.15);
-      this.recP += (W.snow ? 0.024 : 0.011) * adsK + Math.random() * 0.004 * (1 + tired);
-      this.recY += (Math.random() - 0.5) * ((W.snow ? 0.012 : 0.008) + tired * 0.014) * adsK;
-      if (this.settings.shake) this.shake = Math.min(0.35, this.shake + (W.snow ? 0.075 : 0.05) * adsK);
+      this.recP += (W.sniper ? 0.042 : (W.snow ? 0.024 : 0.011)) * adsK + Math.random() * 0.004 * (1 + tired);
+      this.recY += (Math.random() - 0.5) * ((W.sniper ? 0.016 : (W.snow ? 0.012 : 0.008)) + tired * 0.014) * adsK;
+      if (this.settings.shake) this.shake = Math.min(0.5, this.shake + (W.sniper ? 0.14 : (W.snow ? 0.075 : 0.05)) * adsK);
 
       /* direction */
       const spd = Math.hypot(P.vel.x, P.vel.z);
-      const spread = P.ads
-        ? (0.0025 + Math.min(0.015, spd * 0.0022) + tired * 0.016)
-        : (0.034 + Math.min(0.032, spd * 0.0045) + tired * 0.030);
+      const spread = W.sniper
+        ? (P.ads ? 0.0006 + tired * 0.008 : 0.026 + Math.min(0.026, spd * 0.0038) + tired * 0.024)
+        : (P.ads
+          ? (0.0025 + Math.min(0.015, spd * 0.0022) + tired * 0.016)
+          : (0.034 + Math.min(0.032, spd * 0.0045) + tired * 0.030));
       const yaw = this.camera.rotation.y + (Math.random() - Math.random()) * spread;
       const pitch = clamp(this.camera.rotation.x + (Math.random() - Math.random()) * spread, -1.55, 1.55);
       const dir = V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
@@ -4958,14 +5531,17 @@
       const muzzle = origin.clone().addScaledVector(mdir, Math.min(1.15, hitDist * 0.6));
       const endPoint = best ? origin.clone().addScaledVector(dir, bestD) : wPoint;
 
-      /* ❄️ 눈덩이는 실제로 날아가는 3D 공, M4A1 은 예광탄 */
+      /* ❄️ 눈덩이는 실제로 날아가는 3D 공, M4A1 은 얇은 예광탄, 🎯 저격총은 굵고 밝은 궤적 */
       const snow = !!W.snow;
       if (snow) this.spawnSnowballShot(muzzle, endPoint);
-      else this.spawnTracer(muzzle, endPoint, 0xffd79a);
+      else if (W.sniper) {
+        this.spawnTracer(muzzle, endPoint, 0xfff2cc);
+        this.spawnBulletStreak(muzzle, endPoint, 0xffe6a8, { trail: 2.6, speed: 150, width: 1.9 });
+      } else this.spawnTracer(muzzle, endPoint, 0xffd79a);
       /* 다른 플레이어 화면에도 내 탄환이 날아가는 게 보이도록 위치를 같이 보낸다 */
       if (this.netRole === 'host' || this.netRole === 'client') {
         const fm = {
-          t: 'fire', i: this.myId, k: snow ? 1 : 0,
+          t: 'fire', i: this.myId, k: snow ? 1 : (W.sniper ? 2 : 0),
           a: [r2(muzzle.x), r2(muzzle.y), r2(muzzle.z)],
           b: [r2(endPoint.x), r2(endPoint.y), r2(endPoint.z)]
         };
@@ -5008,29 +5584,41 @@
           this.audio.snowHit();
           if (wBarrel && wBarrel.live) this.hitBarrel(wBarrel, wPoint, 2);
         } else {
-          this.addEffect(this.sparkBurst(wPoint, hitN));
-          if (wBarrel && wBarrel.live) this.hitBarrel(wBarrel, wPoint);
+          this.addEffect(this.sparkBurst(wPoint, hitN, W.sniper ? 12 : 5));
+          if (wBarrel && wBarrel.live) this.hitBarrel(wBarrel, wPoint, W.sniper ? 5 : 3);
           else this.addImpact(wPoint, hitN);
         }
       }
 
-      if (P.ammo === 0 && (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox' || P.reserve > 0)) this.reload();
+      if (P.ammo === 0 && (this.mode === 'solo' || this.mode === 'coop' || this.mode === 'sandbox' || P.reserve > 0)) {
+        /* 🎯 저격총은 5발째 탄피가 나가고 노리쇠가 열린 것을 잠깐 보여 준 다음 장전 */
+        this.reload(W.sniper ? 0.45 : 0);
+      }
     }
 
-    reload() {
+    reload(delay) {
       const P = this.P;
       const W = this.wpn();
       if (P.reloading || P.dead || this.state !== 'playing') return;
       if (this.mode !== 'sandbox' && P.ammo >= W.mag) return;
       if (this.mode !== 'solo' && this.mode !== 'coop' && this.mode !== 'sandbox' && P.reserve <= 0) return;
+      const d = Math.max(0, Number(delay) || 0);
       P.reloading = true;
-      P.reloadT = W.reload;
+      P.reloadT = W.reload + d;
       this._magDropped = false;
-      this.vm.reload();
-      if (W.snow) this.audio.reloadSnow(W.reload); else this.audio.reload();
+      this._reloadDelay = d;
       $('ammoBox').classList.add('reloading');
       $('ammoLab').textContent = '장전 중…';
       this.vm.setADS(false);
+      this.input.ads = false;
+      const start = () => {
+        this.vm.reload();
+        if (W.sniper) this.audio.reloadAwp(W.reload);
+        else if (W.snow) this.audio.reloadSnow(W.reload);
+        else this.audio.reload();
+      };
+      if (d > 0) setTimeout(start, d * 1000);
+      else start();
     }
 
     updateAmmo() {
@@ -5581,36 +6169,48 @@
     /* ============================================================
        떨어지는 탄피 · 탄창 · 탄흔
        ============================================================ */
-    ejectShell() {
+    ejectShell(kind) {
       const cam = this.camera;
+      const sniper = kind === 'sniper';
       const right = V3(1, 0, 0).applyQuaternion(cam.quaternion);
       const up = V3(0, 1, 0).applyQuaternion(cam.quaternion);
       const fwd = V3(0, 0, -1).applyQuaternion(cam.quaternion);
       /* 실제 M4A1 약실 배출구 위치에서 튀어나오게 — 뷰모델 총의 배출구
          좌표(리시버 오른쪽)를 그 총의 현재 자세로 변환해 월드 좌표를 얻는다
          (지향·정조준·반동·장전 모션 모두 그대로 따라간다) */
-      const p = new THREE.Vector3(0.0265, 0.0205, -0.2135);
-      if (this.vm && this.vm.gun) {
-        this.vm.gun.updateMatrixWorld(true);
-        p.applyMatrix4(this.vm.gun.matrixWorld);      // 뷰모델 씨은 = 카메라 공간
+      const p = sniper
+        ? new THREE.Vector3(0.045, 0.028, 0.010)      // 🎯 에땁 오른쪽 배출구
+        : new THREE.Vector3(0.0265, 0.0205, -0.2135); // 🔫 M4A1 리시버 오른쪽
+      const gunGroup = sniper ? this.vm.awp : this.vm.gun;
+      if (this.vm && gunGroup) {
+        gunGroup.updateMatrixWorld(true);
+        p.applyMatrix4(gunGroup.matrixWorld);      // 뷰모델 씨은 = 카메라 공간
       }
       cam.updateMatrixWorld(true);
       p.applyMatrix4(cam.matrixWorld);                // 카메라 공간 → 월드
-      if (!this._shellGeo) {
+      /* .338 은 5.56 보다 확실히 굵고 길다 */
+      if (sniper) {
+        if (!this._shellGeoSniper) {
+          this._shellGeoSniper = new THREE.CylinderGeometry(0.0155, 0.0145, 0.078, 8);
+          this._shellMatSniper = new THREE.MeshLambertMaterial({ color: 0xd9ae52 });
+        }
+      } else if (!this._shellGeo) {
         this._shellGeo = new THREE.CylinderGeometry(0.0095, 0.0095, 0.036, 6);
         this._shellMat = new THREE.MeshBasicMaterial({ color: 0xe8c46a });
       }
-      const m = new THREE.Mesh(this._shellGeo, this._shellMat);
+      const m = new THREE.Mesh(sniper ? this._shellGeoSniper : this._shellGeo,
+        sniper ? this._shellMatSniper : this._shellMat);
       m.position.copy(p);
       const rY = U.rand(0, 6.28);
       m.rotation.set(Math.PI / 2, rY, 0);
       this.scene.add(m);
+      const sp = sniper ? 1.5 : 1;
       const v = V3(
-        right.x * U.rand(1.3, 2.1) + up.x * U.rand(0.7, 1.2) + fwd.x * U.rand(0.05, 0.3),
-        right.y * U.rand(1.3, 2.1) + up.y * U.rand(0.7, 1.2) + fwd.y * U.rand(0.05, 0.3),
-        right.z * U.rand(1.3, 2.1) + up.z * U.rand(0.7, 1.2) + fwd.z * U.rand(0.05, 0.3)
+        right.x * U.rand(1.3, 2.1) * sp + up.x * U.rand(0.7, 1.2) + fwd.x * U.rand(0.05, 0.3),
+        right.y * U.rand(1.3, 2.1) * sp + up.y * U.rand(0.7, 1.2) + fwd.y * U.rand(0.05, 0.3),
+        right.z * U.rand(1.3, 2.1) * sp + up.z * U.rand(0.7, 1.2) + fwd.z * U.rand(0.05, 0.3)
       );
-      this.shellsW.push({ m, v, life: 5.0, floor: false, half: 0.0105, flat: [Math.PI / 2, rY, 0] });
+      this.shellsW.push({ m, v, life: 5.0, floor: false, half: sniper ? 0.017 : 0.0105, flat: [Math.PI / 2, rY, 0] });
       while (this.shellsW.length > 40) { const o = this.shellsW.shift(); this.scene.remove(o.m); }
     }
 
@@ -5877,6 +6477,8 @@
       m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir);
       m.position.copy(a).addScaledVector(dir, trail * 0.5);
       m.scale.y = trail;
+      const wdt = (opts && opts.width) || 1;
+      m.scale.x = wdt; m.scale.z = wdt;
       this.scene.add(m);
       const dur = (len + trail) / speed + 0.02;
       this.effects.push({ obj: m, kind: 'streak', life: dur, max: dur, a: a.clone(), dir, len, trail, speed, travel: 0 });
@@ -5890,21 +6492,23 @@
       return V3(e.pos.x + (dx / d) * 0.6, e.pos.y + 1.36, e.pos.z + (dz / d) * 0.6);
     }
 
-    sparkBurst(point, normal) {
+    sparkBurst(point, normal, count) {
       const n = normal || V3(0, 1, 0);
       const p = point.clone().addScaledVector(n, 0.03);
       const g = new THREE.Group();
-      for (let i = 0; i < 5; i++) {
+      const cnt = count || 5;
+      const big = cnt > 8;
+      for (let i = 0; i < cnt; i++) {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({
           map: U.tex.smoke(), color: 0xffd9a0, blending: THREE.AdditiveBlending,
           transparent: true, depthWrite: false, opacity: 0.9
         }));
         s.position.copy(p);
-        s.scale.setScalar(U.rand(0.05, 0.12));
-        s.userData.v = V3(U.rand(-1.6, 1.6), U.rand(0.3, 2.2), U.rand(-1.6, 1.6));
+        s.scale.setScalar(U.rand(0.05, 0.12) * (big ? 1.5 : 1));
+        s.userData.v = V3(U.rand(-1.6, 1.6) * (big ? 1.9 : 1), U.rand(0.3, 2.2) * (big ? 1.5 : 1), U.rand(-1.6, 1.6) * (big ? 1.9 : 1));
         g.add(s);
       }
-      const hole = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12),
+      const hole = new THREE.Mesh(new THREE.PlaneGeometry(big ? 0.2 : 0.12, big ? 0.2 : 0.12),
         new THREE.MeshBasicMaterial({ map: U.tex.hole(), transparent: true, depthWrite: false }));
       hole.position.copy(p);
       hole.lookAt(p.clone().add(n));
@@ -6593,6 +7197,7 @@
       if (this.state === 'over') { this.updateEffects(dt); return; }
 
       /* playing */
+      this.syncChatVisible();
       this.updatePlayer(dt);
       this.updateEnemies(dt);
       this.updateRemotes(dt);
@@ -6617,7 +7222,7 @@
         const WH = this.wpn();
         if (this.P.reloading) {
           $('ammoLab').textContent = (WH.snow ? '눈덩이 뭉치는 중… ' : '장전 중… ') + Math.max(0, this.P.reloadT).toFixed(1) + 's';
-        } else if (this.P.ammo <= (WH.snow ? 2 : 6)) {
+        } else if (this.P.ammo <= (WH.snow ? 2 : (WH.sniper ? 1 : 6))) {
           $('ammoLab').textContent = this.P.ammo === 0 ? (WH.snow ? '눈덩이 없음 · R' : '탄창 비었음 · R') : '탄약 부족';
         } else {
           $('ammoLab').textContent = WH.ammo + ' · 장전됨';
@@ -6791,7 +7396,27 @@
         reloadP: game.vm.reloadT >= 0 ? +(game.vm.reloadT / game.vm.reloadDur).toFixed(2) : null,
         larm: game.vm.snowLeftArm ? game.vm.snowLeftArm.position.toArray().map(v => +v.toFixed(3)) : null,
         pull: game.vm.pullGroup ? +game.vm.pullGroup.position.z.toFixed(3) : null
-      })
+      }),
+      /* 🎯 AWP 검증용 */
+      awp: () => ({
+        weapon: game.weapon, ammo: game.P.ammo, mag: game.wpn().mag, reload: game.wpn().reload,
+        zoom: +game.awpZoom.toFixed(2), scope: !!game.awpScopeOn, fov: +game.camera.fov.toFixed(2),
+        boltT: game.vm.boltT, boltOpen: game.vm.boltOpen, boltHold: game.vm.boltHold,
+        boltRot: game.vm.awpBolt ? +game.vm.awpBolt.rotation.z.toFixed(3) : null,
+        boltPull: game.vm.awpBolt ? +game.vm.awpBolt.position.z.toFixed(3) : null,
+        magVis: game.vm.awpMag ? game.vm.awpMag.visible : null,
+        magY: game.vm.awpMag ? +game.vm.awpMag.position.y.toFixed(3) : null,
+        rarm: game.vm.awpRightArm ? game.vm.awpRightArm.position.toArray().map(v => +v.toFixed(3)) : null,
+        shells: game.shellsW.length,
+        dot: (() => { const d = game.vm.dotScreen(window.innerWidth, window.innerHeight); return [Math.round(d.x), Math.round(d.y)]; })()
+      }),
+      setAwpZoom: (z) => { game.setAwpZoom(z, true); return game.awpZoom; },
+      /* 💬 채팅 · 👥 친구 검증용 */
+      chat: (t) => { game.chatSend(t); return game.chatName(); },
+      chatLog: () => ($('gameChatLog') ? $('gameChatLog').innerText : ''),
+      friends: () => game.refreshFriends(true).then((r) => r),
+      openFriends: (tab) => { game.openFriends(tab); return true; },
+      friendData: () => game._frData || null,
     };
     window.__lsfReady = true;
   }

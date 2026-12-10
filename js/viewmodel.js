@@ -8,6 +8,9 @@
   const SIGHT_Z = -0.655;  // 삼각뿔 가늠쇠 앞뒤 위치
   const SNOW_AIM_Y = 0.078; // 스노우볼 건 조준선(몸통 위) 높이
   const SNOW_SCALE = 0.92;  // 뷰모델 전체 크기 (사진 비율은 그대로, 화면만 살짝 작게)
+  const AWP_SIGHT_Y = 0.118; // 🎯 에땁 스코프 중심 높이 (조준선)
+  const AWP_SIGHT_Z = -0.10; // 스코프 튜브 가운데
+  const AWP_SCALE = 0.92;    // 에땁 뷰모델 크기
   const smooth = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 
   function mesh(geo, mat, x, y, z) {
@@ -54,11 +57,20 @@
       this.buildGun();
       this.buildXmasDeco();
       this.buildSnowballGun();
+      this.buildAwp();
       this.lean = 0;
       this.skin = 'default';
       this.weapon = 'm4a1';
       this.poseHipM4 = { x: 0.205, y: -0.24, z: -0.35, rx: 0.03, ry: 0.075, rz: -0.05 };
       this.adsM4 = { x: 0, y: -SIGHT_Y, z: -0.18 };
+      /* 🎯 에땁 — 허리 자세 / 스코프 조준 자세 */
+      this.poseHipAwp = { x: 0.208, y: -0.248, z: -0.28, rx: 0.025, ry: 0.070, rz: -0.045 };
+      this.adsAwp = { x: 0, y: -AWP_SIGHT_Y * AWP_SCALE, z: -0.34 };
+      this.reloadDurAwp = 3.4;
+      this.awpAmmo = 5;
+      this.boltT = -1;
+      this.boltOpen = 0;      // 1 = 노리쇠 열려 있음 (5발째 뒤)
+      this.boltHold = false;  // 이번 발사 뒤 노리쇠를 열어 둘지
       this.poseHip = Object.assign({}, this.poseHipM4);
       this.adsPos = Object.assign({}, this.adsM4);
       this.reloadDurM4 = 2.95;
@@ -376,6 +388,186 @@
     }
 
     /* ============================================================
+       🎯 AWP (에땁) — 올리브 그린 엄지구멍 스톡 + 검은 총열·총구제동기
+       + 검은 피카티니 레일·큰 망원 스코프 + 접힌 양각대 + 검은 볼트 손잡이
+       ============================================================ */
+    buildAwp() {
+      const g = new THREE.Group();
+      g.visible = false;
+      g.scale.setScalar(AWP_SCALE);
+      this.awp = g;
+      this.scene.add(g);
+
+      const olive = U.flat(0x556042);     // 올리브 그린 스톡
+      const oliveDk = U.flat(0x434f39);   // 그립·홈 안쪽
+      const oliveHi = U.flat(0x6b7752);   // 밝은 모서리
+      const black = U.flat(0x171a1d);     // 무광 검정 총열·레일
+      const black2 = U.flat(0x252a2f);    // 부품
+      const blackRib = U.flat(0x333a41);  // 리브·링
+      const steel = U.flat(0x2c3238);     // 노리쇠
+      const glass = new THREE.MeshLambertMaterial({ color: 0x14232e, emissive: 0x0a1620 });
+      const brass = new THREE.MeshBasicMaterial({ color: 0xd7b25a });
+
+      /* ---- 개머리판 (엄지 구멍 · 볼 레스트) ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.052, 0.090, 0.205), olive, 0, -0.004, 0.252));
+      g.add(mesh(new THREE.BoxGeometry(0.056, 0.116, 0.018), black2, 0, -0.004, 0.360));
+      g.add(mesh(new THREE.BoxGeometry(0.038, 0.010, 0.020), blackRib, 0, 0.032, 0.362));
+      /* 검은 볼 레스트(뺨 받침) */
+      g.add(mesh(new THREE.BoxGeometry(0.040, 0.031, 0.170), black, 0, 0.050, 0.245));
+      g.add(mesh(new THREE.BoxGeometry(0.042, 0.010, 0.060), blackRib, 0, 0.064, 0.255));
+      /* 위쪽 뼈대 + 엄지가 들어가는 구멍 아래 훅 */
+      g.add(mesh(new THREE.BoxGeometry(0.050, 0.044, 0.105), olive, 0, 0.030, 0.085));
+      const hook = mesh(new THREE.BoxGeometry(0.046, 0.046, 0.070), oliveDk, 0, -0.050, 0.100);
+      hook.rotation.x = -0.22; g.add(hook);
+      g.add(mesh(new THREE.BoxGeometry(0.056, 0.012, 0.100), oliveHi, 0, 0.053, 0.085));
+      /* 권총 손잡이 + 방아쇠울 */
+      const grip = mesh(new THREE.BoxGeometry(0.044, 0.108, 0.056), oliveDk, 0, -0.092, 0.038);
+      grip.rotation.x = 0.24; g.add(grip);
+      g.add(mesh(new THREE.BoxGeometry(0.048, 0.013, 0.058), black2, 0, -0.148, 0.058).rotateX(0.24));
+      g.add(mesh(new THREE.BoxGeometry(0.014, 0.006, 0.080), black2, 0, -0.052, -0.012));
+      g.add(mesh(new THREE.BoxGeometry(0.005, 0.026, 0.007), steel, 0, -0.034, -0.006));
+
+      /* ---- 리시버(총몸) · 포어엔드 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.062, 0.080, 0.235), olive, 0, 0.008, -0.045));
+      g.add(mesh(new THREE.BoxGeometry(0.064, 0.010, 0.200), oliveHi, 0, 0.047, -0.045));
+      g.add(mesh(new THREE.BoxGeometry(0.058, 0.064, 0.300), olive, 0, -0.006, -0.280));
+      /* 포어엔드 옆 통풍구 */
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          g.add(mesh(new THREE.BoxGeometry(0.003, 0.020, 0.032), black, s * 0.0295, -0.004, -0.200 - i * 0.052));
+        }
+      }
+      g.add(mesh(new THREE.BoxGeometry(0.050, 0.010, 0.290), oliveDk, 0, -0.036, -0.280));
+
+      /* ---- 총열 · 총구제동기 (무광 검정) ---- */
+      const shank = mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.100, 12), black2, 0, 0.012, -0.340);
+      shank.rotation.x = Math.PI / 2; g.add(shank);
+      const barrel = mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.520, 14), black, 0, 0.012, -0.600);
+      barrel.rotation.x = Math.PI / 2; g.add(barrel);
+      /* 배럴 위 하이라이트 띠 (무광 검정이 밋밋하지 않게) */
+      g.add(mesh(new THREE.BoxGeometry(0.006, 0.003, 0.500), blackRib, 0, 0.028, -0.600));
+      /* 총구제동기 — 앞뒤 테 + 위쪽 배기 포트 3개 */
+      const mz = mesh(new THREE.CylinderGeometry(0.027, 0.025, 0.090, 12), black2, 0, 0.012, -0.905);
+      mz.rotation.x = Math.PI / 2; g.add(mz);
+      const mzFront = mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.014, 12), blackRib, 0, 0.012, -0.948);
+      mzFront.rotation.x = Math.PI / 2; g.add(mzFront);
+      const bore = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.020, 10), U.flat(0x0a0c0e), 0, 0.012, -0.952);
+      bore.rotation.x = Math.PI / 2; g.add(bore);
+      for (let i = 0; i < 3; i++) {
+        g.add(mesh(new THREE.BoxGeometry(0.030, 0.010, 0.016), U.flat(0x0a0c0e), 0, 0.026, -0.878 - i * 0.024));
+      }
+
+      /* ---- 접힌 양각대 (배럴 아래로 뒤쪽을 향해 접힘) ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.030, 0.024, 0.045), black2, 0, -0.038, -0.640));
+      for (const s of [-1, 1]) {
+        const leg = mesh(new THREE.CylinderGeometry(0.0065, 0.0075, 0.195, 8), black2, s * 0.020, -0.070, -0.545);
+        leg.rotation.x = -1.30; leg.rotation.z = s * 0.10; g.add(leg);
+        g.add(mesh(new THREE.SphereGeometry(0.010, 6, 5), blackRib, s * 0.020, -0.070, -0.452));
+      }
+
+      /* ---- 위쪽 피카티니 레일 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.042, 0.013, 0.300), black, 0, 0.056, -0.080));
+      for (let i = 0; i < 12; i++) {
+        g.add(mesh(new THREE.BoxGeometry(0.045, 0.005, 0.008), blackRib, 0, 0.062, -0.210 + i * 0.024));
+      }
+
+      /* ---- 큰 망원 스코프 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.036, 0.022, 0.110), black2, 0, 0.078, -0.060));
+      for (const z of [0.010, -0.200]) {
+        const ring = mesh(new THREE.TorusGeometry(0.030, 0.008, 8, 16), blackRib, 0, AWP_SIGHT_Y, z);
+        g.add(ring);
+        g.add(mesh(new THREE.BoxGeometry(0.030, 0.030, 0.016), black2, 0, 0.086, z));
+      }
+      const tube = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.350, 16), black, 0, AWP_SIGHT_Y, AWP_SIGHT_Z);
+      tube.rotation.x = Math.PI / 2; g.add(tube);
+      /* 앞 렌즈(오브젝티브 벨) */
+      const bell = mesh(new THREE.CylinderGeometry(0.040, 0.030, 0.095, 18), black2, 0, AWP_SIGHT_Y, -0.300);
+      bell.rotation.x = Math.PI / 2; g.add(bell);
+      const lens = mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.008, 18), glass, 0, AWP_SIGHT_Y, -0.348);
+      lens.rotation.x = Math.PI / 2; g.add(lens);
+      g.add(mesh(new THREE.TorusGeometry(0.040, 0.005, 6, 18), blackRib, 0, AWP_SIGHT_Y, -0.350));
+      /* 뒤 접안부 */
+      const eye = mesh(new THREE.CylinderGeometry(0.034, 0.028, 0.080, 16), black2, 0, AWP_SIGHT_Y, 0.086);
+      eye.rotation.x = Math.PI / 2; g.add(eye);
+      g.add(mesh(new THREE.TorusGeometry(0.034, 0.007, 6, 16), blackRib, 0, AWP_SIGHT_Y, 0.126));
+      const eyeLens = mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.006, 16), glass, 0, AWP_SIGHT_Y, 0.126);
+      eyeLens.rotation.x = Math.PI / 2; g.add(eyeLens);
+      /* 고도·풍향 조절 손잡이 */
+      const elev = mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.030, 12), black2, 0, AWP_SIGHT_Y + 0.036, -0.048);
+      g.add(elev);
+      g.add(mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.008, 12), blackRib, 0, AWP_SIGHT_Y + 0.052, -0.048));
+      const wind = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.028, 12), black2, 0.038, AWP_SIGHT_Y, -0.048);
+      wind.rotation.z = Math.PI / 2; g.add(wind);
+
+      /* ---- 5발 탄창 (검은 박스) ---- */
+      const mag = new THREE.Group();
+      mag.position.set(0, 0, 0);
+      g.add(mag);
+      this.awpMag = mag;
+      const magBody = mesh(new THREE.BoxGeometry(0.046, 0.092, 0.105), black, 0, -0.098, -0.150);
+      magBody.rotation.x = -0.06; mag.add(magBody);
+      mag.add(mesh(new THREE.BoxGeometry(0.052, 0.012, 0.115), black2, 0, -0.146, -0.150));
+      mag.add(mesh(new THREE.BoxGeometry(0.048, 0.008, 0.090), blackRib, 0, -0.062, -0.150));
+
+      /* ---- 오른쪽 노리쇠 손잡이 (사격·장전 때 움직인다) ---- */
+      const bolt = new THREE.Group();
+      bolt.position.set(0.040, 0.020, 0.010);
+      g.add(bolt);
+      this.awpBolt = bolt;
+      const boltBody = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.180, 12), steel, 0, 0, 0);
+      boltBody.rotation.x = Math.PI / 2; bolt.add(boltBody);
+      bolt.add(mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.026, 12), blackRib, 0, 0, 0.078).rotateX(Math.PI / 2));
+      /* 오른쪽으로 뻗은 손잡이 팔 + 둥근 손잡이 */
+      const arm = mesh(new THREE.BoxGeometry(0.048, 0.013, 0.014), black2, 0.030, 0, 0.076);
+      bolt.add(arm);
+      bolt.add(mesh(new THREE.SphereGeometry(0.0185, 10, 8), steel, 0.058, 0, 0.076));
+      bolt.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.030, 8), blackRib, 0.010, 0, 0.076).rotateZ(Math.PI / 2));
+      /* 배출구 */
+      g.add(mesh(new THREE.BoxGeometry(0.004, 0.022, 0.070), U.flat(0x0a0c0e), 0.031, 0.030, -0.005));
+
+      /* ---- 손 / 팔 (M4A1·스노우볼 건과 똑같은 형상) ---- */
+      const armFix = 1 / AWP_SCALE;
+      this.awpRestL = { x: -0.036, y: -0.078, z: -0.300 };
+      const armL = this.makeLeftArm();
+      armL.scale.setScalar(armFix);
+      armL.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
+      armL.rotation.set(0, -0.10, 0);
+      g.add(armL);
+      this.awpLeftArm = armL;
+      this.awpHandL = armL.userData.handL;
+      this.awpRestR = { x: 0.016, y: -0.140, z: 0.040 };
+      const armR = this.makeRightArm();
+      armR.scale.setScalar(armFix);
+      armR.position.set(this.awpRestR.x, this.awpRestR.y, this.awpRestR.z);
+      g.add(armR);
+      this.awpRightArm = armR;
+
+      /* ---- 총구 화염 ---- */
+      this.awpMuzzle = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.flash(), color: 0xffd9a0, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false
+      }));
+      this.awpMuzzle.position.set(0, 0.012, -0.965);
+      this.awpMuzzle.scale.setScalar(0.24);
+      this.awpMuzzle.visible = false;
+      g.add(this.awpMuzzle);
+      this.awpLight = new THREE.PointLight(0xffc070, 0, 2.2);
+      this.awpLight.position.set(0, 0.012, -0.950);
+      g.add(this.awpLight);
+
+      /* 조준 기준점 (스코프 광축) */
+      this.awpDot = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.dot(), color: 0xff3b2a, transparent: true, opacity: 0.0, depthWrite: false
+      }));
+      this.awpDot.scale.setScalar(0.004);
+      this.awpDot.position.set(0, AWP_SIGHT_Y, AWP_SIGHT_Z);
+      g.add(this.awpDot);
+
+      /* 총구 화염 시점에 같이 쓸 탄피 재질 */
+      this.awpBrassMat = brass;
+    }
+
+    /* ============================================================
        ❄️ 스노우볼 건 — 하얀 원통 몸통 + 검은 총구 테 + 총구 속 큰 눈덩이
        + 아래 피카티니 레일 + 하얀 손잡이/검은 방아쇠 + 옆 검은 레일
        + 뒤 검은 당김대(T 핸들). 사진 그대로, 위쪽 스코프는 없다.
@@ -537,33 +729,56 @@
     }
 
     /* 지금 들고 있는 무기의 3D 그룹 (자세·반동은 이 그룹에만 준다) */
-    activeGun() { return this.weapon === 'snowball' ? this.snowGun : this.gun; }
+    activeGun() {
+      if (this.weapon === 'snowball') return this.snowGun;
+      if (this.weapon === 'awp') return this.awp;
+      return this.gun;
+    }
     /* 사망 연출 등으로 손에 든 총을 보이거나 감춘다 */
     setShown(on) {
       const a = this.activeGun();
-      const other = this.weapon === 'snowball' ? this.gun : this.snowGun;
-      if (other) other.visible = false;
+      [this.gun, this.snowGun, this.awp].forEach((o) => { if (o && o !== a) o.visible = false; });
       if (a) a.visible = !!on;
     }
 
     /* 어떤 무기를 들고 있는지에 따라 총·조준 위치·도트를 바꾼다 */
     setWeapon(kind) {
-      const sb = kind === 'snowball';
-      this.weapon = sb ? 'snowball' : 'm4a1';
+      const w = kind === 'snowball' ? 'snowball' : (kind === 'awp' ? 'awp' : 'm4a1');
+      const sb = w === 'snowball', ap = w === 'awp';
+      this.weapon = w;
       if (!this.dotM4) this.dotM4 = this.dot;
-      if (this.gun) this.gun.visible = !sb;
+      if (this.gun) this.gun.visible = !sb && !ap;
       if (this.snowGun) this.snowGun.visible = sb;
-      this.muzzle = sb ? this.snowMuzzle : this.muzzleM4;
-      this.dot = sb ? this.snowDot : this.dotM4;
-      this.reloadDur = sb ? (this.reloadDurSnow || 2.0) : (this.reloadDurM4 || 2.95);
+      if (this.awp) this.awp.visible = ap;
+      this.muzzle = ap ? this.awpMuzzle : (sb ? this.snowMuzzle : this.muzzleM4);
+      this.muzzleLight = ap ? this.awpLight : this.muzzleLightM4;
+      this.dot = ap ? this.awpDot : (sb ? this.snowDot : this.dotM4);
+      this.reloadDur = ap ? (this.reloadDurAwp || 3.4) : (sb ? (this.reloadDurSnow || 2.0) : (this.reloadDurM4 || 2.95));
       if (sb) {
         this.poseHip = { x: 0.170, y: -0.225, z: -0.640, rx: -0.120, ry: 0.095, rz: -0.050 };
         this.adsPos = { x: 0, y: -SNOW_AIM_Y * SNOW_SCALE, z: -0.760 };
+      } else if (ap) {
+        this.poseHip = Object.assign({}, this.poseHipAwp);
+        this.adsPos = Object.assign({}, this.adsAwp);
       } else {
         this.poseHip = Object.assign({}, this.poseHipM4);
         this.adsPos = Object.assign({}, this.adsM4);
       }
       this.reloadT = -1;
+      this.boltT = -1;
+      this.boltOpen = 0;
+      this.boltHold = false;
+      this.awpAmmo = 5;
+      if (this.awpBolt) { this.awpBolt.rotation.z = 0; this.awpBolt.position.z = 0; }
+      if (this.awpMag) { this.awpMag.visible = true; this.awpMag.position.set(0, 0, 0); }
+      if (this.awpLeftArm && this.awpRestL) {
+        this.awpLeftArm.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
+        this.awpLeftArm.rotation.set(0, 0, 0);
+      }
+      if (this.awpRightArm && this.awpRestR) {
+        this.awpRightArm.position.set(this.awpRestR.x, this.awpRestR.y, this.awpRestR.z);
+        this.awpRightArm.rotation.set(0, 0, 0);
+      }
       this.pullT = 0;
       this.snowPuffT = 0;
       this.snowBallPop = 0;
@@ -586,6 +801,7 @@
     /* 게임 쪽 탄 수를 받아 총구 눈덩이 표시를 맞춘다 (0 발이면 눈덩이 없음) */
     setAmmo(n) {
       this.snowAmmo = n;
+      this.awpAmmo = n;
       if (this.weapon !== 'snowball') return;
       if (this.reloadT >= 0) return;          // 장전 연출이 눈덩이를 직접 다룬다
       if (!this.snowBall) return;
@@ -709,6 +925,11 @@
     reload() {
       if (this.reloadT >= 0) return;
       this.reloadT = 0;
+      if (this.weapon === 'awp') {
+        /* 🎯 에땁 장전 — 마지막 탄 뒤 열려 있던 노리쇠를 마지막에 앞으로 민다 */
+        this.boltT = -1;
+        return;
+      }
       if (this.weapon === 'snowball') {
         this.pullT = 0;                 // 발사 직후의 당김대 튐 연출과 겹치지 않게
         this.snowReloadBall = 0;
@@ -717,8 +938,24 @@
       }
     }
 
-    shoot(kickMul = 1) {
+    shoot(kickMul = 1, ammoLeft) {
       this.fireHoldT = 0.28;
+      if (this.weapon === 'awp') {
+        /* 🎯 볼트액션 — 한 발마다 묵직한 반동, 그리고 노리쇠를 올렸다 당겼다 미는 동작 */
+        this.fireHoldT = 0.55;
+        this.kick = Math.min(2.1, this.kick + 1.65 * kickMul);
+        this.kickRot = Math.min(2.1, this.kickRot + 1.55 * kickMul);
+        this.kickRoll = U.rand(-1, 1) * 0.85 * kickMul;
+        this.flashT = 0.075;
+        this.muzzle.visible = true;
+        this.muzzle.material.rotation = Math.random() * 6.28;
+        this.muzzle.scale.setScalar(U.rand(0.24, 0.38));
+        this.muzzleLight.intensity = 3.0;
+        if (ammoLeft !== undefined) this.awpAmmo = ammoLeft;
+        this.boltHold = (this.awpAmmo <= 0);   /* 마지막(5발째)이면 노리쇠를 열어 둔다 */
+        this.boltT = 0.0001;
+        return;
+      }
       if (this.weapon === 'snowball') {
         /* ❄️ 눈덩이 발사 — 당김대가 앞으로 튀고, 총구에 눈보라가 피어오른다 */
         this.fireHoldT = 0.32;
@@ -737,6 +974,7 @@
         this.snowPuffT = 0.11;
         return;
       }
+      if (ammoLeft !== undefined) this.awpAmmo = ammoLeft;
       this.kick = Math.min(1.8, this.kick + 0.95 * kickMul);
       this.kickRot = Math.min(1.8, this.kickRot + 0.95 * kickMul);
       this.kickRoll = U.rand(-1, 1) * kickMul;
@@ -893,6 +1131,10 @@
           }
           this.snowReloadBall = 0;
           this.snowBallPop = 0;
+        } else if (this.weapon === 'awp') {
+          /* 🎯 에땁 장전 — 총을 살짝 기울여 탄창·노리쇠가 보이게 (동작은 awpUpdate) */
+          rlX = -0.020 * tilt; rlY = 0.040 * tilt;
+          rlRx = 0.10 * tilt; rlRy = 0.30 * tilt; rlRz = -0.39 * tilt;
         } else if (p < 0.27) {
           // Stage 1: rigid left arm reaches mag, pulls old mag down & out (0.80s)
           const k = sstep(p / 0.27);
@@ -1016,7 +1258,8 @@
         );
       }
 
-      /* magazine + bolt catch + rigid left arm follow */
+      /* magazine + bolt catch + rigid left arm follow (M4A1 전용) */
+      if (this.weapon === 'm4a1') {
       if (this.magMesh) {
         this.magMesh.visible = magVis;
         this.magMesh.position.set(0, magY, magZ);
@@ -1049,6 +1292,10 @@
           if (fg.userData.dist) fg.userData.dist.rotation.z = U.lerp(-0.85, 0.02, flat);
         }
       }
+      }
+
+      /* 🎯 에땁 — 노리쇠 사이클 · 장전 손놀림 · 탄창 */
+      if (this.weapon === 'awp') this.awpUpdate(dt);
 
       /* flash */
       if (this.flashT > 0) {
@@ -1063,6 +1310,100 @@
         s.position.addScaledVector(s.userData.v, dt);
         s.rotation.x += dt * 14; s.rotation.z += dt * 9;
         if (s.userData.life <= 0) { this.scene.remove(s); this.shells.splice(i, 1); }
+      }
+    }
+
+    /* ============================================================
+       🎯 에땁 전용 동작 — 노리쇠 사이클 · 5발째 열린 노리쇠 · 장전 손놀림
+       ============================================================ */
+    awpUpdate(dt) {
+      const sm = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+      const restL = this.awpRestL || { x: -0.036, y: -0.078, z: -0.300 };
+      const restR = this.awpRestR || { x: 0.016, y: -0.140, z: 0.040 };
+      let rot = 0, pull = 0, boltK = 0, magVis = true, magY = 0;
+      let lx = restL.x, ly = restL.y, lz = restL.z, lrx = 0, lry = -0.10, lrz = 0;
+
+      if (this.reloadT >= 0) {
+        const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
+        if (p < 0.10) {
+          /* 왼손이 앞 손잡이 → 탄창 */
+          const k = sm(p / 0.10);
+          lx = U.lerp(restL.x, -0.020, k); ly = U.lerp(restL.y, -0.185, k); lz = U.lerp(restL.z, -0.150, k);
+          lry = U.lerp(-0.10, 0.10, k);
+          magVis = true;
+        } else if (p < 0.24) {
+          /* ① 빈 탄창을 뽑아 내린다 */
+          const k = sm((p - 0.10) / 0.14);
+          lx = -0.020; ly = -0.185 - 0.095 * k; lz = -0.150; lry = 0.10;
+          magY = -0.30 * k;
+          magVis = p < 0.21;
+        } else if (p < 0.42) {
+          /* ② 새 탄창을 가지러 손이 아래로 */
+          const k = sm((p - 0.24) / 0.18);
+          lx = U.lerp(-0.020, -0.080, k); ly = U.lerp(-0.280, -0.365, k); lz = -0.150;
+          lry = 0.14; magVis = false;
+        } else if (p < 0.72) {
+          /* ③ 새 탄창을 올려 끼운다 */
+          const k = sm((p - 0.42) / 0.22);
+          const bump = p > 0.62 ? Math.sin(((p - 0.62) / 0.10) * Math.PI) : 0;
+          lx = U.lerp(-0.080, -0.020, k); ly = U.lerp(-0.365, -0.185, k) - bump * 0.012; lz = -0.150;
+          lry = U.lerp(0.14, 0.10, k);
+          magVis = p > 0.44;
+          magY = magVis ? -0.30 * (1 - k) : 0;
+        } else if (p < 0.93) {
+          /* ④ 열린 노리쇠를 앞으로 밀고 아래로 내린다 (닫혀 있었으면 손만 돌아온다) */
+          const bo = this.boltOpen ? 1 : 0;
+          const k = sm((p - 0.72) / 0.16);
+          rot = 1.45 * bo * (1 - k);
+          pull = 0.105 * bo * (1 - k);
+          boltK = bo ? (0.45 + 0.55 * k) : 0;
+          const kb = sm((p - 0.78) / 0.15);
+          lx = U.lerp(-0.020, restL.x, kb); ly = U.lerp(-0.185, restL.y, kb); lz = U.lerp(-0.150, restL.z, kb);
+          lry = U.lerp(0.10, -0.10, kb);
+          magVis = true; magY = 0;
+          if (p >= 0.88) this.boltOpen = 0;
+        } else {
+          /* 손이 제자리로 */
+          magVis = true; magY = 0;
+        }
+      } else if (this.boltT >= 0) {
+        /* 사격 직후 노리쇠 — 올린다 → 뒤로 땅긴다 → 앞으로 민다 → 내린다 */
+        this.boltT += dt;
+        const t = this.boltT;
+        if (t < 0.10) { rot = 1.45 * sm(t / 0.10); boltK = sm(t / 0.07); }
+        else if (t < 0.30) { rot = 1.45; pull = 0.105 * sm((t - 0.10) / 0.18); boltK = 1; }
+        else if (t < 0.37) { rot = 1.45; pull = 0.105; boltK = 1; }
+        else if (!this.boltHold) {
+          if (t < 0.53) { rot = 1.45; pull = 0.105 * (1 - sm((t - 0.37) / 0.16)); boltK = 1; }
+          else if (t < 0.64) { const k = sm((t - 0.53) / 0.11); rot = 1.45 * (1 - k); boltK = 1 - k; }
+          else { this.boltT = -1; rot = 0; pull = 0; boltK = 0; }
+        } else {
+          /* 🔥 5발째 — 노리쇠를 당긴 채 열어 둔다 */
+          rot = 1.45; pull = 0.105; boltK = 1;
+          this.boltT = -1; this.boltOpen = 1;
+        }
+      } else if (this.boltOpen) {
+        rot = 1.45; pull = 0.105;
+      }
+
+      if (this.awpBolt) {
+        this.awpBolt.rotation.z = rot;
+        this.awpBolt.position.set(0.040 + pull * 0.04, 0.020, 0.010 + pull);
+      }
+      if (this.awpMag) {
+        this.awpMag.visible = magVis;
+        this.awpMag.position.y = magY;
+      }
+      if (this.awpLeftArm) {
+        this.awpLeftArm.position.set(lx, ly, lz);
+        this.awpLeftArm.rotation.set(lrx, lry, lrz);
+      }
+      if (this.awpRightArm) {
+        /* 오른손이 노리쇠 손잡이로 올라가 잡는다 */
+        const bx = 0.090 + pull * 0.10, by = 0.026 + rot * 0.060, bz = 0.062 + pull;
+        const k = boltK;
+        this.awpRightArm.position.set(U.lerp(restR.x, bx, k), U.lerp(restR.y, by, k), U.lerp(restR.z, bz, k));
+        this.awpRightArm.rotation.set(-0.55 * k, 0, -0.60 * k);
       }
     }
 

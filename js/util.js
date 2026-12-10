@@ -967,6 +967,45 @@ window.LSF = window.LSF || {};
       this._tone(135, 38, 0.11, 0.34, 'sawtooth');
     }
     enemyShot() { this._noise(0.14, 0.24, 'bandpass', 1700, 1.1, 280); }
+    /* 🎯 AWP 저격총 — 깊게 찢어지는 저음 크랙 + 길게 퍼지는 산울림 */
+    awpShot() {
+      if (!this.on) return;
+      this.init();
+      /* 1) 날카로운 크랙 */
+      this._noise(0.055, 0.95, 'highpass', 2900, 0.8, 1200);
+      this._noise(0.22, 0.85, 'bandpass', 1250, 0.55, 180);
+      /* 2) 가슴을 때리는 깊은 저음 */
+      this._tone(95, 26, 0.30, 0.62, 'sawtooth');
+      this._tone(160, 44, 0.14, 0.35, 'square');
+      /* 3) 벌판을 타고 돌아오는 메아리 (조금 늦게, 두 번) */
+      setTimeout(() => {
+        this._noise(0.42, 0.26, 'lowpass', 900, 0.8, 150);
+        this._tone(70, 30, 0.34, 0.16, 'sine');
+      }, 150);
+      setTimeout(() => {
+        this._noise(0.55, 0.12, 'lowpass', 620, 0.9, 110);
+      }, 430);
+    }
+    /* 🎯 볼트 노리쇠 — 올림(딸깍) · 뒤로 당김(쇠) · 앞으로 밀기(트윽) · 내림(착) */
+    awpBolt() {
+      if (!this.on || !this.ctx) return;
+      const seq = (delay, f0, f1, dur, vol, type, nf, nv) => setTimeout(() => {
+        this._tone(f0, f1, dur, vol, type || 'square');
+        if (nf) this._noise(dur + 0.02, nv, 'bandpass', nf, 1.4, nf * 0.6);
+      }, delay);
+      seq(70, 1100, 620, 0.045, 0.16, 'square', 2600, 0.14);    // 손잡이 올림
+      seq(150, 420, 210, 0.10, 0.20, 'triangle', 1600, 0.16);   // 뒤로 당김
+      seq(400, 300, 240, 0.08, 0.17, 'triangle', 1500, 0.14);   // 앞으로 밀기
+      seq(520, 900, 480, 0.05, 0.15, 'square', 2200, 0.12);     // 내려 잠금
+    }
+    /* 🎯 에땁 장전 — ① 탄창 뽑기 ② 새 탄창 끼우기 ③ 열린 노리쇠 밀기 */
+    reloadAwp(dur) {
+      dur = dur || 3.4;
+      const ms = (p) => Math.max(0, p * dur * 1000);
+      setTimeout(() => { this._tone(520, 240, 0.06, 0.20, 'triangle'); this._noise(0.10, 0.18, 'bandpass', 1500, 1.4, 700); }, ms(0.11));
+      setTimeout(() => { this._tone(230, 110, 0.10, 0.34, 'triangle'); this._noise(0.08, 0.30, 'bandpass', 2100, 1.5, 1100); }, ms(0.64));
+      setTimeout(() => { this._tone(430, 200, 0.05, 0.22, 'square'); this._noise(0.09, 0.26, 'highpass', 1800, 1.2, 800); }, ms(0.88));
+    }
     /* ❄️ 스노우볼 건 — 공기를 가르는 휙 + 묵직한 퍽 */
     snowShot() {
       this._noise(0.16, 0.44, 'bandpass', 900, 0.8, 380);

@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=251">
+<link rel="stylesheet" href="css/style.css?v=252">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -72,6 +72,36 @@
     <div id="hitmark"><i></i><i></i><i></i><i></i></div>
     <div id="killmark">+1</div>
 
+    <!-- ============ 🎯 AWP 스나이퍼 스코프 + 1×~4× 배율 슬라이드 ============ -->
+    <div id="awpScope">
+      <div class="sc-mask"><div class="sc-hole"></div></div>
+      <div class="sc-reticle">
+        <i class="sc-h"></i><i class="sc-v"></i>
+        <b class="sc-c"></b>
+        <span class="sc-mil h l1"></span><span class="sc-mil h l2"></span><span class="sc-mil h r1"></span><span class="sc-mil h r2"></span>
+        <span class="sc-mil v u1"></span><span class="sc-mil v u2"></span><span class="sc-mil v d1"></span><span class="sc-mil v d2"></span>
+        <em class="sc-range r1">2</em><em class="sc-range r2">4</em><em class="sc-range r3">6</em>
+      </div>
+      <div class="sc-wrap">
+        <div class="sc-top"><b>AWP</b><span>.338</span></div>
+        <div class="sc-zoom">
+          <div class="sc-zticks"><span>4×</span><span>3×</span><span>2×</span><span>1×</span></div>
+          <div class="sc-ztrack" id="awpZoomTrack"><i id="awpZoomFill"></i><b id="awpZoomKnob"><u></u></b></div>
+        </div>
+        <div class="sc-zlab"><b id="awpZoomLbl">2.0×</b><small>배율</small></div>
+      </div>
+    </div>
+
+    <!-- ============ 💬 인게임 채팅 (멀티 방에서만) ============ -->
+    <div id="gameChat">
+      <div id="gameChatLog"></div>
+      <div id="gameChatBar" class="hidden">
+        <input id="gameChatInput" type="text" maxlength="120" autocomplete="off" placeholder="메시지 입력…">
+        <button id="gameChatSend" type="button">전송</button>
+      </div>
+      <button id="gameChatToggle" type="button" title="채팅 (Enter)">💬<i id="gameChatDot" class="hidden"></i></button>
+    </div>
+
     <div id="dmgdir"></div>
     <div id="nukeFlash"></div>
     <div id="reviveBox" class="hidden">
@@ -101,6 +131,8 @@
         <button class="dev-btn" id="devWaveBtn" type="button">웨이브 시작</button>
         <button class="dev-btn" id="devClearEnemies" type="button">적 정리</button>
         <button class="dev-btn nuke" id="devNuke" type="button">☢️ 핵폭탄</button>
+        <button class="dev-btn" id="devAwp" type="button">🎯 AWP 들기</button>
+        <button class="dev-btn" id="devUsers" type="button">👥 가입자 목록</button>
         <button class="dev-btn" id="devMap" type="button">맵: 아레나</button>
       </div>
     </div>
@@ -128,7 +160,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.4</span>
+      <span class="ver" id="verTag">ALPHA v1.8.5</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -161,11 +193,21 @@
 
     <!-- 하단 중앙 [플레이] · 오른쪽 버튼 기둥(위→아래): [크리스마스 상점] → [상점] → [인벤토리] -->
     <button class="lb-gear" id="lbSettingsBtn" type="button" aria-label="설정" title="설정"><span aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="7.2" stroke="currentColor" stroke-width="2.6"/><path d="M24 6.4v5.4M24 36.2v5.4M6.4 24h5.4M36.2 24h5.4M11.4 11.4l3.8 3.8M32.8 32.8l3.8 3.8M36.6 11.4l-3.8 3.8M15.2 32.8l-3.8 3.8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span></button>
+    <button class="lb-gear lb-friends" id="lbFriendsBtn" type="button" aria-label="친구" title="친구 · 1:1 채팅"><span aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="18.4" cy="17.2" r="6.4" stroke="currentColor" stroke-width="2.6"/><path d="M7.4 37.6c1.5-6.1 5.9-9.4 11-9.4s9.5 3.3 11 9.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="33.6" cy="19.4" r="4.6" stroke="currentColor" stroke-width="2.3"/><path d="M30.2 29.2c4.2-.7 8.2 2.1 9.4 7.4" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></span><i class="friend-dot hidden" id="friendsDot"></i></button>
     <button class="lb-play" id="lbPlayBtn" type="button" aria-expanded="false">플레이</button>
     <div class="lb-rail" id="lbRail">
       <button class="lb-sq inv" id="lbInvBtn" type="button" aria-label="인벤토리" title="인벤토리"><span class="lb-sq-ico" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17 15.6v-2.7A4.4 4.4 0 0 1 21.4 8.5h5.2A4.4 4.4 0 0 1 31 12.9v2.7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10 22.6c0-4.1 3.3-7.4 7.4-7.4h13.2c4.1 0 7.4 3.3 7.4 7.4V34c0 3.3-2.7 6-6 6H16c-3.3 0-6-2.7-6-6V22.6Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M10 25.8h28" stroke="currentColor" stroke-width="2.1" opacity=".5"/><rect x="17.4" y="29.2" width="13.2" height="9.6" rx="3" fill="#ffc247" fill-opacity=".2" stroke="#ffc247" stroke-width="2.2"/><path d="M24 31.9v4.2" stroke="#ffc247" stroke-width="2" stroke-linecap="round"/><circle cx="14.4" cy="21.4" r="1.55" fill="#ffc247"/></svg></span></button>
       <button class="lb-sq shop" id="lbShopBtn" type="button" aria-label="상점" title="일반 코인 상점"><span class="lb-sq-ico" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.4 10.4h5.3l3.2 16.9c.22 1.16 1.22 2 2.4 2h17.3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.4 16.2h27.9l-2.9 11.1c-.3 1.2-1.4 2.05-2.62 2.05H18.3" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M18.6 21.6h14.2" stroke="#ffc247" stroke-width="2" stroke-linecap="round"/><path d="M20.4 25.4h11.4" stroke="#ffc247" stroke-width="2" stroke-linecap="round" opacity=".6"/><circle cx="19.6" cy="37.6" r="3" fill="#ffc247" fill-opacity=".22" stroke="#ffc247" stroke-width="2.2"/><circle cx="32.6" cy="37.6" r="3" fill="#ffc247" fill-opacity=".22" stroke="#ffc247" stroke-width="2.2"/></svg></span></button>
       <button class="lb-sq xmas" id="lbXmasShopBtn" type="button" aria-label="크리스마스 상점" title="크리스마스 코인 상점"><span class="lb-sq-ico" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="7.2" y="19.6" width="33.6" height="20.4" rx="4.2" fill="#ff8a6a" fill-opacity=".16" stroke="#ffc247" stroke-width="2.6"/><rect x="5" y="11.2" width="38" height="8.8" rx="3" fill="#ffc247" fill-opacity=".2" stroke="#ffc247" stroke-width="2.6"/><path d="M24 11.9v27.7" stroke="#ff8a6a" stroke-width="3.2"/><path d="M24 11.6c-1.1-3.9-4.3-6-7.2-5-2.6.9-2.5 4.4.2 5.4 1.8.7 4.4-.4 7-.4Z" fill="#ff8a6a"/><path d="M24 11.6c1.1-3.9 4.3-6 7.2-5 2.6.9 2.5 4.4-.2 5.4-1.8.7-4.4-.4-7-.4Z" fill="#ff8a6a"/><path d="M37.4 30.4v8.2M33.8 32.4l7.2 4.2M33.8 36.6l7.2-4.2" stroke="#bfe9ff" stroke-width="1.9" stroke-linecap="round"/></svg></span></button>
+    </div>
+
+    <!-- 💬 방 채팅 (방에 있을 때 로비 왼쪽 아래) -->
+    <div id="roomChat" class="hidden">
+      <div id="roomChatLog"></div>
+      <div class="rc-bar">
+        <input id="roomChatInput" type="text" maxlength="120" autocomplete="off" placeholder="메시지 입력…">
+        <button id="roomChatSend" type="button">전송</button>
+      </div>
     </div>
   </section>
 
@@ -288,6 +330,20 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.5</div>
+          <ul>
+            <li>🎯 <b>AWP (에땁)</b>을 추가했습니다 — 올리브 그린 엄지구멍 스톡, 검은 총열·총구제동기, 큰 망원 스코프, 접힌 양각대, 5발 탄창까지 3D로 만들고 오른쪽 <b>볼트 손잡이</b>가 실제로 움직입니다</li>
+            <li>🔩 <b>볼트액션</b> — 발사하면 노리쇠를 올려 뒤로 당겨 탄피를 배출하고 다시 앞으로 밀어 내립니다. <b>5발째</b> 탄피가 나가면 노리쇠를 <b>열어 둔 채</b> 탄창을 빼고 새 탄창을 끼운 다음 노리쇠를 앞으로 밀어 장전합니다</li>
+            <li>🔍 <b>1×~4× 스코프 슬라이더</b> — 조준하면 스코프 화면이 뜨고, 오른쪽 세로 슬라이드를 끌어 배율을 바꾸면 화각이 그 배율만큼 확대됩니다</li>
+            <li>🔫 <b>총알·탄피 구분</b> — M4A1 은 5.56 소형 탄피와 얇은 예광탄, AWP 는 <b>.338</b> 굵고 긴 탄피와 두껍고 밝은 궤적·큰 탄흔</li>
+            <li>💬 <b>방 채팅</b> — 방을 만들거나 참가하면 로비 왼쪽 아래에서 대화하고, 게임 중에도 💬 버튼(컴퓨터는 Enter)으로 채팅할 수 있습니다</li>
+            <li>👥 <b>친구</b> — 아이디로 친구를 추가하고, 친구가 공개 방을 열었으면 <b>[방 따라가기]</b>로 바로 들어갑니다</li>
+            <li>✉️ <b>1:1 쪽지</b> — 친구와 쪽지를 주고받고, 안 읽은 쪽지는 빨간 점으로 표시됩니다</li>
+            <li>🛠 개발자 모드에 <b>[🎯 AWP 들기]</b> 와 <b>[👥 가입자 목록]</b> 버튼을 넣었습니다 (명령어는 <b>/gun awp</b>)</li>
+            <li>✨ 로비 <b>닉네임</b>을 캐릭터에 안 겹치게 조금 작게, 로비 <b>오른쪽 버튼</b>들도 조금 줄였습니다</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.4</div>
           <ul>
@@ -860,6 +916,57 @@
     </div>
   </section>
 
+  <!-- ============ 👥 친구 · 1:1 쪽지 ============ -->
+  <section class="screen" id="friendsModal">
+    <div class="panel wide fr-panel">
+      <header>
+        <h2>👥 친구</h2>
+        <div class="panel-chips">
+          <span class="fr-me" id="frMe">@—</span>
+          <button class="x" id="friendsClose" type="button">✕</button>
+        </div>
+      </header>
+      <div class="fr-tabs" id="frTabs">
+        <button class="fr-tab on" data-frtab="friends" type="button">친구 목록 <i id="frCntFriends">0</i></button>
+        <button class="fr-tab" data-frtab="requests" type="button">받은 요청 <i id="frCntReq">0</i></button>
+        <button class="fr-tab" data-frtab="find" type="button">유저 찾기</button>
+      </div>
+      <div class="fr-body">
+        <div class="fr-pane" id="frPaneFriends"><div class="fr-list" id="frFriendsList"></div></div>
+        <div class="fr-pane hidden" id="frPaneRequests">
+          <div class="fr-list" id="frReqList"></div>
+          <div class="fr-sub">보낸 요청</div>
+          <div class="fr-list" id="frOutList"></div>
+        </div>
+        <div class="fr-pane hidden" id="frPaneFind">
+          <div class="fr-search"><input id="frSearchInput" type="text" maxlength="24" autocomplete="off" placeholder="@아이디 또는 닉네임"><button id="frSearchBtn" type="button">검색</button></div>
+          <div class="fr-list" id="frUserList"></div>
+        </div>
+        <div class="fr-dm hidden" id="frDM">
+          <div class="fr-dm-head">
+            <button class="fr-dm-back" id="frDmBack" type="button">←</button>
+            <b id="frDmName">친구</b><small id="frDmState"></small>
+          </div>
+          <div class="fr-dm-log" id="frDmLog"></div>
+          <div class="fr-dm-bar"><input id="frDmInput" type="text" maxlength="300" autocomplete="off" placeholder="메시지…"><button id="frDmSend" type="button">전송</button></div>
+        </div>
+      </div>
+      <div class="fr-foot" id="frFoot">로그인하면 친구를 추가하고 1:1 쪽지를 주고받을 수 있어요.</div>
+    </div>
+  </section>
+
+  <!-- ============ 👥 가입자 목록 (개발자 모드) ============ -->
+  <section class="screen" id="devUsersModal">
+    <div class="panel wide">
+      <header>
+        <h2>👥 가입자 목록</h2>
+        <div class="panel-chips"><span class="fr-me" id="devUsersCnt">0</span><button class="x" id="devUsersClose" type="button">✕</button></div>
+      </header>
+      <div class="fr-search"><input id="devUsersSearch" type="text" maxlength="24" autocomplete="off" placeholder="아이디·닉네임 검색"><button id="devUsersRefresh" type="button">⟳</button></div>
+      <div class="fr-list" id="devUsersList"></div>
+    </div>
+  </section>
+
   <!-- ============ PAUSE ============ -->
   <section class="screen" id="pause">
     <div class="panel slim">
@@ -945,6 +1052,7 @@
         <div><b>heal</b> — 힐 템 소환</div>
         <div><b>drink</b> — 에너지 드링크 소환</div>
         <div><b>boss</b> — 보스 소환</div>
+        <div><b>gun</b> [m4a1|awp|snowball] — 무기 바꾸기</div>
         <div><b>clear</b> — 적 전체 정리</div>
       </div>
       <input type="text" id="devCmdInput" placeholder="명령어 입력 (예: spawn 5)" style="width:100%;font-family:var(--mono);font-size:13px;padding:9px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);color:#fff;margin-bottom:10px">
@@ -955,14 +1063,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=251"></script>
-<script src="js/map_anyang.js?v=251"></script>
-<script src="js/world.js?v=251"></script>
-<script src="js/soldier.js?v=251"></script>
-<script src="js/viewmodel.js?v=251"></script>
-<script src="js/net.js?v=251"></script>
-<script src="js/db.js?v=251"></script>
-<script src="js/game.js?v=251"></script>
+<script src="js/util.js?v=252"></script>
+<script src="js/map_anyang.js?v=252"></script>
+<script src="js/world.js?v=252"></script>
+<script src="js/soldier.js?v=252"></script>
+<script src="js/viewmodel.js?v=252"></script>
+<script src="js/net.js?v=252"></script>
+<script src="js/db.js?v=252"></script>
+<script src="js/game.js?v=252"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
