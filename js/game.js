@@ -2202,12 +2202,12 @@
       scene.fog = new THREE.Fog(SKY, 24, 74);
       const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 140);
 
-      scene.add(new THREE.HemisphereLight(0xffffff, 0xdce8f5, 1.85));
-      const key = new THREE.DirectionalLight(0xfffaf0, 2.0);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xdce8f5, 0.78));
+      const key = new THREE.DirectionalLight(0xfffaf0, 1.0);
       key.position.set(-4.2, 8.5, 5.5); scene.add(key);
-      const rim = new THREE.DirectionalLight(0x9fd4ff, 1.5);
+      const rim = new THREE.DirectionalLight(0x9fd4ff, 0.5);
       rim.position.set(4.5, 3.2, -6.5); scene.add(rim);
-      const warm = new THREE.PointLight(0xffc98f, 0.75, 22, 2);
+      const warm = new THREE.PointLight(0xffc98f, 0.4, 22, 2);
       warm.position.set(0.4, 2.6, 4.2); scene.add(warm);
 
       const root = new THREE.Group();
@@ -2216,14 +2216,14 @@
       /* 눈밭 바닥 — 밝은 설경이라야 하늘과 이어진다 */
       const snowTex = U.tex.snow().clone();
       snowTex.needsUpdate = true; snowTex.repeat.set(9, 9);
-      const snowMat = new THREE.MeshLambertMaterial({ map: snowTex, color: 0xe2edf7 });
+      const snowMat = new THREE.MeshLambertMaterial({ map: snowTex, color: 0xffffff });
       const ground = new THREE.Mesh(new THREE.CircleGeometry(34, 48), snowMat);
       ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; root.add(ground);
 
       /* 전술 격자 — 밝은 눈 위에서도 읽히는 연한 청회색 */
-      const grid = new THREE.GridHelper(44, 44, 0x7f9fbb, 0xa8c0d6);
+      const grid = new THREE.GridHelper(44, 44, 0x8fb0c8, 0xb3cadd);
       grid.position.y = 0.004;
-      if (grid.material) { grid.material.transparent = true; grid.material.opacity = 0.34; }
+      if (grid.material) { grid.material.transparent = true; grid.material.opacity = 0.28; }
       root.add(grid);
 
       /* 원형 플랫폼 */
@@ -2231,7 +2231,7 @@
       plate.position.y = 0.15; root.add(plate);
       const deckTex = U.tex.snow().clone();
       deckTex.needsUpdate = true; deckTex.repeat.set(4, 4);
-      const deck = new THREE.Mesh(new THREE.CircleGeometry(2.98, 40), new THREE.MeshLambertMaterial({ map: deckTex, color: 0xe8f1fa }));
+      const deck = new THREE.Mesh(new THREE.CircleGeometry(2.98, 40), new THREE.MeshLambertMaterial({ map: deckTex, color: 0xf8fcff }));
       deck.rotation.x = -Math.PI / 2; deck.position.y = 0.306; root.add(deck);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(3.02, 0.028, 8, 64),
         new THREE.MeshBasicMaterial({ color: 0xffb733, transparent: true, opacity: 0.8 }));
@@ -2280,7 +2280,7 @@
       tree.position.set(-7.2, 0, -3.2);
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 8), U.flat(0x5a3a22));
       trunk.position.y = 0.55; tree.add(trunk);
-      const coneMat = U.flat(0x1d5c33);
+      const coneMat = U.flat(0x2f7d4a);
       [[1.5, 1.5, 1.2], [1.2, 1.3, 1.9], [0.86, 1.15, 2.5], [0.5, 0.9, 3.05]].forEach((c) => {
         const cone = new THREE.Mesh(new THREE.ConeGeometry(c[0], c[1], 10), coneMat);
         cone.position.y = c[2]; tree.add(cone);
