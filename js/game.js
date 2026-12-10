@@ -1444,7 +1444,9 @@
       if (modeWrap) {
         modeWrap.addEventListener('click', (e) => {
           const b = e.target.closest('[data-mode]');
-          if (b) this.setLobbyMode(b.getAttribute('data-mode'));
+          if (!b) return;
+          this.setLobbyMode(b.getAttribute('data-mode'));
+          this.playStep(2);
         });
       }
       go('menuFsBtn', () => this.toggleFullscreen());
@@ -1468,13 +1470,16 @@
         if (e.target && e.target.id === 'menuFsBtn') return;
         this.enterFullscreen();
       }, { passive: true });
-      /* 🎮 하단 [플레이] — 모드·맵·방 만들기 패널을 열고 닫는다 */
-      const lscreen = $('lobbyScreen');
+      /* 🎮 하단 [플레이] — 가운데 팝업(모드 선택 → 맵 선택)을 열고 닫는다 */
       go('lbPlayBtn', () => {
         this.enterFullscreen();
-        this.setPlayPanel(!(lscreen && lscreen.classList.contains('play-open')));
+        this.setPlayPanel();
       });
-      go('lobbySideClose', () => this.setPlayPanel(false));
+      go('playClose', () => this.setPlayPanel(false));
+      go('playBack', () => this.playStep(1));
+      go('playChangeMode', () => this.playStep(1));
+      const playModalEl = $('playModal');
+      if (playModalEl) playModalEl.addEventListener('click', (e) => { if (e.target === playModalEl) this.setPlayPanel(false); });
       go('lbInvBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openInventory(); });
       go('lbXmasShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openShop(); });
       go('lbShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openGoldShop(); });
@@ -2153,6 +2158,8 @@
       });
       const slot = $('lobbyRoom');
       if (slot) slot.classList.toggle('hidden', this.lobbyMode === 'solo' || this.lobbyMode === 'sandbox');
+      if ($('playModeName')) $('playModeName').textContent = this.lobbyModeName();
+      if ($('playModeIco')) $('playModeIco').textContent = this.lobbyModeIcon();
     }
 
     /* 방 상태에 따라 '방 만들기/참가' 칸과 '방 안' 칸을 바꾼다 */
@@ -2767,17 +2774,60 @@
        개발 치트 — 샌드박스 안에서만. 일반 게임엔 절대 새어 나가지 않는다
        ============================================================ */
     devOn(key) { return this.mode === 'sandbox' && !!this.devOpts[key]; }
-    /* 🎮 로비 플레이 패널 — [플레이] 버튼으로 모드·맵·방 패널을 열고 닫는다 (on 없으면 토글) */
+    /* 🎮 로비 플레이 팝업 — [플레이]로 열고, 1단계 모드 → 2단계 맵. (on 없으면 토글) */
     setPlayPanel(on, silent) {
-      const ls = $('lobbyScreen');
-      if (!ls) return false;
-      const want = (on === undefined) ? !ls.classList.contains('play-open') : !!on;
-      ls.classList.toggle('play-open', want);
+      const m = $('playModal');
+      if (!m) return false;
+      const want = (on === undefined) ? !m.classList.contains('on') : !!on;
+      if (want) {
+        this.playStep(1);
+        m.classList.add('on');
+        m.setAttribute('aria-hidden', 'false');
+      } else {
+        m.classList.remove('on');
+        m.setAttribute('aria-hidden', 'true');
+      }
       const b = $('lbPlayBtn');
       if (b) b.classList.toggle('on', want);
       if (b) b.setAttribute('aria-expanded', want ? 'true' : 'false');
       if (!silent) { try { this.audio.ui(); } catch (e) {} }
       return want;
+    }
+    /* 1 = 모드 고르기, 2 = 맵 고르기 */
+    playStep(n) {
+      const step = (n === 2) ? 2 : 1;
+      this._playStep = step;
+      const s1 = $('playStep1'), s2 = $('playStep2');
+      if (s1) s1.classList.toggle('hidden', step !== 1);
+      if (s2) s2.classList.toggle('hidden', step !== 2);
+      const t = $('playTitle');
+      if (t) t.textContent = step === 1 ? '모드 선택' : '맵 선택';
+      const back = $('playBack');
+      if (back) back.classList.toggle('hidden', step === 1);
+      if (step === 2) {
+        if ($('playModeName')) $('playModeName').textContent = this.lobbyModeName();
+        if ($('playModeIco')) $('playModeIco').textContent = this.lobbyModeIcon();
+        this.syncLobbyModeUI();
+        this.syncLobbyRoom();
+        this.renderMapCards();
+        this.syncMapUI();
+        this.syncLobbyStartButton();
+      }
+      return step;
+    }
+    lobbyModeName() {
+      if (this.lobbyMode === 'coop') return '협동';
+      if (this.lobbyMode === 'dm') return '데스매치';
+      if (this.lobbyMode === 'sb') return '눈싸움';
+      if (this.lobbyMode === 'sandbox') return '개발 샌드박스';
+      return '싱글 웨이브';
+    }
+    lobbyModeIcon() {
+      if (this.lobbyMode === 'coop') return '🤝';
+      if (this.lobbyMode === 'dm') return '⚔️';
+      if (this.lobbyMode === 'sb') return '❄️';
+      if (this.lobbyMode === 'sandbox') return '🛠';
+      return '🎯';
     }
     resetDevOpts() {
       this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false, fly: false };
@@ -2914,6 +2964,7 @@
     }
 
     beginMatch(authority) {
+      this.setPlayPanel(false, true);
       this.isAuthority = authority;
       /* 샌드박스가 아닌 모든 판(싱글·협동·데스매치)에서는 개발 치트를 끈다 */
       if (this.mode !== 'sandbox') this.resetDevOpts();

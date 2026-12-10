@@ -689,13 +689,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .devmail-check{display:flex;align-items:center;gap:8px;font-size:12px;color:#c6d2de;cursor:pointer;padding:2px 0}
 .devmail-check input{width:16px;height:16px;accent-color:var(--amber)}
 
-/* 🎮 새 로비 배치 — 하단 중앙 [플레이] · 오른쪽 중하단 [인벤토리]
+/* 🎮 새 로비 배치 — 하단 중앙 [플레이] · 오른쪽 버튼 기둥 [크리스마스 상점]·[상점]·[인벤토리]
    상단 바(.lb-top)는 자리를 정할 때까지 숨김.
-   [플레이]를 누르면 모드·맵·방 만들기 패널(.lb-side)이 열리고, ✕나 [플레이]를 다시 누르면 닫힌다. */
+   [플레이]는 가운데 팝업(#playModal)을 연다 — 모드 선택 → 맵 선택 2단계. */
 #lobbyScreen .lb-top{display:none !important}
-#lobbyScreen .lb-side{display:none}
-#lobbyScreen.play-open .lb-side{display:flex}
-#lobbyScreen.play-open .lb-rail{display:none}
 #lobbyScreen .lb-shade{opacity:1}
 .lb-play{position:absolute;left:50%;bottom:calc(22px + var(--safeB));transform:translateX(-50%);z-index:5;
   min-width:186px;min-height:52px;padding:12px 44px;border-radius:14px;
@@ -737,4 +734,59 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   .lb-rail{bottom:calc(72px + var(--safeB));gap:8px}
   .lb-sq{width:76px;height:76px;border-radius:14px}
   .lb-sq-ico{font-size:36px}
+}
+
+/* ---------- 🎮 플레이 팝업 (모드 → 맵) ---------- */
+.play-modal{position:absolute;inset:0;z-index:45;display:none;place-items:center;padding:calc(12px + var(--safeT)) calc(14px + var(--safeR)) calc(12px + var(--safeB)) calc(14px + var(--safeL));
+  background:radial-gradient(120% 100% at 50% 0%,rgba(10,15,22,.62),rgba(4,6,9,.86) 60%,rgba(2,3,5,.92) 100%);backdrop-filter:blur(2px)}
+.play-modal.on{display:grid}
+.play-panel{width:min(96vw,760px);max-height:calc(100vh - 24px);overflow:auto}
+.play-panel header{gap:8px;margin-bottom:10px}
+.play-panel h2{flex:1;text-align:center;font-size:15px;letter-spacing:.14em;color:#fff}
+.play-back{width:30px;height:30px;border:1px solid var(--line);border-radius:3px;color:var(--dim);font-size:14px;line-height:1}
+.play-back:hover{border-color:var(--amber);color:var(--amber)}
+.play-sub{margin:-2px 0 12px;font-size:11.5px;color:var(--dim);line-height:1.5;text-align:center}
+
+/* 모드 고르기 — 2열 카드 */
+.play-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.play-modes .lb-mode{flex:none;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;
+  padding:11px 12px;border-radius:9px;font-size:13px;font-weight:800;letter-spacing:.02em;color:#e7eef6;
+  background:linear-gradient(180deg,rgba(28,35,45,.92),rgba(12,16,22,.95));border:1px solid rgba(255,255,255,.16)}
+.play-modes .lb-mode .pm-ico{font-size:24px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+.play-modes .lb-mode .pm-body{display:flex;flex-direction:column;gap:3px;min-width:0}
+.play-modes .lb-mode .pm-body b{font-size:13.5px;letter-spacing:.03em}
+.play-modes .lb-mode .pm-body small{font-size:10.5px;font-weight:600;color:var(--dim);letter-spacing:.01em}
+.play-modes .lb-mode:hover{border-color:var(--amber)}
+.play-modes .lb-mode.on{color:#171206;background:linear-gradient(180deg,#ffd063,#f5b138);border-color:var(--amber);box-shadow:0 0 0 1px rgba(255,194,71,.5),0 8px 22px rgba(242,120,8,.25)}
+.play-modes .lb-mode.on .pm-body small{color:rgba(23,18,6,.72)}
+.play-modes .lb-mode.sb.on{color:#06131c;background:linear-gradient(180deg,#b6ecff,#8fe3ff);border-color:#8fe3ff}
+.play-modes .lb-mode.sb.on .pm-body small{color:rgba(6,19,28,.7)}
+.play-modes .lb-mode.sb:not(.on){border-color:rgba(143,227,255,.42)}
+.play-modes .lb-mode.dev{border-color:rgba(251,191,36,.5)}
+
+/* 맵 고르기 — 왼쪽 맵 카드 · 오른쪽 방/시작 */
+.play-picked{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:6px 10px;border-radius:7px;
+  background:rgba(255,194,71,.08);border:1px solid rgba(255,194,71,.32)}
+.play-picked-ico{font-size:17px;line-height:1}
+.play-picked b{flex:1;font-size:12.5px;letter-spacing:.04em;color:#ffe6a1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.play-change{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:#dfe7ef;padding:4px 9px;border-radius:4px;
+  background:rgba(28,34,43,.9);border:1px solid rgba(255,255,255,.2)}
+.play-change:hover{border-color:var(--amber);color:var(--amber)}
+.play-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,250px);gap:14px;align-items:start}
+.play-maps-wrap{min-width:0}
+.play-lab{font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:var(--dim2);margin-bottom:6px}
+.play-maps{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin:0}
+.play-maps .map-card{border-radius:8px}
+.play-maps .mc-body{padding:7px 9px 8px}
+.play-maps .mc-body b{font-size:12px}
+.play-maps .mc-body small{font-size:9.5px;line-height:1.3;margin-top:2px}
+.play-side-col{display:flex;flex-direction:column;gap:9px;min-width:0}
+.play-room{background:rgba(8,11,16,.72);border:1px solid rgba(255,255,255,.10);border-left:2px solid rgba(255,194,71,.75);border-radius:6px;padding:8px 9px}
+.play-start{margin-top:0}
+@media (max-width:620px){
+  .play-cols{grid-template-columns:1fr}
+}
+@media (max-width:780px){
+  .play-maps .mc-body small{display:none}
+  .play-modes .lb-mode .pm-body small{display:none}
 }

@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=242">
+<link rel="stylesheet" href="css/style.css?v=243">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -159,57 +159,6 @@
       </div>
     </div>
 
-    <div class="lb-side" id="lobbySide">
-      <div class="lb-side-head">
-        <b class="lb-side-title">플레이</b>
-        <button class="lb-side-x" id="lobbySideClose" type="button" aria-label="닫기">✕</button>
-      </div>
-      <div class="lb-sec">
-        <div class="lb-lab">모드</div>
-        <div class="lb-modes" id="lobbyModes">
-          <button class="lb-mode on" data-mode="solo" type="button">싱글 웨이브</button>
-          <button class="lb-mode" data-mode="coop" type="button">협동</button>
-          <button class="lb-mode" data-mode="dm" type="button">데스매치</button>
-          <button class="lb-mode sb" data-mode="sb" type="button">❄️ 눈싸움</button>
-          <button class="lb-mode dev hidden" data-mode="sandbox" data-dev-only="1" type="button">개발</button>
-        </div>
-      </div>
-
-      <div class="lb-sec">
-        <div class="lb-lab">맵</div>
-        <div class="map-cards lb-maps" id="mapCards"></div>
-      </div>
-
-      <div class="lb-sec lb-room-slot" id="lobbyRoom">
-        <div id="roomIdle">
-          <button class="lb-btn" id="btnCreate" type="button">＋ 방 만들기</button>
-          <div class="lb-join">
-            <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="0000" class="lb-code-in">
-            <button class="lb-btn alt" id="btnJoin" type="button">참가</button>
-          </div>
-          <div class="lb-status" id="mpStatus"></div>
-        </div>
-        <div id="roomLive" class="hidden">
-          <div class="lb-room-top">
-            <div class="lb-room-code"><small>방 코드</small><b id="roomCode">0000</b></div>
-            <div class="lb-room-info">
-              <b id="lobbyMode">협동 웨이브</b>
-              <small id="lobbyMap">맵 · 아레나</small>
-            </div>
-          </div>
-          <div class="lb-room-btns">
-            <button class="lb-btn alt sm" id="btnCopyLink" type="button">🔗 초대 링크</button>
-            <button class="lb-btn alt sm" id="btnShare" type="button">공유</button>
-            <button class="lb-btn ghost sm" id="lobbyLeave" type="button">나가기</button>
-          </div>
-          <ul class="plist lb-plist" id="playerList"></ul>
-          <div class="lb-note" id="lobbyNote"></div>
-        </div>
-      </div>
-
-      <button class="lb-start" id="btnStart" type="button"><b id="btnStartLabel">▶ 게임 시작</b></button>
-    </div>
-
     <!-- 하단 중앙 [플레이] · 오른쪽 버튼 기둥(위→아래): [크리스마스 상점] → [상점] → [인벤토리] -->
     <button class="lb-play" id="lbPlayBtn" type="button" aria-expanded="false">플레이</button>
     <div class="lb-rail" id="lbRail">
@@ -218,6 +167,73 @@
       <button class="lb-sq xmas" id="lbXmasShopBtn" type="button" aria-label="크리스마스 상점" title="크리스마스 코인 상점"><span class="lb-sq-ico" aria-hidden="true">🎁</span></button>
     </div>
   </section>
+
+  <!-- ============ 🎮 플레이 팝업 (모드 선택 → 맵 선택) ============ -->
+  <div class="play-modal" id="playModal" aria-hidden="true">
+    <div class="panel play-panel" role="dialog" aria-modal="true" aria-labelledby="playTitle">
+      <header>
+        <button class="play-back hidden" id="playBack" type="button" aria-label="모드 다시 고르기">←</button>
+        <h2 id="playTitle">모드 선택</h2>
+        <button class="x" id="playClose" type="button">✕</button>
+      </header>
+
+      <!-- STEP 1 · 모드 -->
+      <div class="play-step" id="playStep1">
+        <p class="play-sub">어떻게 놀까요? 모드를 고르면 다음에 맵을 골라요.</p>
+        <div class="play-modes" id="lobbyModes">
+          <button class="lb-mode" data-mode="solo" type="button"><span class="pm-ico">🎯</span><span class="pm-body"><b>싱글 웨이브</b><small>혼자서 웨이브 방어</small></span></button>
+          <button class="lb-mode" data-mode="coop" type="button"><span class="pm-ico">🤝</span><span class="pm-body"><b>협동</b><small>친구와 함께 방어</small></span></button>
+          <button class="lb-mode" data-mode="dm" type="button"><span class="pm-ico">⚔️</span><span class="pm-body"><b>데스매치</b><small>서로 사격 대전</small></span></button>
+          <button class="lb-mode sb" data-mode="sb" type="button"><span class="pm-ico">❄️</span><span class="pm-body"><b>눈싸움</b><small>스노우볼 건 대전</small></span></button>
+          <button class="lb-mode dev hidden" data-mode="sandbox" data-dev-only="1" type="button"><span class="pm-ico">🛠</span><span class="pm-body"><b>개발</b><small>개발자 샌드박스</small></span></button>
+        </div>
+      </div>
+
+      <!-- STEP 2 · 맵 -->
+      <div class="play-step play-step2 hidden" id="playStep2">
+        <div class="play-picked">
+          <span class="play-picked-ico" id="playModeIco">🎯</span>
+          <b id="playModeName">싱글 웨이브</b>
+          <button class="play-change" id="playChangeMode" type="button">모드 바꾸기</button>
+        </div>
+        <div class="play-cols">
+          <div class="play-maps-wrap">
+            <div class="play-lab">맵</div>
+            <div class="map-cards play-maps" id="mapCards"></div>
+          </div>
+          <div class="play-side-col">
+            <div class="lb-sec lb-room-slot play-room" id="lobbyRoom">
+              <div id="roomIdle">
+                <button class="lb-btn" id="btnCreate" type="button">＋ 방 만들기</button>
+                <div class="lb-join">
+                  <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="0000" class="lb-code-in">
+                  <button class="lb-btn alt" id="btnJoin" type="button">참가</button>
+                </div>
+                <div class="lb-status" id="mpStatus"></div>
+              </div>
+              <div id="roomLive" class="hidden">
+                <div class="lb-room-top">
+                  <div class="lb-room-code"><small>방 코드</small><b id="roomCode">0000</b></div>
+                  <div class="lb-room-info">
+                    <b id="lobbyMode">협동 웨이브</b>
+                    <small id="lobbyMap">맵 · 아레나</small>
+                  </div>
+                </div>
+                <div class="lb-room-btns">
+                  <button class="lb-btn alt sm" id="btnCopyLink" type="button">🔗 초대 링크</button>
+                  <button class="lb-btn alt sm" id="btnShare" type="button">공유</button>
+                  <button class="lb-btn ghost sm" id="lobbyLeave" type="button">나가기</button>
+                </div>
+                <ul class="plist lb-plist" id="playerList"></ul>
+                <div class="lb-note" id="lobbyNote"></div>
+              </div>
+            </div>
+            <button class="lb-start play-start" id="btnStart" type="button"><b id="btnStartLabel">▶ 게임 시작</b></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ============ CHRISTMAS ATTENDANCE ============ -->
   <section class="screen" id="attendModal">
@@ -905,14 +921,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=242"></script>
-<script src="js/map_anyang.js?v=242"></script>
-<script src="js/world.js?v=242"></script>
-<script src="js/soldier.js?v=242"></script>
-<script src="js/viewmodel.js?v=242"></script>
-<script src="js/net.js?v=242"></script>
-<script src="js/db.js?v=242"></script>
-<script src="js/game.js?v=242"></script>
+<script src="js/util.js?v=243"></script>
+<script src="js/map_anyang.js?v=243"></script>
+<script src="js/world.js?v=243"></script>
+<script src="js/soldier.js?v=243"></script>
+<script src="js/viewmodel.js?v=243"></script>
+<script src="js/net.js?v=243"></script>
+<script src="js/db.js?v=243"></script>
+<script src="js/game.js?v=243"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
