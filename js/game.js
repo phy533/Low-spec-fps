@@ -4506,6 +4506,8 @@
           this.applySnapshot(msg);
           break;
         case 'chat': {
+          /* 내가 보낸 채팅이 방장을 거쳐 되돌아오면 두 번 보이지 않게 건너뛴다 */
+          if (msg.i && msg.i === this.myId) break;
           const nm = (msg.n || '플레이어').toString().slice(0, 12);
           const tx = String(msg.x || '').slice(0, 120).replace(/[\r\n]+/g, ' ').trim();
           if (tx) this.chatShow(nm, tx, false);
