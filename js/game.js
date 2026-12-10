@@ -157,6 +157,7 @@
 
       this.recP = 0; this.recY = 0;
       this.shake = 0;
+      this.nukeActive = false;
       this.hurtT = 0;
       this.hitT = 0;
       this.killT = 0;
@@ -1429,6 +1430,7 @@
         this.clearEnemies();
         this.pushFeed('적 전체 제거', 'wave');
       });
+      go('devNuke', () => this.devNuke());
       go('btnSettings', () => { this.enterFullscreen(); this.openSettings(this.state === 'lobby' ? 'lobbyScreen' : 'menu'); });
       go('btnLobbyBack', () => this.leaveLobbyToMain());
       const modeWrap = $('lobbyModes');
@@ -1459,6 +1461,18 @@
         if (e.target && e.target.id === 'menuFsBtn') return;
         this.enterFullscreen();
       }, { passive: true });
+      /* 🧼 로비 클린 — 한 번 톡 누르면 버튼이 다시 나오고, 다시 두 번 톡톡 두드리면 깔끔 모드 */
+      const lscreen = $('lobbyScreen');
+      if (lscreen) {
+        let lastTap = 0;
+        lscreen.addEventListener('click', (e) => {
+          if (e.target && e.target.closest && e.target.closest('button')) return;
+          const now = performance.now();
+          if (lscreen.classList.contains('lobby-clean')) { this.lobbyClean(false); lastTap = now; return; }
+          if (now - lastTap < 400) { lastTap = 0; this.lobbyClean(true); }
+          else lastTap = now;
+        });
+      }
       document.addEventListener('pointerdown', (e) => {
         if (e.target && (e.target.id === 'menuFsBtn' || e.target.tagName === 'INPUT')) return;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) this.enterFullscreen();
@@ -2743,6 +2757,15 @@
        개발 치트 — 샌드박스 안에서만. 일반 게임엔 절대 새어 나가지 않는다
        ============================================================ */
     devOn(key) { return this.mode === 'sandbox' && !!this.devOpts[key]; }
+    /* 🧼 로비 클린 모드 — 버튼·패널을 숨겨 3D 캐릭터만 보이게 (on 없으면 토글) */
+    lobbyClean(on) {
+      const ls = $('lobbyScreen');
+      if (!ls) return false;
+      const want = (on === undefined) ? !ls.classList.contains('lobby-clean') : !!on;
+      ls.classList.toggle('lobby-clean', want);
+      try { this.audio.ui(); } catch (e) {}
+      return want;
+    }
     resetDevOpts() {
       this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false, fly: false };
       this.freezeAI = false;
@@ -2859,6 +2882,8 @@
         const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
         this.makeEnemy(this.P.pos.clone().addScaledVector(fwd, 7.0), true);
         this.pushFeed('보스 스폰', 'wave');
+      } else if (cmd === 'nuke') {
+        this.devNuke();
       } else {
         this.pushFeed('알 수 없는 명령어: ' + cmd, 'wave');
       }
@@ -2981,6 +3006,8 @@
       this.enemyBullets.length = 0;
       this.medkitSpawnT = 3.5;
       this.sandboxWaves = false;
+      this.nukeActive = false;
+      if ($('nukeFlash')) $('nukeFlash').classList.remove('on');
       if ($('devWaveBtn')) $('devWaveBtn').classList.remove('on');
     }
 
@@ -3402,6 +3429,15 @@
         }
         case 'chat': break;
         case 'revive': this.hostRevive(from, msg.i); break;
+        case 'nuke': {
+          /* 손님이 요청한 핵폭탄 — 방장이 판정하고 모두에게 방송 */
+          if (this.mode !== 'sandbox') break;
+          const x = clamp(Number(msg.x) || 0, -1e4, 1e4);
+          const z = clamp(Number(msg.z) || 0, -1e4, 1e4);
+          const gy = this.world && this.world.groundHeightAt ? this.world.groundHeightAt(x, z) : 0;
+          this.launchNuke(V3(x, gy, z), { authority: true, broadcast: true, byId: from });
+          break;
+        }
       }
     }
 
@@ -3533,6 +3569,14 @@
           this.explosionFX(V3(Number(msg.x) || 0, Number(msg.y) || 0, Number(msg.z) || 0));
           break;
         }
+        case 'nuke': {
+          /* 방장이 방송한 핵폭탄 — 같은 연출만 재생 (판정은 방장이 끝냈다) */
+          if (this.nukeActive) break;
+          const x = Number(msg.x) || 0, z = Number(msg.z) || 0;
+          const gy = this.world && this.world.groundHeightAt ? this.world.groundHeightAt(x, z) : 0;
+          this.launchNuke(V3(x, gy, z), { authority: false });
+          break;
+        }
       }
     }
 
@@ -3556,8 +3600,14 @@
       /* 상대가 무슨 총을 들었는지도 함께 맞춘다 (3인칭 모델) */
       if (gun && r.s.setGun && r.s.gunKind !== gun) r.s.setGun(gun);
       r.target.set(x, y, z);
-      if (!r.inited) { r.pos.set(x, y, z); r.s.group.position.copy(r.pos); r.inited = true; }
-      r.tyaw = a; r.pitch = p || 0;
+      /* 카메라 yaw는 정면이 -Z, Soldier 모델은 정면이 +Z — 180° 돌려서 몸 yaw로 바꾼다 */
+      const bodyYaw = (Number(a) || 0) + Math.PI;
+      if (!r.inited) {
+        r.pos.set(x, y, z); r.s.group.position.copy(r.pos);
+        r.yaw = bodyYaw; r.s.group.rotation.y = bodyYaw;
+        r.inited = true;
+      }
+      r.tyaw = bodyYaw; r.pitch = p || 0;
       r.lean = Number(lean) || 0;
       const stance = typeof c === 'number' ? c : (c ? 1 : 0);
       r.crouch = stance === 1;
@@ -4517,6 +4567,81 @@
     /* ============================================================
        ENEMY AI
        ============================================================ */
+    /* 적이 표적보다 아래층(골목)에 있을 때 — 옥상까지 올라갈 계단 경로점을 찾아 준다 */
+    enemyRoute(e, tgt) {
+      const sn = this.world && this.world.stairNav;
+      if (!sn || !sn.length) return null;
+      const s0 = e.navStair;
+      /* 계단 위에서 올라가는 중인가 (밑변 ~ 꼭대기 조금 너머) */
+      let onStair = false, along0 = 0;
+      if (s0) {
+        const rx = e.pos.x - s0.bx, rz = e.pos.z - s0.bz;
+        along0 = rx * s0.dirX + rz * s0.dirZ;
+        const sd = Math.abs(rx * -s0.dirZ + rz * s0.dirX);
+        onStair = sd < s0.width / 2 + 0.7 && along0 > -1.2 && along0 < s0.len + 0.7;
+      }
+      /* 같은 높이(옥상)에 서 있고 계단 위가 아니면 계단 경로 끝 — 그냥 표적을 쫓는다 */
+      if (tgt.pos.y - e.pos.y < 1.0 && !onStair) { e.navStair = null; return null; }
+      /* 표적이 다른 높이로 옮겨 갔으면 계단을 다시 고른다 */
+      if (e.navStair && Math.abs(e.navStair.topY - tgt.pos.y) > 1.8) e.navStair = null;
+      if (!e.navStair) {
+        let best = null, bestScore = 1e9;
+        for (const s of sn) {
+          if (Math.abs(s.topY - tgt.pos.y) > 1.6) continue;   /* 꼭대기 높이가 표적 높이와 맞는 계단만 */
+          const db = Math.hypot(s.bx - e.pos.x, s.bz - e.pos.z);
+          const dtTop = Math.hypot(s.tx - tgt.pos.x, s.tz - tgt.pos.z);
+          const score = db + dtTop * 0.5;
+          if (score < bestScore) { bestScore = score; best = s; }
+        }
+        e.navStair = best;
+      }
+      const s = e.navStair;
+      if (!s) return null;
+      const relx = e.pos.x - s.bx, relz = e.pos.z - s.bz;
+      const along = relx * s.dirX + relz * s.dirZ;              /* 밑변에서 계단 축으로 오른 거리 */
+      const side = Math.abs(relx * -s.dirZ + relz * s.dirX);    /* 계단 축에서 옆으로 벗어난 거리 */
+      /* 계단 위(또는 바로 앞) — 계단 축으로 곧장 올라간다 */
+      if (side < 0.95 && along > -1.2 && along < s.len - 0.6) {
+        return { x: s.tx + s.dirX * 1.2, z: s.tz + s.dirZ * 1.2, climb: true, dirX: s.dirX, dirZ: s.dirZ, s };
+      }
+      /* 꼭대기 부근 — 먼저 옥상 출구의 x 로 나란히 선 뒤(랜딩 위), 출구로 들어간다 */
+      if (along >= s.len - 0.6 && side < s.width / 2 + 4.5) {
+        const ex = this.stairExit(s, tgt);
+        const needX = Math.abs(e.pos.x - ex.x) > 0.5;
+        return { x: ex.x, z: needX ? e.pos.z : ex.z, climb: false, exit: true, dirX: s.dirX, dirZ: s.dirZ, s };
+      }
+      /* 아직 계단 밑 — 밑변 살짝 뒤쪽에 붙어서 축을 맞춘다 */
+      return { x: s.bx - s.dirX * 0.9, z: s.bz - s.dirZ * 0.9, climb: false, dirX: s.dirX, dirZ: s.dirZ, s };
+    }
+
+    /* 계단 꼭대기에서 옥상으로 들어가는 지점 (없으면 옥상 높이의 가까운 바닥을 찾는다) */
+    stairExit(s, tgt) {
+      if (s.exit) return s.exit;
+      if (s.exit0) return s.exit0;
+      let best = null, bd = 1e9;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        for (const r of [1.8, 2.8, 3.8]) {
+          const x = s.tx + Math.cos(a) * r, z = s.tz + Math.sin(a) * r;
+          if (!this.onHighGround(x, z, s.topY, 0.5)) continue;
+          const d = Math.hypot(x - tgt.pos.x, z - tgt.pos.z) + r * 0.2;
+          if (d < bd) { bd = d; best = { x, z }; }
+        }
+      }
+      s.exit0 = best || { x: s.tx + s.dirX * 1.2, z: s.tz + s.dirZ * 1.2 };
+      return s.exit0;
+    }
+    /* 그 지점이 높이 y 의 바닥(옥상·랜딩) 위인가 */
+    onHighGround(x, z, y, r) {
+      const cs = this.world.colliders;
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i];
+        if (Math.abs(c.maxY - y) > 0.4) continue;
+        if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ) return true;
+      }
+      return false;
+    }
+
     updateEnemies(dt) {
       if (this.devOn('freezeAi')) return;
       if (!this.isAuthority) {
@@ -4547,7 +4672,14 @@
         if (!tgt) continue;
         const dx = tgt.pos.x - e.pos.x, dz = tgt.pos.z - e.pos.z;
         const dist = Math.hypot(dx, dz) || 0.001;
-        const wantYaw = Math.atan2(dx, dz);
+        /* 표적이 옥상·2층처럼 높은 곳에 있으면 계단 경로점으로, 아니면 표적으로 */
+        const route = this.enemyRoute(e, tgt);
+        const rvx = route ? route.x : tgt.pos.x;
+        const rvz = route ? route.z : tgt.pos.z;
+        let wx = rvx - e.pos.x, wz = rvz - e.pos.z;
+        const udist = Math.hypot(wx, wz) || 0.001;
+        wx /= udist; wz /= udist;
+        const wantYaw = route ? Math.atan2(wx, wz) : Math.atan2(dx, dz);
         e.yaw = U.angLerp(e.yaw, wantYaw, Math.min(1, dt * 5));
         e.s.group.rotation.y = e.yaw;
 
@@ -4566,7 +4698,19 @@
           }
         }
         let mvx = 0, mvz = 0;
-        if (!los || dist > 11) {
+        if (route) {
+          /* 계단 경로 — 계단 위에서는 계단 축으로 곧장 올라가고, 축에서 벗어나면 가운데로 되돌린다 */
+          if (route.climb) {
+            const s = route.s;
+            const sideRaw = (e.pos.x - s.bx) * (-s.dirZ) + (e.pos.z - s.bz) * s.dirX;
+            /* p = (-dirZ, dirX) 가 계단의 옆 방향 — 축에서 벗어난 만큼 반대로 밀어 가운데로 모은다 */
+            mvx = route.dirX * e.speed * 1.05 + s.dirZ * sideRaw * 3.0;
+            mvz = route.dirZ * e.speed * 1.05 - s.dirX * sideRaw * 3.0;
+          } else {
+            mvx = wx * e.speed * 1.1;
+            mvz = wz * e.speed * 1.1;
+          }
+        } else if (!los || dist > 11) {
           mvx = (dx / dist) * e.speed;
           mvz = (dz / dist) * e.speed;
         } else if (dist < 2.6) {
@@ -4580,28 +4724,32 @@
           mvz = (dz / dist) * e.speed * 0.55 + (dx / dist) * e.flank * e.speed * 0.45;
         } /* else 'hold': stand steady to aim & shoot */
 
-        /* --- 벽에 막히면 잠시 옆으로 돌아가는 우회 주행 --- */
+        /* --- 벽에 막히면 0.5초 뒤 옆으로 미끄러져 돌아간다 (벽에 계속 비비지 않게) ---
+           계단 위에는 발판이 바로 앞에 있어 "막힘"으로 잡히므로 이때는 우회하지 않는다 */
         if (e.detourT === undefined) e.detourT = 0;
         const want = Math.hypot(mvx, mvz);
-        if (e.detourT <= 0 && want > 0.2) {
-          const ux = mvx / want, uz = mvz / want;
-          const blocked = !this.world.pointFree(e.pos.x + ux * 1.6, e.pos.z + uz * 1.6, 0.45);
+        if (!(route && route.climb) && e.detourT <= 0 && want > 0.2) {
+          const mux = mvx / want, muz = mvz / want;
+          const blocked = !this.world.pointFree(e.pos.x + mux * 1.6, e.pos.z + muz * 1.6, 0.45, e.pos.y);
           /* 실제로 못 나가고 있으면(막혀서 제자리)도 우회 시작 */
-          const stuck = (e.stuckT || 0) > 0.25;
+          const stuck = (e.stuckT || 0) > 0.5;
           if (blocked || stuck) {
-            const px = -uz, pz = ux;
-            const lf = this.world.pointFree(e.pos.x + px * 1.9, e.pos.z + pz * 1.9, 0.5);
-            const rf = this.world.pointFree(e.pos.x - px * 1.9, e.pos.z - pz * 1.9, 0.5);
-            e.detourDir = (lf === rf) ? (Math.random() < 0.5 ? 1 : -1) : (lf ? 1 : -1);
-            e.detourT = U.rand(1.0, 1.5);
+            const px = -muz, pz = mux;
+            const lf = this.world.pointFree(e.pos.x + px * 1.9, e.pos.z + pz * 1.9, 0.5, e.pos.y);
+            const rf = this.world.pointFree(e.pos.x - px * 1.9, e.pos.z - pz * 1.9, 0.5, e.pos.y);
+            /* 양쪽 다 뚫렸으면 가야 할 방향(계단·표적)과 가까운 쪽으로 꺾는다 */
+            const dotL = px * wx + pz * wz;
+            e.detourDir = (lf !== rf) ? (lf ? 1 : -1) : (Math.abs(dotL) < 0.02 ? (Math.random() < 0.5 ? 1 : -1) : (dotL > 0 ? 1 : -1));
+            e.detourT = U.rand(0.8, 1.3);
             e.stuckT = 0;
           }
         }
         if (e.detourT > 0) {
           e.detourT -= dt;
-          const px = -(dz / dist), pz = (dx / dist);
-          mvx = px * e.detourDir * e.speed * 1.05 + (dx / dist) * e.speed * 0.32;
-          mvz = pz * e.detourDir * e.speed * 1.05 + (dz / dist) * e.speed * 0.32;
+          /* 벽을 따라 미끄러지면서도 가야 할 쪽(계단·표적)으로 조금씩 전진 */
+          const px = -wz, pz = wx;
+          mvx = px * e.detourDir * e.speed * 1.05 + wx * e.speed * 0.32;
+          mvz = pz * e.detourDir * e.speed * 1.05 + wz * e.speed * 0.32;
         }
 
         /* separation */
@@ -4613,11 +4761,19 @@
         }
 
         const bx0 = e.pos.x, bz0 = e.pos.z;
-        this.moveActor(e, mvx, mvz, dt);
+        const climbing = !!(route && route.climb);
+        this.moveActor(e, mvx, mvz, dt, climbing ? 0.95 : 0);
+        /* 계단 위 — 발판 높이를 따라 부드럽게 올라가 발판 코너에 걸려 멈추지 않는다 */
+        if (climbing) {
+          const s = route.s;
+          const rl = e.pos.x - s.bx, rz = e.pos.z - s.bz;
+          const rampH = U.clamp((rl * s.dirX + rz * s.dirZ) / s.len, 0, 1) * s.topY;
+          if (rampH > e.pos.y) e.pos.y = Math.min(rampH, e.pos.y + 6.5 * dt);
+        }
         /* 제자리 걸음 판정 — 막혀서 거의 못 움직였으면 다음 프레임에 우회 */
         const moved = Math.hypot(e.pos.x - bx0, e.pos.z - bz0);
         const wanted = Math.hypot(mvx, mvz) * dt;
-        if (wanted > 0.012 && moved < wanted * 0.35) e.stuckT = (e.stuckT || 0) + dt;
+        if (!climbing && wanted > 0.012 && moved < wanted * 0.35) e.stuckT = (e.stuckT || 0) + dt;
         else e.stuckT = 0;
         e.s.group.position.copy(e.pos);
         e.s.animate(dt, Math.hypot(mvx, mvz), true);
@@ -4802,8 +4958,8 @@
       return hits[0].distance > dist - 0.4;
     }
 
-    moveActor(e, vx, vz, dt) {
-      const r = 0.34, stepH = 0.55;
+    moveActor(e, vx, vz, dt, stepUp) {
+      const r = 0.34, stepH = stepUp || 0.55, groundUp = stepH + 0.01;
       e.pos.x += vx * dt;
       for (const c of this.world.colliders) {
         if (c.maxY <= e.pos.y + stepH || c.minY >= e.pos.y + 1.7) continue;
@@ -4822,7 +4978,7 @@
       let top = 0;
       for (const c of this.world.colliders) {
         if (e.pos.x + 0.3 > c.minX && e.pos.x - 0.3 < c.maxX && e.pos.z + 0.3 > c.minZ && e.pos.z - 0.3 < c.maxZ) {
-          if (c.maxY <= e.pos.y + 0.56 && c.maxY > top) top = c.maxY;
+          if (c.maxY <= e.pos.y + groundUp && c.maxY > top) top = c.maxY;
         }
       }
       e.pos.y = damp(e.pos.y, top, 10, dt);
@@ -4843,8 +4999,9 @@
           /* 앉기·엎드리기 자세를 원격 캐릭터에도 반영 */
           const hipsY = r.prone ? 0.34 : r.crouch ? 0.62 : 0.92;
           r.s.hips.position.y = hipsY + Math.abs(Math.cos(r.s.phase * 2.2)) * 0.02 * Math.min(1, d * 11 / 4.2);
-          r.s.group.rotation.z = -(r.lean || 0) * 0.5;
-          if (r.prone) r.s.group.rotation.x = -0.35;
+          /* 모델 정면이 +Z라 몸의 오른쪽이 로컬 -X — 기울기·엎드림 부호도 그 기준에 맞춘다 */
+          r.s.group.rotation.z = (r.lean || 0) * 0.5;
+          if (r.prone) r.s.group.rotation.x = 0.35;
           else if (!r.dead) r.s.group.rotation.x = 0;
         } else {
           r.s.animate(dt, 0, false);
@@ -5377,6 +5534,174 @@
       }
     }
 
+    /* ============================================================
+       ☢️ 데브 핵폭탄 — 하늘에서 폭탄이 떨어져 마을을 지운다
+       ============================================================ */
+    devNuke() {
+      if (this.mode !== 'sandbox') { this.toast('핵폭탄은 개발 샌드박스에서만 쓸 수 있어요'); return; }
+      if (this.nukeActive) { this.toast('아직 핵폭탄이 떨어지는 중…'); return; }
+      this.audio.init();
+      const fwd = V3(-Math.sin(this.P.yaw), 0, -Math.cos(this.P.yaw));
+      const pos = this.P.pos.clone().addScaledVector(fwd, 26);
+      const b = this.world && this.world.bounds;
+      if (b) { pos.x = clamp(pos.x, b.x0 + 3, b.x1 - 3); pos.z = clamp(pos.z, b.z0 + 3, b.z1 - 3); }
+      pos.y = this.world && this.world.groundHeightAt ? this.world.groundHeightAt(pos.x, pos.z) : 0;
+      /* 손님(클라이언트)은 직접 판정하지 않고 방장에게 요청한다 */
+      if (this.netRole === 'client') {
+        this.net.send({ t: 'nuke', x: r2(pos.x), z: r2(pos.z) });
+        this.toast('☢️ 핵폭탄 투하 요청을 방장에게 보냈어요');
+        return;
+      }
+      this.launchNuke(pos, { authority: true, broadcast: this.netRole === 'host', dir: { x: fwd.x, z: fwd.z } });
+    }
+
+    /* 낙하 시작 — 경고 사이렌 · 폭탄 · 착탄하면 nukeBlast 로 */
+    launchNuke(pos, opts) {
+      opts = opts || {};
+      this.nukeActive = true;
+      this.audio.init();
+      this.audio.nukeSiren();
+      this.pushFeed('☢️ 핵폭탄 투하', 'wave');
+      /* 멀티 — 방장이 좌표를 방송해 모두가 같은 폭탄을 본다 */
+      if (opts.broadcast && this.netRole === 'host') this.net.broadcast({ t: 'nuke', x: r2(pos.x), z: r2(pos.z) });
+      const bomb = this.buildNukeBomb();
+      /* 화면 위쪽에서 날아와 앞쪽 지면에 곤두박질 — 방향을 모르면 수직 낙하 */
+      const dx = (opts.dir && opts.dir.x) || 0, dz = (opts.dir && opts.dir.z) || 0;
+      const fx = pos.x + dx * 20, fz = pos.z + dz * 20;
+      const fy = pos.y + 14;
+      bomb.position.set(fx, fy, fz);
+      this.scene.add(bomb);
+      this.effects.push({
+        obj: bomb, life: 2.6, max: 2.6, kind: 'nukeBomb',
+        t: 0, dur: 2.1, fx, fy, fz, tx: pos.x, ty: pos.y + 0.3, tz: pos.z, trailT: 0, opts
+      });
+    }
+
+    /* 떨어지는 폭탄 3D 모델 — -Y(땅) 쪽이 코, 위가 꼬리날개 */
+    buildNukeBomb() {
+      const g = new THREE.Group();
+      const shell = new THREE.MeshLambertMaterial({ color: 0xdde4ea, emissive: 0x1c2229 });
+      const dark = U.flat(0x8b949c);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 2.4, 16), shell);
+      g.add(body);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.0, 16), shell);
+      nose.position.y = -1.7; nose.rotation.x = Math.PI; g.add(nose);
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.468, 0.468, 0.28, 16), U.flat(0xc0392b));
+      stripe.position.y = 0.4; g.add(stripe);
+      for (let i = 0; i < 4; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.72, 0.9), dark);
+        fin.position.y = 1.0;
+        fin.rotation.y = (i / 4) * Math.PI * 2;
+        fin.translateZ(0.6);
+        g.add(fin);
+      }
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4a3a }));
+      lamp.position.y = 1.42; g.add(lamp);
+      g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+      return g;
+    }
+
+    /* ☢️ 착탄 — 섬광 · 화염구 · 충격파 링 · 버섯구름 · (권한이면) 전멸 피해 */
+    nukeBlast(pos, opts) {
+      opts = opts || {};
+      this.nukeActive = false;
+      this.audio.nukeBoom();
+      this.pushFeed('☢️ 핵폭발', 'wave');
+
+      /* 화면을 하얗게 태우는 섬광 (CSS 오버레이) */
+      const fl = $('nukeFlash');
+      if (fl) { fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on'); }
+
+      /* 화염구 — 하얀 중심에서 주황으로 번지는 구체들 */
+      const fire = new THREE.Group();
+      for (let i = 0; i < 14; i++) {
+        const r = i < 5 ? U.rand(0.7, 1.2) : U.rand(1.0, 1.9);
+        const c = i < 4 ? 0xfff6d8 : (i < 9 ? 0xffb14a : 0xff6a1e);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), new THREE.MeshBasicMaterial({
+          color: c, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        const a = U.rand(0, Math.PI * 2), rad = U.rand(0, 1.8);
+        m.position.set(Math.cos(a) * rad, U.rand(0.2, 2.2), Math.sin(a) * rad);
+        m.frustumCulled = false;
+        fire.add(m);
+      }
+      fire.position.copy(pos);
+      this.scene.add(fire);
+      this.effects.push({ obj: fire, life: 1.35, max: 1.35, kind: 'nukeFire', baseY: pos.y });
+
+      /* 바닥으로 퍼지는 충격파 링 3겹 */
+      const rings = [[0.9, 78, 1.5, 0xfff0c8], [1.6, 52, 1.9, 0xffc06a], [2.4, 34, 2.4, 0xff8a3c]];
+      rings.forEach(([r0, grow, life, col], i) => {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r0 + 0.35, 44), new THREE.MeshBasicMaterial({
+          color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(pos.x, pos.y + 0.06 + i * 0.02, pos.z);
+        ring.frustumCulled = false;
+        this.scene.add(ring);
+        this.effects.push({ obj: ring, life, max: life, kind: 'shock', grow });
+      });
+
+      /* 3D 버섯구름 — 기둥이 솟고 갓이 부푼다 */
+      const cloud = new THREE.Group();
+      const mats = [];
+      const mkMat = (o) => { const m = new THREE.MeshBasicMaterial(o); mats.push({ m, o: o.opacity }); return m; };
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.5, 11, 16, 1, true),
+        mkMat({ color: 0xe8c9a2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }));
+      stem.position.y = 5.5; stem.frustumCulled = false; cloud.add(stem);
+      const cap = new THREE.Group();
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2, rad = i < 7 ? 3.4 : 6.0;
+        const s = new THREE.Mesh(new THREE.SphereGeometry(U.rand(1.0, 1.9), 12, 9), mkMat({
+          color: i % 3 === 0 ? 0xffe8c4 : (i % 3 === 1 ? 0xff8a34 : 0xd8481a),
+          transparent: true, opacity: 0.82, depthWrite: false
+        }));
+        s.position.set(Math.cos(ang) * rad, U.rand(-0.7, 0.9), Math.sin(ang) * rad);
+        s.frustumCulled = false;
+        cap.add(s);
+      }
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(4.4, 16, 12), mkMat({
+        color: 0xfff0cf, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      dome.position.y = 1.5; dome.scale.set(1, 0.55, 1); dome.frustumCulled = false; cap.add(dome);
+      cap.position.y = 7.5; cloud.add(cap);
+      cloud.position.copy(pos);
+      this.scene.add(cloud);
+      this.effects.push({ obj: cloud, life: 6.2, max: 6.2, kind: 'nukeCloud', stem, cap, mats });
+
+      /* 하늘을 태우는 큰 빛 + 땅에 남는 그을음 */
+      const lf = new THREE.PointLight(0xffd0a0, 0, 95, 2);
+      lf.position.set(pos.x, pos.y + 5, pos.z);
+      this.scene.add(lf);
+      this.effects.push({ obj: lf, life: 0.6, max: 0.6, kind: 'flashlight', peak: 11 });
+
+      const scorch = new THREE.Mesh(new THREE.CircleGeometry(11, 30), new THREE.MeshBasicMaterial({
+        color: 0x120b07, transparent: true, opacity: 0.45, depthWrite: false
+      }));
+      scorch.rotation.x = -Math.PI / 2;
+      scorch.position.set(pos.x, pos.y + 0.035, pos.z);
+      scorch.frustumCulled = false;
+      this.scene.add(scorch);
+      this.effects.push({ obj: scorch, life: 9, max: 9, kind: 'scorch' });
+
+      /* 화면 흔들림 — 맞아도 죽지 않고 구경할 수 있게 */
+      this.shake = Math.min(1.15, Math.max(this.shake, 1.0));
+
+      /* 피해 — 권한(호스트·싱글·샌드박스)만. 폭탄을 떨군 나는 맞지 않는다 */
+      if (opts.authority) {
+        const byId = opts.byId || this.myId;
+        let n = 0;
+        for (const e of this.enemies.values()) {
+          if (!e.alive) continue;
+          this.damageEnemy(e, 'body', byId, 99999);
+          n++;
+        }
+        if (n) this.pushFeed('☢️ 적 ' + n + '명 소멸', 'kill');
+        /* 폭발 반경 안의 플레이어(나·협동 팀원)는 일부로 건드리지 않는다 — 맞고 죽지 않고 구경 */
+      }
+    }
+
     smokePuff(point, n, color) {
       const g = new THREE.Group();
       for (let i = 0; i < (n || 3); i++) {
@@ -5427,6 +5752,41 @@
           const sc = 1 + p * e.grow;
           e.obj.scale.set(sc, sc, 1);
           e.obj.material.opacity = k * 0.85;
+        } else if (e.kind === 'scorch') {
+          e.obj.material.opacity = 0.45 * Math.min(1, k * 2.2);
+        } else if (e.kind === 'nukeBomb') {
+          /* 화면 위에서 점점 빨라지며 날아와 앞쪽 지면에 꽂힌다 · 연기 자욱 */
+          e.t += dt;
+          const p = Math.min(1, e.t / e.dur);
+          const nx = U.lerp(e.fx, e.tx, p), nz = U.lerp(e.fz, e.tz, p);
+          const ny = U.lerp(e.fy, e.ty, p * p);
+          e.obj.position.set(nx, ny, nz);
+          e.obj.rotation.y += dt * 1.1;
+          e.trailT -= dt;
+          if (e.trailT <= 0 && p < 0.97) {
+            e.trailT = 0.05;
+            this.smokePuff(V3(nx + U.rand(-0.25, 0.25), ny + 1.5, nz + U.rand(-0.25, 0.25)), 1, 0xdde3e8);
+          }
+          if (p >= 1) {
+            e.life = 0;
+            this.scene.remove(e.obj);
+            this.nukeBlast(V3(e.tx, e.ty, e.tz), e.opts);
+          }
+        } else if (e.kind === 'nukeFire') {
+          const p = 1 - k;
+          e.obj.scale.setScalar(0.8 + p * 1.9);
+          e.obj.position.y = e.baseY + p * 3.4;
+          const fade = p < 0.45 ? 1 : Math.max(0, 1 - (p - 0.45) / 0.55);
+          e.obj.children.forEach(c => { if (c.material) c.material.opacity = 0.92 * fade; });
+        } else if (e.kind === 'nukeCloud') {
+          const p = 1 - k;
+          const rise = Math.min(1, p * 2.2);
+          e.cap.position.y = 4.5 + rise * 7.5;
+          e.cap.scale.setScalar(0.45 + rise * 1.0);
+          e.stem.scale.set(0.4 + rise * 0.9, 0.35 + rise * 0.9, 0.4 + rise * 0.9);
+          e.stem.position.y = 2 + rise * 4.0;
+          const fade = p < 0.55 ? 1 : Math.max(0, 1 - (p - 0.55) / 0.45);
+          for (const it of e.mats) it.m.opacity = it.o * fade;
         } else if (e.kind === 'flashlight') {
           e.obj.intensity = e.peak * k * k;
         } else {
@@ -5449,7 +5809,7 @@
         }
         if (e.life <= 0) {
           this.scene.remove(e.obj);
-          if (e.kind === 'shock' || e.kind === 'debris') {
+          if (e.kind === 'shock' || e.kind === 'debris' || e.kind === 'nukeFire' || e.kind === 'nukeCloud' || e.kind === 'nukeBomb' || e.kind === 'scorch') {
             e.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
           }
           e.obj.traverse(o => { if (o.material) o.material.dispose && o.material.dispose(); });
@@ -5751,6 +6111,26 @@
       unlockSnowball: () => { game.profile.snowballUnlocked = true; game.settings.weapon = 'snowball'; game.applyWeapon(); return game.weapon; },
       login: (on) => { game.isLoggedIn = () => !!on; },
       setLobbyMode: (m) => { game.setLobbyMode(m); return { lobby: game.lobbyMode, mode: game.mode, weapon: game.weapon }; },
+      nuke: () => game.devNuke(),
+      lobbyClean: (on) => game.lobbyClean(on),
+      route: (id) => {
+        const e = game.enemies.get(id);
+        return e ? { y: +e.pos.y.toFixed(2), stair: !!e.navStair, topY: e.navStair ? +e.navStair.topY.toFixed(2) : null, stuck: +(e.stuckT || 0).toFixed(2) } : null;
+      },
+      routeInfo: () => {
+        const e = [...game.enemies.values()][0];
+        if (!e) return null;
+        const r = game.enemyRoute(e, { pos: game.P.pos, isLocal: true });
+        const s = e.navStair;
+        let along = null, side = null;
+        if (s) {
+          along = +((e.pos.x - s.bx) * s.dirX + (e.pos.z - s.bz) * s.dirZ).toFixed(2);
+          side = +((e.pos.x - s.bx) * -s.dirZ + (e.pos.z - s.bz) * s.dirX).toFixed(2);
+        }
+        return { p: [+e.pos.x.toFixed(2), +e.pos.y.toFixed(2), +e.pos.z.toFixed(2)],
+          mode: r ? (r.climb ? 'climb' : (r.exit ? 'exit' : 'approach')) : 'none',
+          tgt: r ? [+r.x.toFixed(2), +r.z.toFixed(2)] : null, along, side, exit: s && s.exit ? [+s.exit.x, +s.exit.z] : null };
+      },
       weaponInfo: () => ({
         mode: game.mode, lobbyMode: game.lobbyMode, weapon: game.weapon,
         lobbyWeapon: game.lobbyWeapon(), ammo: game.P.ammo, mag: game.wpn().mag,

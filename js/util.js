@@ -1014,6 +1014,40 @@ window.LSF = window.LSF || {};
       this._tone(96, 26, 0.62, 0.44, 'sawtooth');
       this._tone(240, 44, 0.20, 0.22, 'square');
     }
+    /* ☢️ 핵폭탄 투하 경고 — 올라갔다 내려오는 공습 사이렌 + 낙하 휘슬 */
+    nukeSiren() {
+      if (!this.on) return;
+      this.init();
+      const ctx = this.ctx;
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400; f.Q.value = 0.7;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0006, t0);
+      g.gain.linearRampToValueAtTime(0.17, t0 + 0.22);
+      for (let i = 0; i < 3; i++) {
+        const t = t0 + 0.1 + i * 0.52;
+        o.frequency.setValueAtTime(340, t);
+        o.frequency.linearRampToValueAtTime(760, t + 0.26);
+        o.frequency.linearRampToValueAtTime(340, t + 0.52);
+      }
+      g.gain.setValueAtTime(0.17, t0 + 1.4);
+      g.gain.linearRampToValueAtTime(0.0006, t0 + 1.7);
+      o.connect(f); f.connect(g); g.connect(this.master);
+      o.start(t0); o.stop(t0 + 1.75);
+      /* 떨어지는 동안 공기를 갈라내는 휘슬 */
+      this._noise(1.55, 0.26, 'bandpass', 900, 0.9, 2600);
+    }
+    /* ☢️ 핵폭발 — 땅을 울리는 저음 폭음 + 밀려오는 굉음 */
+    nukeBoom() {
+      this._noise(3.4, 1.0, 'lowpass', 460, 0.7, 30);
+      this._noise(0.5, 0.7, 'bandpass', 2100, 0.6, 160);
+      this._tone(62, 16, 2.4, 0.55, 'sine');
+      this._tone(180, 28, 0.5, 0.28, 'sawtooth');
+      setTimeout(() => this._noise(1.8, 0.34, 'lowpass', 240, 0.9, 36), 430);
+      setTimeout(() => this._tone(44, 20, 1.4, 0.26, 'sine'), 900);
+    }
     ui() { this._tone(600, 900, 0.05, 0.06, 'triangle'); }
     wave() { this._tone(300, 700, 0.5, 0.10, 'triangle'); }
   };

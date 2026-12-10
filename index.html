@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=237">
+<link rel="stylesheet" href="css/style.css?v=239">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -73,6 +73,7 @@
     <div id="killmark">+1</div>
 
     <div id="dmgdir"></div>
+    <div id="nukeFlash"></div>
     <div id="reviveBox" class="hidden">
       <button id="btnRevive" type="button">
         <span class="rv-ic">✚</span>
@@ -99,6 +100,7 @@
         <button class="dev-btn" id="devSpawnStam" type="button">+드링크</button>
         <button class="dev-btn" id="devWaveBtn" type="button">웨이브 시작</button>
         <button class="dev-btn" id="devClearEnemies" type="button">적 정리</button>
+        <button class="dev-btn nuke" id="devNuke" type="button">☢️ 핵폭탄</button>
         <button class="dev-btn" id="devMap" type="button">맵: 아레나</button>
       </div>
     </div>
@@ -139,7 +141,7 @@
   </section>
 
   <!-- ============ 3D 로비 ============ -->
-  <section class="screen lobby-screen" id="lobbyScreen">
+  <section class="screen lobby-screen lobby-clean" id="lobbyScreen">
     <div class="lb-shade"></div>
 
     <div class="lb-top">
@@ -880,14 +882,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=237"></script>
-<script src="js/map_anyang.js?v=237"></script>
-<script src="js/world.js?v=237"></script>
-<script src="js/soldier.js?v=237"></script>
-<script src="js/viewmodel.js?v=237"></script>
-<script src="js/net.js?v=237"></script>
-<script src="js/db.js?v=237"></script>
-<script src="js/game.js?v=237"></script>
+<script src="js/util.js?v=239"></script>
+<script src="js/map_anyang.js?v=239"></script>
+<script src="js/world.js?v=239"></script>
+<script src="js/soldier.js?v=239"></script>
+<script src="js/viewmodel.js?v=239"></script>
+<script src="js/net.js?v=239"></script>
+<script src="js/db.js?v=239"></script>
+<script src="js/game.js?v=239"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

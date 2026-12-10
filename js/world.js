@@ -41,6 +41,7 @@
       this.spawns = [];
       this.barrels = [];                     // 🛢️ 폭발하는 파란 드럼통
       this.groundQuads = [];                 // 바닥면(도로·보도·광장·선로) — 탄피·탄장이 이 위에 앉는다
+      this.stairNav = [];                    // 적 AI가 옥상까지 올라갈 계단 정보 (밑변 → 꼭대기)
       this.roofY = 6.6;
       this.bounds = { x0: -52, x1: 52, z0: -58, z1: 60 };
       if (this.mapId === 'anyang1st') this.buildAnyang();
@@ -188,7 +189,7 @@
     }
 
     /* -------- stairs -------- */
-    stairs(x, z, dirX, dirZ, steps, rise, run, width, matKey) {
+    stairs(x, z, dirX, dirZ, steps, rise, run, width, matKey, exitPt) {
       const mat = this.texMat(matKey || 'concreteDark', 1, 1);
       const stepW = (!dirX ? width : run);
       const stepD = (!dirX ? run : width);
@@ -198,6 +199,15 @@
         const h = rise * (i + 1);
         this.box(stepW, h, stepD, cx, h / 2, cz, mat, { kind: 'step' });
       }
+      /* 적 AI용 길찾기 정보 — (bx,bz) 밑변에서 dir 방향으로 올라가 (tx,tz,topY) 꼭대기,
+         exit 는 꼭대기에서 옥상으로 들어가는 지점(계단 위 ↔ 옥상 사이) */
+      if (this.stairNav) this.stairNav.push({
+        bx: x, bz: z,
+        tx: x + dirX * run * steps, tz: z + dirZ * run * steps,
+        dirX, dirZ, run, steps, width,
+        len: run * steps, topY: rise * steps,
+        exit: exitPt ? { x: exitPt.x, z: exitPt.z } : null
+      });
     }
 
     railing(x0, z0, x1, z1, y, h) {
@@ -1411,13 +1421,13 @@
       const steps = 14, rise = roofTop / steps, run = 0.8;
       if (o.stair === 'south') {
         const sx = x1 + 0.55, sz = z1 + 1.7;
-        this.stairs(sx, sz, -1, 0, steps, rise, run, 2.1, 'concreteDark');
+        this.stairs(sx, sz, -1, 0, steps, rise, run, 2.1, 'concreteDark', { x: x0 + 2.7, z: z1 - 1.2 });
         this.railingStair(sx, sz - 1.1, 0, sx - steps * run, sz - 1.1, roofTop);
         this.railingStair(sx, sz + 1.1, 0, sx - steps * run, sz + 1.1, roofTop);
         this.box(3.9, 0.3, 2.5, x0 + 2.7, H + 0.012, z1 + 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       } else {
         const sx = x0 - 0.55, sz = z0 - 1.7;
-        this.stairs(sx, sz, 1, 0, steps, rise, run, 2.1, 'concreteDark');
+        this.stairs(sx, sz, 1, 0, steps, rise, run, 2.1, 'concreteDark', { x: x1 - 2.7, z: z0 + 1.2 });
         this.railingStair(sx, sz - 1.1, 0, sx + steps * run, sz - 1.1, roofTop);
         this.railingStair(sx, sz + 1.1, 0, sx + steps * run, sz + 1.1, roofTop);
         this.box(3.9, 0.3, 2.5, x1 - 2.7, H + 0.012, z0 - 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
@@ -1495,11 +1505,13 @@
     }
 
     /* collision helpers */
-    pointFree(x, z, r) {
+    pointFree(x, z, r, aboveY) {
       const cs = this.colliders;
       for (let i = 0; i < cs.length; i++) {
         const c = cs[i];
         if (c.maxY < 0.5) continue;
+        /* aboveY 를 주면 발밑 높이보다 낮은 것(계단·지붕 바닥)은 장애물로 치지 않는다 */
+        if (aboveY !== undefined && c.maxY <= aboveY + 0.55) continue;
         if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ) return false;
       }
       return true;

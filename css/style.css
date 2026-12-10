@@ -360,6 +360,19 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #ammoBox.reloading .wsub{color:var(--amber)}
 
 #dmgdir{position:absolute;inset:0;pointer-events:none}
+/* ☢️ 핵폭발 섬광 — 화면 전체가 하얗게 탔다가 사라진다 */
+#nukeFlash{position:fixed;inset:0;pointer-events:none;z-index:34;opacity:0;
+  background:radial-gradient(circle at 50% 58%,#fff 0%,rgba(255,244,214,.96) 26%,rgba(255,182,84,.82) 48%,rgba(255,104,32,.5) 68%,rgba(255,80,20,0) 88%)}
+#nukeFlash.on{animation:nukeFlash .95s ease-out 1}
+@keyframes nukeFlash{
+  0%{opacity:0}
+  6%{opacity:1}
+  18%{opacity:.92}
+  46%{opacity:.42}
+  100%{opacity:0}
+}
+.dev-btn.nuke{color:#ffd9c2;background:rgba(255,94,44,.18);border-color:rgba(255,120,60,.55);font-weight:700}
+.dev-btn.nuke:active{background:rgba(255,94,44,.4)}
 #respawn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;
   background:rgba(5,6,8,.6);border:1px solid rgba(255,75,75,.4);padding:14px 28px}
 #respawn b{display:block;font-size:26px;letter-spacing:.28em;color:var(--red)}
@@ -675,3 +688,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .devmail-body{min-height:88px;resize:vertical;line-height:1.6}
 .devmail-check{display:flex;align-items:center;gap:8px;font-size:12px;color:#c6d2de;cursor:pointer;padding:2px 0}
 .devmail-check input{width:16px;height:16px;accent-color:var(--amber)}
+
+/* 🧼 로비 클린 모드 — 3D 캐릭터·배경만 보이게 버튼·패널을 모두 숨긴다
+   되돌리기: 로비를 한 번 톡 누르면 버튼이 다시 나오고, 다시 두 번 톡톡 두드리면 깔끔 모드
+   (또는 #lobbyScreen 에서 .lobby-clean 클래스를 빼면 그대로 돌아온다) */
+#lobbyScreen.lobby-clean .lb-top,
+#lobbyScreen.lobby-clean .lb-side{display:none !important}
+#lobbyScreen.lobby-clean .lb-shade{opacity:.55}
