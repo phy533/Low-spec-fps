@@ -2242,7 +2242,9 @@
           return res;
         }
         this._frData = res;
-        this.renderFriends();
+        /* 내용이 그대로면 다시 그리지 않는다 (불필요한 다시 그리기로 목록 스크롤·버튼이 흔들리지 않게) */
+        const sig = JSON.stringify(res.friends || []) + '|' + JSON.stringify(res.incoming || []) + '|' + JSON.stringify(res.outgoing || []) + '|' + (res.request_count || 0) + '|' + (res.unread || 0);
+        if (sig !== this._frSig) { this._frSig = sig; this.renderFriends(); }
         this.updateFriendBadge(res.request_count, res.unread);
         return res;
       });
@@ -2350,6 +2352,7 @@
     }
     openDM(username, name) {
       this._frWith = username;
+      this._dmSig = null;
       if ($('frDmName')) $('frDmName').textContent = name || username;
       if ($('frDmLog')) $('frDmLog').innerHTML = '<div class="fr-empty">불러오는 중…</div>';
       $('frDM').classList.remove('hidden');
@@ -2367,7 +2370,9 @@
         if ($('frDmName') && res.with) $('frDmName').textContent = this.frName(res.with);
         if ($('frDmState') && res.with) $('frDmState').textContent = res.with.online ? '● 온라인' : this.frWhen(res.with.last_seen_at) + ' 접속';
         const log = $('frDmLog');
-        if (log) {
+        const msig = JSON.stringify(res.messages || []) + '|' + (res.with ? (res.with.online ? 1 : 0) : 0);
+        if (log && msig !== this._dmSig) {
+          this._dmSig = msig;
           const msgs = res.messages || [];
           if (!msgs.length) log.innerHTML = '<div class="fr-empty">첫 쪽지를 보내 보세요.</div>';
           else {

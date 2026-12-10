@@ -1327,7 +1327,7 @@
       const sm = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
       const restL = this.awpRestL || { x: -0.036, y: -0.078, z: -0.300 };
       const restR = this.awpRestR || { x: 0.016, y: -0.140, z: 0.040 };
-      let rot = 0, pull = 0, boltK = 0, magVis = true, magY = 0;
+      let rot = this.boltOpen ? 1.45 : 0, pull = this.boltOpen ? 0.105 : 0, boltK = 0, magVis = true, magY = 0;
       let lx = restL.x, ly = restL.y, lz = restL.z, lrx = 0, lry = -0.10, lrz = 0;
 
       if (this.reloadT >= 0) {
