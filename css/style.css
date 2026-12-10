@@ -908,3 +908,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .lb-gear:hover{border-color:rgba(255,194,71,.9);color:#fff}
 .lb-gear:active{transform:translateY(1px)}
 @media (max-height:440px){ .lb-gear{width:36px;height:36px;border-radius:10px} .lb-gear svg{width:21px;height:21px} }
+
+/* 인벤토리 빈 상태가 패널 높이를 채우게 (폰 가로에서도 허전하지 않게) */
+#invModal .inv-body{display:flex;flex-direction:column}
+#invModal .inv-empty{flex:1 1 auto}
