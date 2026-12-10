@@ -577,6 +577,16 @@
       this.settings.charSkin = want;
       this.saveSettings();
       this.applyCharSkin();
+      /* 멀티 — 로비에 같이 있는 친구들에게도 지금 복장을 알려 준다 */
+      if (this.net && this.net.ready) {
+        if (this.netRole === 'client') this.net.send({ t: 'skin', sk: want });
+        else if (this.netRole === 'host') {
+          const me = this.players.get('H');
+          if (me) me.sk = want;
+          this.broadcastLobby();
+          this.syncLobbyPlayers();
+        }
+      }
       this.audio.ui();
       this.toast(want === 'santa' ? '🎅 산타 복장을 입었습니다' : '기본 복장으로 돌아왔습니다', 1800);
       return true;
@@ -3877,6 +3887,14 @@
           const b = this.world.barrels[msg.i];
           if (!b || !b.live) break;
           this.damageBarrel(b, clamp(Math.round(Number(msg.d) || 1), 1, 3), from);
+          break;
+        }
+        case 'skin': {
+          /* 친구가 산타 복장으로 갈아입었다 — 로비 캐릭터도 같이 바꾼다 */
+          const p = this.players.get(from);
+          if (p) p.sk = msg.sk === 'santa' ? 'santa' : 'default';
+          this.broadcastLobby();
+          this.syncLobbyPlayers();
           break;
         }
         case 'chat': break;
