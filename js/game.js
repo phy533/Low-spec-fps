@@ -1730,7 +1730,12 @@
         if (ok) this.pushFeed('🎯 AWP 장착 · 조준하면 1×~4× 스코프', 'wave');
       });
       go('devUsers', () => this.openDevUsers());
-      go('devUsersClose', () => this.showScreen(this.state === 'lobby' ? 'lobbyScreen' : 'menu'));
+      go('devUsersClose', () => {
+        $('devUsersModal').classList.remove('on');
+        if (this.state === 'lobby') this.showScreen('lobbyScreen');
+        else if (this.state === 'menu') this.showScreen('menu');
+        else this.hideScreens();
+      });
       go('devUsersRefresh', () => this.devUsersSearch($('devUsersSearch') ? $('devUsersSearch').value : ''));
       if ($('devUsersSearch')) $('devUsersSearch').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.devUsersSearch(e.target.value); } });
       this.bindAwpZoom();
