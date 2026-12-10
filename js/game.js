@@ -2252,8 +2252,9 @@
     /* 로비 주변 소품 — 모래주머니·상자·크리스마스 트리·기둥 조명 */
     buildLobbyProps(root) {
       const bagMat = U.mat('sandbag', 2, 1);
-      const woodMat = U.mat('wood', 1, 1);
-      const metalMat = U.mat('metal', 1, 1);
+      /* ☀️ 밝은 낮 조명에서 하얗게 날아가지 않도록 로비 소품만 살짝 어둡게 튜닝 */
+      const woodMat = U.mat('wood', 1, 1).clone(); woodMat.color.setHex(0xc9a97e);
+      const metalMat = U.mat('metal', 1, 1).clone(); metalMat.color.setHex(0x9aa7b4);
       const box = (w, h, d, x, y, z, mat, ry) => {
         const m = new THREE.Mesh(U.unitBox(), mat);
         m.scale.set(w, h, d); m.position.set(x, y, z);
@@ -2333,8 +2334,8 @@
       sol.group.rotation.y = 0.42;   /* 3/4 옆모습이라야 손에 큰 총이 읽힌다 */
       sol.setAim(true);
       /* ☀️ 밝은 하늘 위에서도 읽히게 — 진한 남색 글씨 + 흰 테두리 */
-      sol.setName(this.settings.name || '플레이어', '#12324a', 'rgba(255,255,255,.95)');
-      sol.tag.scale.set(0.9, 0.225, 1);
+      sol.setName(this.settings.name || '플레이어', '#ffffff', 'rgba(16,30,44,.92)');
+      sol.tag.scale.set(1.06, 0.265, 1);
       sol.tag.position.set(0, 1.96, 0);
       sol.setHP(100);
       L.scene.add(sol.group);
@@ -2458,7 +2459,7 @@
       L.gunDefault.visible = !sb && !xmas;
       L.gunXmas.visible = xmas;
       if (L.gunSnow) L.gunSnow.visible = sb;
-      if (L.self) L.self.setName(this.settings.name || '플레이어', '#12324a', 'rgba(255,255,255,.95)');
+      if (L.self) L.self.setName(this.settings.name || '플레이어', '#ffffff', 'rgba(16,30,44,.92)');
     }
 
     /* 로비에서 캐릭터가 들 무기 — 눈싸움 모드면 무조건 스노우볼 건 */
@@ -2493,7 +2494,7 @@
           sol.baseY = 0.31;
           sol.setAim(true);
           sol.setName(m.name, color);
-          sol.tag.scale.set(0.9, 0.225, 1);
+          sol.tag.scale.set(1.06, 0.265, 1);
           sol.tag.position.set(0, 1.96, 0);
           sol.setHP(100);
           L.scene.add(sol.group);
