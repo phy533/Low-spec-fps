@@ -2543,7 +2543,7 @@
       /* ☀️ 밝은 하늘 위에서도 읽히게 — 진한 남색 글씨 + 흰 테두리 */
       sol.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(11,22,34,.76)');
       sol.tag.scale.set(1.5, 0.375, 1);
-      sol.tag.position.set(0, 1.96, 0);
+      sol.tag.position.set(0, sol.skin === 'santa' ? 2.34 : 1.96, 0);
       sol.setHP(100);
       L.scene.add(sol.group);
       L.self = sol;
@@ -2707,7 +2707,7 @@
           sol.setAim(true);
           sol.setName(m.name, color);
           sol.tag.scale.set(1.5, 0.375, 1);
-          sol.tag.position.set(0, 1.96, 0);
+          sol.tag.position.set(0, sol.skin === 'santa' ? 2.34 : 1.96, 0);
           sol.setHP(100);
           L.scene.add(sol.group);
           ent = { s: sol, name: m.name, id: m.id };
@@ -2719,7 +2719,10 @@
         /* 상대가 산타 복장이면 로비에서도 산타로 */
         if (ent.s.setSkin) {
           const sk = (this.players.get(m.id) || {}).sk === 'santa' ? 'santa' : 'default';
-          if (ent.s.skin !== sk) ent.s.setSkin(sk);
+          if (ent.s.skin !== sk) {
+            ent.s.setSkin(sk);
+            ent.s.tag.position.set(0, sk === 'santa' ? 2.34 : 1.96, 0);
+          }
         }
         const x = slots[i] !== undefined ? slots[i] : (i % 2 ? -1 : 1) * (1.3 * Math.ceil((i + 1) / 2));
         ent.s.group.position.set(x, 0.31, 0.5 + Math.abs(x) * 0.05);

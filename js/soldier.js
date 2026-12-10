@@ -196,7 +196,7 @@
 
       /* name tag + hp bar */
       this.tag = nameSprite('PLAYER');
-      this.tag.position.set(0, 2.12, 0);
+      this.tag.position.set(0, this.skin === 'santa' ? 2.36 : 2.12, 0);
       this.tag.visible = false;
       root.add(this.tag);
 
@@ -324,10 +324,8 @@
       put(torsoG, BOX, M.buckle, 0, 0.125, 0.134, [0.115, 0.082, 0.024]);
       put(torsoG, BOX, M.buckleDk, 0, 0.125, 0.147, [0.056, 0.036, 0.012]);
       put(torsoG, BOX, M.fur, 0, 0.315, 0.117, [0.085, 0.365, 0.022]);
-      /* 털 깃 — 둥근 덩어리 세 개로 폭신하게 */
-      put(torsoG, SPH, M.fur, 0, 0.512, 0.02, [0.155, 0.058, 0.118]);
-      put(torsoG, SPH, M.fur, -0.15, 0.498, 0.02, [0.085, 0.055, 0.10]);
-      put(torsoG, SPH, M.fur, 0.15, 0.498, 0.02, [0.085, 0.055, 0.10]);
+      /* 털 깃 — 목을 감싸는 폭신한 덩어리 */
+      put(torsoG, SPH, M.fur, 0, 0.508, 0.015, [0.185, 0.066, 0.135]);
 
       /* ---- 팔: 소매 털 단 ---- */
       this._dress.arms.forEach((a) => {
@@ -398,6 +396,8 @@
         swap(l.boot, U.flat(0x7d4b29));
         if (l.pad) l.pad.visible = !on;
       });
+      /* 모자가 이름표에 가리지 않게 산타일 때만 이름표를 조금 올린다 */
+      if (this.tag) this.tag.position.y = on ? 2.36 : 2.12;
       return this;
     }
 
