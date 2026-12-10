@@ -575,11 +575,11 @@
         const seed = Math.abs((x * 11.3 + z * 5.7 + r * 17) | 0);
         for (let i = 0; i < 2; i++) {
           const a = rot + (i ? 2.4 : 0.9) + ((seed + i * 31) % 13) / 13;
-          const d = r * (0.34 + ((seed + i * 7) % 5) / 20);
-          const br = r * (0.42 + ((seed + i * 3) % 7) / 26);
+          const d = r * (0.55 + ((seed + i * 7) % 5) / 16);
+          const br = r * (0.38 + ((seed + i * 3) % 7) / 34);
           const bump = new THREE.Mesh(this._driftGeo, mat);
-          bump.position.set(x + Math.cos(a) * d, hh * 0.22, z + Math.sin(a) * d * 0.85);
-          bump.scale.set(br, hh * 0.72, br * 0.9);
+          bump.position.set(x + Math.cos(a) * d, hh * 0.14, z + Math.sin(a) * d * 0.85);
+          bump.scale.set(br, hh * 0.68, br * 0.9);
           bump.rotation.y = a;
           this.scene.add(bump);
         }

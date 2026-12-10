@@ -5656,7 +5656,7 @@
     }
     initFootprints() {
       if (this._fpPool) return;
-      const geo = new THREE.PlaneGeometry(0.20, 0.33);
+      const geo = new THREE.PlaneGeometry(0.22, 0.36);
       const tex = this.footprintTex();
       this._fpPool = [];
       for (let i = 0; i < 56; i++) {
@@ -5683,7 +5683,7 @@
       /* 바닥에 눕히고 진행 방향으로 돌린 뒤, 좌우 발은 살짝 벌려 찍는다 */
       m.rotation.set(-Math.PI / 2, 0, yaw + (left ? 0.09 : -0.09));
       m.visible = true;
-      m.material.opacity = 0.66;
+      m.material.opacity = 0.72;
       e.life = 7.0;
     }
     /* 걸을 때 발자국 찍기 — 내 발과 가까운 적 발 */
@@ -5741,7 +5741,7 @@
           continue;
         }
         const k = e.life / 7.0;
-        e.m.material.opacity = 0.66 * k * k;              /* 천천히 옅어진다 */
+        e.m.material.opacity = 0.72 * k * k;              /* 천천히 옅어진다 */
       }
     }
 
