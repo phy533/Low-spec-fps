@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=258">
+<link rel="stylesheet" href="css/style.css?v=259">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -160,7 +160,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.5</span>
+      <span class="ver" id="verTag">ALPHA v1.8.6</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -319,7 +319,13 @@
           <button class="x" id="invClose" type="button">✕</button>
         </div>
       </header>
-      <div class="panel-blank" aria-hidden="true"></div>
+      <div class="inv-body">
+        <div class="inv-tabs" id="invTabs">
+          <button class="inv-tab on" data-invtab="gun" type="button">소총</button>
+          <button class="inv-tab" data-invtab="char" type="button">캐릭터</button>
+        </div>
+        <div class="inv-grid" id="invGrid"></div>
+      </div>
     </div>
   </section>
 
@@ -328,6 +334,14 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.6</div>
+          <ul>
+            <li>🎁 <b>크리스마스 상점</b>이 열렸습니다 — <b>산타 스킨</b>을 <b>60코인</b>에 살 수 있어요 (사진 · 이름 · 가격 카드, 사면 바로 입습니다)</li>
+            <li>🎒 <b>인벤토리</b>를 <b>소총</b> · <b>캐릭터</b> 탭으로 나누고, 보유한 것만 <b>사진 + 이름</b> 카드로 보여 줍니다 — 카드를 누르면 바로 장착</li>
+            <li>🎯 AWP 검은 리시버를 낮춰 총열과 높이 차를 줄였습니다 (레일·스코프·조준선도 같이 내려 조준은 그대로)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.5</div>
           <ul>
@@ -896,7 +910,7 @@
           <button class="x" id="shopClose" type="button">✕</button>
         </div>
       </header>
-      <div class="panel-blank" aria-hidden="true"></div>
+      <div class="shop-body" id="shopBody"></div>
     </div>
   </section>
 
@@ -1061,14 +1075,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=258"></script>
-<script src="js/map_anyang.js?v=258"></script>
-<script src="js/world.js?v=258"></script>
-<script src="js/soldier.js?v=258"></script>
-<script src="js/viewmodel.js?v=258"></script>
-<script src="js/net.js?v=258"></script>
-<script src="js/db.js?v=258"></script>
-<script src="js/game.js?v=258"></script>
+<script src="js/util.js?v=259"></script>
+<script src="js/map_anyang.js?v=259"></script>
+<script src="js/world.js?v=259"></script>
+<script src="js/soldier.js?v=259"></script>
+<script src="js/viewmodel.js?v=259"></script>
+<script src="js/net.js?v=259"></script>
+<script src="js/db.js?v=259"></script>
+<script src="js/game.js?v=259"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

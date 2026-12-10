@@ -184,7 +184,59 @@ input,select{font-family:inherit}
 .inv-tag.lock{color:var(--dim);background:rgba(255,255,255,.06);border:1px solid var(--line)}
 .inv-card .go{width:100%;height:34px;margin:0;font-size:11.5px;letter-spacing:.06em}
 .inv-panel .attend-foot .go{width:auto;min-width:196px;padding:0 14px;font-size:12px;letter-spacing:.02em}
-@media (max-width:520px){ .inv-grid{grid-template-columns:1fr} }
+
+/* ---- 🎒 인벤토리 v2 — 카테고리 탭 + 정사각 사진 카드 (사진 · 이름만) ---- */
+.inv-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.inv-tabs{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin:10px 0 12px}
+.inv-tab{font-family:var(--mono);font-size:clamp(11.5px,2.15vh,13.5px);font-weight:800;letter-spacing:.14em;
+  height:clamp(32px,9vh,42px);padding:0 clamp(18px,3.2vw,30px);border-radius:3px;
+  border:1px solid var(--line);background:rgba(10,13,18,.85);color:var(--dim);white-space:nowrap}
+.inv-tab:hover{border-color:var(--line2);color:#dfe8f1}
+.inv-tab:focus-visible{outline:none;border-color:var(--amber)}
+.inv-tab.on{color:#161200;background:var(--amber);border-color:var(--amber)}
+.inv-grid{flex:1 1 auto;min-height:0;overflow-y:auto;display:grid;align-content:start;
+  grid-template-columns:repeat(auto-fill, var(--card));gap:10px;padding:1px 2px 4px 1px}
+.inv-card{position:relative;width:var(--card);height:var(--card);padding:7px 6px 5px;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;
+  background:rgba(9,11,15,.85);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+.inv-card:hover{border-color:var(--line2);background:rgba(16,20,26,.92)}
+.inv-card.on{border-color:var(--amber);background:rgba(34,28,12,.75);box-shadow:0 0 0 1px rgba(255,194,71,.3)}
+.inv-shot{flex:1 1 auto;min-height:0;width:100%;object-fit:contain;display:block;pointer-events:none;
+  filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
+.inv-name{flex:0 0 auto;max-width:100%;font-size:clamp(10px,1.7vh,12px);font-weight:800;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6edf4}
+.inv-on-tag{position:absolute;top:4px;right:4px;font-family:var(--mono);font-size:8.5px;font-weight:800;letter-spacing:.06em;
+  padding:2px 5px;border-radius:2px;color:#161200;background:var(--amber)}
+.inv-empty{grid-column:1/-1;font-size:12px;color:var(--dim);padding:14px 2px}
+#invModal{--card:136px}
+@media (max-height:470px){ #invModal{--card:124px} .inv-tabs{margin:8px 0 10px} .inv-grid{gap:9px} }
+
+/* ---- 🎁 크리스마스 상점 ---- */
+.shop-body{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px 2px 4px}
+.shop-card{display:flex;gap:14px;padding:12px;max-width:640px;
+  background:rgba(9,11,15,.85);border:1px solid var(--line);border-radius:4px}
+.shop-card.on{border-color:var(--amber);background:rgba(34,28,12,.6);box-shadow:0 0 0 1px rgba(255,194,71,.22)}
+.shop-shot{flex:0 0 auto;width:clamp(84px,20vh,104px);height:clamp(84px,20vh,104px);border-radius:3px;overflow:hidden;
+  display:grid;place-items:center;border:1px solid rgba(255,255,255,.07);
+  background:radial-gradient(120% 120% at 50% 18%,rgba(194,38,44,.30),rgba(9,11,15,.35) 72%)}
+.shop-shot img{width:100%;height:100%;object-fit:contain;display:block}
+.shop-mid{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
+.shop-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.shop-name{font-size:clamp(13px,2.4vh,16px);letter-spacing:.05em}
+.shop-price{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-weight:800;
+  font-size:clamp(11px,1.9vh,13px);color:#e8f4ff;padding:3px 10px;border-radius:3px;
+  border:1px solid rgba(126,206,255,.38);background:rgba(9,20,30,.7)}
+.shop-price .coin-ico{width:14px;height:14px}
+.shop-price.short{color:#ffd0c8;border-color:rgba(255,120,100,.45);background:rgba(30,12,10,.7)}
+.shop-desc{margin:0;font-size:clamp(10.5px,1.8vh,12px);line-height:1.45;color:var(--dim)}
+.shop-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:2px}
+.shop-foot .go{width:auto;height:clamp(28px,7vh,34px);padding:0 16px;margin:0;font-size:clamp(10.5px,1.8vh,12px);letter-spacing:.06em}
+.shop-foot .go.ghost{background:transparent;border:1px solid var(--line);color:var(--dim)}
+.shop-foot .go.ghost:hover{border-color:var(--line2);color:#e6edf4}
+.shop-state{font-family:var(--mono);font-size:9.5px;font-weight:800;letter-spacing:.1em;
+  padding:3px 8px;border-radius:2px;color:#161200;background:var(--amber)}
+.shop-state.owned{color:#cfe6ff;background:rgba(95,200,255,.14);border:1px solid rgba(95,200,255,.35)}
+.shop-note{font-family:var(--mono);font-size:10px;color:var(--dim2)}
 .log-list{display:flex;flex-direction:column;gap:10px}
 .log-item{background:rgba(10,12,16,.8);border:1px solid var(--line);border-left:2px solid var(--amber);padding:10px 12px}
 .log-ver{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--amber);margin-bottom:5px}

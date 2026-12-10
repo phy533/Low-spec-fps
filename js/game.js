@@ -43,6 +43,9 @@
   };
   const gfxOf = (id) => GFX[id] || GFX.mid;
 
+  /* 🖼 인벤토리·상점 카드 사진(assets/*.png) 캐시 버스터 — index.html 의 ?v= 와 같이 올린다 */
+  const ASSET_V = 259;
+
   /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
   const COIN_SVG = '<svg class="coin-ico" viewBox="0 0 32 32" aria-hidden="true">' +
     '<circle cx="16" cy="16" r="14.6" fill="#eaf6ff"/>' +
@@ -198,7 +201,7 @@
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
         deaths: 0, wins: 0,
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
-        snowballUnlocked: false
+        snowballUnlocked: false, santaUnlocked: false
       };
       /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
@@ -372,7 +375,9 @@
         this.profile.lastClaimDate = '';
         this.profile.xmasSkinUnlocked = false;
         this.profile.snowballUnlocked = false;
+        this.profile.santaUnlocked = false;
         this.settings.skin = 'default';
+        this.settings.charSkin = 'default';
         this.settings.weapon = 'm4a1';
         this.weapon = 'm4a1';
         localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile));
@@ -574,9 +579,13 @@
     /* ============================================================
        🎬 캐릭터 스킨 (지금은 산타 한 벌) — 계정·개발 모드에서 고른다
        ============================================================ */
-    /* 지금 입고 있는 캐릭터 스킨 id */
+    /* 장비한 캐릭터 스킨 id · 이 캐릭터 스킨을 지금 쓸 수 있는지 (산타는 크리스마스 상점에서 사거나 개발자 모드) */
+    charSkinAllowed(id) {
+      if (id !== 'santa') return true;
+      return !!this.profile.santaUnlocked || !!this.devUnlocked;
+    }
     charSkinId() {
-      return this.settings.charSkin === 'santa' ? 'santa' : 'default';
+      return (this.settings.charSkin === 'santa' && this.charSkinAllowed('santa')) ? 'santa' : 'default';
     }
     /* 로비 3D 캐릭터에 지금 스킨을 입힌다 (친구들도 각자 스킨대로) */
     applyCharSkin() {
@@ -595,6 +604,12 @@
     /* 산타 복장 장착/해제 — 계정·개발 모드·__lsf 에서 호출한다 */
     equipCharSkin(id) {
       const want = id === 'santa' ? 'santa' : 'default';
+      /* 안 산 산타는 입을 수 없다 — 상점을 열어 준다 */
+      if (want === 'santa' && !this.charSkinAllowed('santa')) {
+        this.toast('🎅 산타 스킨은 크리스마스 상점에서 60코인에 살 수 있어요', 2400);
+        this.openShop();
+        return false;
+      }
       this.settings.charSkin = want;
       this.saveSettings();
       this.applyCharSkin();
@@ -610,7 +625,13 @@
       }
       this.audio.ui();
       this.toast(want === 'santa' ? '🎅 산타 복장을 입었습니다' : '기본 복장으로 돌아왔습니다', 1800);
+      this.refreshWardrobeUI();
       return true;
+    }
+    /* 인벤토리·상점 카드의 장착 표시를 바로 새로 고친다 */
+    refreshWardrobeUI() {
+      if ($('invGrid')) this.renderInventory();
+      if ($('shopBody')) this.renderShop();
     }
     applySkin() {
       const owned = !!this.profile.xmasSkinUnlocked;
@@ -643,6 +664,7 @@
        ============================================================ */
     openShop() {
       this.syncCoinChips();
+      this.renderShop();
       this.showScreen('shopModal');
       this.audio.ui();
     }
@@ -662,6 +684,112 @@
       const grid = $('invGrid');
       if (!grid) return;
       if ($('invAttendNote')) $('invAttendNote').textContent = '🎄 출석 ' + this.claimedDays() + ' / ' + ATTEND_MAX + '일';
+
+      /* ---- 카테고리 탭 (소총 · 캐릭터) — 보유한 것만 뜨다 ---- */
+      const tab = this._invTab === 'char' ? 'char' : 'gun';
+      const tabBox = $('invTabs');
+      if (tabBox) {
+        tabBox.querySelectorAll('[data-invtab]').forEach((b) => {
+          b.classList.toggle('on', b.getAttribute('data-invtab') === tab);
+        });
+      }
+      const cards = [];
+      if (tab === 'gun') {
+        const cur = this.weapon || 'm4a1';
+        cards.push({ kind: 'gun', id: 'm4a1', name: 'M4A1', img: 'assets/inv-m4a1.png', on: cur === 'm4a1' });
+        cards.push({ kind: 'gun', id: 'awp', name: 'AWP', img: 'assets/inv-awp.png', on: cur === 'awp' });
+        if (this.weaponAllowed('snowball')) {
+          cards.push({ kind: 'gun', id: 'snowball', name: '스노우볼 건', img: 'assets/inv-snowball.png', on: cur === 'snowball' });
+        }
+      } else {
+        const cur = this.charSkinId();
+        cards.push({ kind: 'char', id: 'default', name: '기본', img: 'assets/inv-default.png', on: cur !== 'santa' });
+        if (this.charSkinAllowed('santa')) {
+          cards.push({ kind: 'char', id: 'santa', name: '산타 스킨', img: 'assets/inv-santa.png', on: cur === 'santa' });
+        }
+      }
+      grid.innerHTML = '';
+      if (!cards.length) {
+        const p = document.createElement('p');
+        p.className = 'inv-empty';
+        p.textContent = tab === 'gun' ? '아직 보유한 소총이 없어요' : '아직 보유한 캐릭터가 없어요';
+        grid.appendChild(p);
+        return;
+      }
+      for (const c of cards) {
+        const d = document.createElement('div');
+        d.className = 'inv-card' + (c.on ? ' on' : '');
+        d.setAttribute('role', 'button');
+        d.setAttribute('tabindex', '0');
+        d.setAttribute(c.kind === 'gun' ? 'data-inv-gun' : 'data-inv-char', c.id);
+        d.innerHTML = '<img class="inv-shot" src="' + c.img + '?v=' + ASSET_V + '" alt="' + c.name + '" draggable="false">' +
+          '<span class="inv-name">' + c.name + '</span>' +
+          (c.on ? '<span class="inv-on-tag">장착 중</span>' : '');
+        grid.appendChild(d);
+      }
+    }
+    setInvTab(tab) {
+      this._invTab = tab === 'char' ? 'char' : 'gun';
+      this.renderInventory();
+      this.audio.ui();
+    }
+
+    /* ============================================================
+       🎁 크리스마스 상점 — 산타 스킨 60코인
+       ============================================================ */
+    santaPrice() { return 60; }
+    renderShop() {
+      this.syncCoinChips();
+      const body = $('shopBody');
+      if (!body) return;
+      const price = this.santaPrice();
+      const have = this.coins();
+      const owned = !!this.profile.santaUnlocked;
+      const on = this.charSkinId() === 'santa';
+      const short = have < price;
+      let foot;
+      if (on) {
+        foot = '<span class="shop-state">장착 중</span>' +
+          '<button class="go ghost" data-shop-unequip="santa" type="button">기본 복장으로</button>';
+      } else if (owned) {
+        foot = '<span class="shop-state owned">보유 중</span>' +
+          '<button class="go" data-shop-equip="santa" type="button">장착하기</button>';
+      } else {
+        foot = '<button class="go" data-shop-buy="santa" type="button">' + price + '코인에 사기</button>' +
+          (short ? '<span class="shop-note">' + (price - have) + '코인 더 모으면 살 수 있어요</span>' : '');
+      }
+      body.innerHTML =
+        '<div class="shop-card' + (on ? ' on' : '') + '">' +
+          '<div class="shop-shot"><img src="assets/inv-santa.png?v=' + ASSET_V + '" alt="산타 스킨" draggable="false"></div>' +
+          '<div class="shop-mid">' +
+            '<div class="shop-line"><b class="shop-name">산타 스킨</b>' +
+              '<span class="shop-price' + ((!owned && short) ? ' short' : '') + '">' + COIN_SVG + ' ' + price + '코인</span></div>' +
+            '<p class="shop-desc">빨간 코트에 흰 털 단, 금색 버클 벨트, 덥수루한 흰 수염과 방울 모자 — 크리스마스 한정 캐릭터 스킨</p>' +
+            '<div class="shop-foot">' + foot + '</div>' +
+          '</div>' +
+        '</div>';
+    }
+    /* 산타 스킨 구매 — 60코인 차감 + 해금 + 바로 장착 (로컬 저장 · 서버 owned_skins 동기화) */
+    buySantaSkin() {
+      const price = this.santaPrice();
+      if (this.profile.santaUnlocked) return this.equipCharSkin('santa');
+      const have = this.coins();
+      if (have < price) {
+        this.toast('코인이 조금 모자라요 · 산타 스킨은 ' + price + '코인, 지금 ' + have + '코인이에요', 2800);
+        this.audio.ui();
+        return false;
+      }
+      this.profile.coins = have - price;
+      this.profile.santaUnlocked = true;
+      this.settings.charSkin = 'santa';
+      this._equipLockUntil = Date.now() + 20000;
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
+      this.saveSettings();
+      this.applyCharSkin();
+      this.syncCoinChips();
+      this.refreshWardrobeUI();
+      this.toast('🎅 산타 스킨을 샀어요! 바로 입었어요', 2600);
+      return true;
     }
 
     /* (나중에 다시 쓸 카드 화면) 무기 · 스킨 카드 */
@@ -1045,6 +1173,7 @@
       const owned = ['default'];
       if (this.profile.xmasSkinUnlocked) owned.push('xmas');
       if (this.profile.snowballUnlocked) owned.push('snowball');
+      if (this.profile.santaUnlocked) owned.push('santa');
       if (owned.length > 1) {
         st.skins = owned;
         if (this.settings.skin === 'xmas' && this.profile.xmasSkinUnlocked) st.skin = 'xmas';
@@ -1076,6 +1205,7 @@
       const skins = Array.isArray(p.owned_skins) ? p.owned_skins : [];
       if (skins.indexOf('xmas') >= 0) this.profile.xmasSkinUnlocked = true;
       if (skins.indexOf('snowball') >= 0) this.profile.snowballUnlocked = true;
+      if (skins.indexOf('santa') >= 0) this.profile.santaUnlocked = true;
       /* 장착 값은 '방금 이 기기에서 고른 직후'에는 서버 값으로 덮지 않는다.
          (서버가 아직 옛 스킨을 돌려줘 장착이 취소되어 보이던 문제 해결) */
       const lockEquip = this._equipLockUntil && Date.now() < this._equipLockUntil;
@@ -1538,9 +1668,28 @@
       const invGrid = $('invGrid');
       if (invGrid) {
         invGrid.addEventListener('click', (e) => {
+          const g = e.target.closest('[data-inv-gun]');
+          if (g) { this.equipWeapon(g.getAttribute('data-inv-gun')); this.renderInventory(); return; }
+          const ch = e.target.closest('[data-inv-char]');
+          if (ch) { this.equipCharSkin(ch.getAttribute('data-inv-char')); this.renderInventory(); return; }
           const eq = e.target.closest('[data-inv-equip]');
           if (eq) { this.equipSkin(eq.getAttribute('data-inv-equip')); return; }
           if (e.target.closest('[data-inv-attend]')) this.openAttendance('invModal');
+        });
+      }
+      const invTabs = $('invTabs');
+      if (invTabs) {
+        invTabs.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-invtab]');
+          if (b) this.setInvTab(b.getAttribute('data-invtab'));
+        });
+      }
+      const shopBody = $('shopBody');
+      if (shopBody) {
+        shopBody.addEventListener('click', (e) => {
+          if (e.target.closest('[data-shop-buy]')) { this.buySantaSkin(); return; }
+          if (e.target.closest('[data-shop-equip]')) { this.equipCharSkin('santa'); this.renderShop(); return; }
+          if (e.target.closest('[data-shop-unequip]')) { this.equipCharSkin('default'); this.renderShop(); return; }
         });
       }
       const invWpnGrid = $('invWpnGrid');
@@ -7402,6 +7551,7 @@
           skin: game.settings.skin, vmSkin: game.vm.skin,
           weapon: game.weapon, settingsWeapon: game.settings.weapon, lobbyWeapon: game.lobbyWeapon(),
           xmasUnlocked: !!game.profile.xmasSkinUnlocked, snowballUnlocked: !!game.profile.snowballUnlocked,
+          santaUnlocked: !!game.profile.santaUnlocked, coins: game.coins(), charSkin: game.charSkinId(), invTab: game._invTab || 'gun',
           vmGun: game.vm.gun ? game.vm.gun.visible : null,
           vmSnow: game.vm.snowGun ? game.vm.snowGun.visible : null,
           vmDeco: game.vm.xmasDeco ? game.vm.xmasDeco.visible : null,
