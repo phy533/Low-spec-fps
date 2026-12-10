@@ -1,5 +1,5 @@
 /* ============================================================
-   저사양 FPS · 계정/우편함 클라이언트 (ALPHA v1.8.2)
+   저사양 FPS · 계정/우편함/공개방 클라이언트 (ALPHA v1.8.3)
    Supabase REST(RPC) 를 fetch 로만 부른다 — SDK 없음, 모바일에서 가볍게.
    여기 들어가는 키는 공개용 publishable(anon) 키뿐이야.
    ============================================================ */
@@ -27,7 +27,7 @@
   }
 
   /* RPC 한 번 호출. 네트워크/서버 오류는 모두 {ok:false,error} 로 돌려준다. */
-  function rpc(name, body) {
+  function rpc(name, body, extra) {
     var ctrl = null, timer = null;
     try { ctrl = new AbortController(); } catch (e) {}
     var opts = {
@@ -40,7 +40,12 @@
       },
       body: JSON.stringify(body || {})
     };
-    if (ctrl) { opts.signal = ctrl.signal; timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, TIMEOUT); }
+    /* 창을 닫거나 나가는 중에도 요청이 살아남게 (방 행 삭제용) */
+    if (extra && extra.keepalive) opts.keepalive = true;
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, (extra && extra.keepalive) ? 4000 : TIMEOUT);
+    }
     return fetch(URL_BASE + '/rest/v1/rpc/' + name, opts)
       .then(function (r) {
         return r.text().then(function (txt) {
@@ -125,6 +130,25 @@
         p_coins: Math.max(0, Math.floor(Number(coins) || 0)),
         p_skin: skin ? String(skin) : null
       });
+    },
+
+    /* ============================================================
+       🚪 공개 방 목록 — 방장이 10초마다 heartbeat, 35초 지나면 목록에서 빠짐
+       ============================================================ */
+    roomHeartbeat: function (code, mode, mapId, host, players, isPublic) {
+      return rpc('fps_room_heartbeat', {
+        p_code: String(code || ''), p_mode: String(mode || 'coop'), p_map: String(mapId || 'arena'),
+        p_host: String(host || '플레이어').slice(0, 12), p_players: Math.max(1, Math.min(8, Math.floor(Number(players) || 1))),
+        p_public: isPublic !== false
+      });
+    },
+
+    roomLeave: function (code, keepalive) {
+      return rpc('fps_room_leave', { p_code: String(code || '') }, keepalive ? { keepalive: true } : null);
+    },
+
+    roomsList: function (mode) {
+      return rpc('fps_rooms_list', { p_mode: mode ? String(mode) : null });
     }
   };
 

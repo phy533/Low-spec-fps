@@ -66,25 +66,25 @@
       this.hips = new THREE.Group();
       this.hips.position.y = 0.92;
       root.add(this.hips);
-      const pelvis = boxM(0.40, 0.24, 0.26, cloth);
+      const pelvis = boxM(0.36, 0.24, 0.24, cloth);
       pelvis.position.y = 0.02; this.hips.add(pelvis);
 
       /* torso */
       this.torso = new THREE.Group();
       this.torso.position.y = 0.12;
       this.hips.add(this.torso);
-      const chest = boxM(0.46, 0.52, 0.27, cloth);
+      const chest = boxM(0.38, 0.52, 0.22, cloth);
       chest.position.y = 0.26; this.torso.add(chest);
-      const v = boxM(0.50, 0.40, 0.33, vest);
+      const v = boxM(0.42, 0.40, 0.26, vest);
       v.position.y = 0.30; this.torso.add(v);
-      const pouch = boxM(0.34, 0.13, 0.10, U.flat(0x3a3a32));
-      pouch.position.set(0, 0.19, 0.20); this.torso.add(pouch);
-      const backPack = boxM(0.30, 0.30, 0.12, U.flat(0x3a3a32));
-      backPack.position.set(0, 0.30, -0.20); this.torso.add(backPack);
-      const shoulder = boxM(0.54, 0.12, 0.26, vest);
+      const pouch = boxM(0.28, 0.13, 0.09, U.flat(0x3a3a32));
+      pouch.position.set(0, 0.19, 0.16); this.torso.add(pouch);
+      const backPack = boxM(0.25, 0.28, 0.10, U.flat(0x3a3a32));
+      backPack.position.set(0, 0.30, -0.16); this.torso.add(backPack);
+      const shoulder = boxM(0.46, 0.11, 0.21, vest);
       shoulder.position.y = 0.50; this.torso.add(shoulder);
-      const armband = boxM(0.09, 0.10, 0.29, U.flat(T.accent));
-      armband.position.set(0.26, 0.44, 0); this.torso.add(armband);
+      const armband = boxM(0.08, 0.10, 0.23, U.flat(T.accent));
+      armband.position.set(0.215, 0.44, 0); this.torso.add(armband);
 
       /* head + helmet + visor + mask */
       this.head = new THREE.Group();
@@ -111,7 +111,7 @@
       /* arms */
       const mkArm = (sign) => {
         const up = new THREE.Group();
-        up.position.set(sign * 0.29, 0.44, 0);
+        up.position.set(sign * 0.24, 0.44, 0);
         this.torso.add(up);
         const upper = boxM(0.12, 0.30, 0.13, cloth);
         upper.position.y = -0.15; up.add(upper);

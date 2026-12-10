@@ -120,6 +120,12 @@
       this.lobbyMode = 'solo';      // 로비에서 고른 모드: solo · coop · dm · sandbox
       this.lobby = null;            // 3D 로비 씬 (처음 들어갈 때 만든다)
       this.netRole = null;
+      this.roomPublic = true;        // 방 만들 때 공개 방으로 올릴지 (기본 공개)
+      this._roomBeat = null;         // 방장 heartbeat 타이머
+      this._roomBeatN = 0;
+      this._roomsT = null;           // 열린 방 목록 자동 새로고침
+      this._roomsBusy = false;
+      this._attendAutoShown = false; // 로비 한 번 들어올 때 한 번만 자동 출석 팝업
       this.myId = 'H';
       this.players = new Map();     // id -> {name, hp, kills, deaths, dead}
       this.remoteState = {};        // host: last state packet per guest
@@ -437,18 +443,20 @@
       if (want === 'snowball' && !this.weaponAllowed('snowball')) {
         this.toast('❄️ 스노우볼 건은 7일 출석 보상으로 열려요!', 2600);
         this.openAttendance('invModal');
-        return;
+        return false;
       }
       if (this.mode === 'sb') {
         this.toast('눈싸움 모드에서는 모두 스노우볼 건을 씁니다', 2200);
         this.audio.ui();
-        return;
+        return false;
       }
       this.settings.weapon = want;
+      this._equipLockUntil = Date.now() + 20000;
       this.applyWeapon();
       this.saveSettings();
       this.audio.ui();
       this.toast(want === 'snowball' ? '❄️ 스노우볼 건을 들었습니다!' : 'M4A1 을 들었습니다', 1800);
+      return true;
     }
     applySkin() {
       const owned = !!this.profile.xmasSkinUnlocked;
@@ -500,6 +508,34 @@
       if (!grid) return;
       this.syncCoinChips();
       if ($('invAttendNote')) $('invAttendNote').textContent = '🎄 출석 ' + this.claimedDays() + ' / ' + ATTEND_MAX + '일';
+      this.renderInventoryEmpty();
+    }
+
+    /* 🎒 인벤토리 내용은 잠시 비워 둔다 — 장착한 무기·스킨 값은 그대로 인게임/로비에 적용된다 */
+    renderInventoryEmpty() {
+      const body = $('invBody');
+      if (!body) return;
+      let e = $('invEmpty');
+      if (!e) {
+        e = document.createElement('div');
+        e.id = 'invEmpty';
+        e.className = 'inv-empty';
+        e.innerHTML = '<i>🎒</i><b>인벤토리를 준비하고 있어요.</b>' +
+          '<span>무기·스킨을 골라 장착하는 칸을 다듬는 중입니다. 지금 장착한 무기와 스킨은 그대로 게임과 로비에 적용돼요.</span>';
+        body.insertBefore(e, body.firstChild);
+      }
+      const wpn = $('invWpnGrid'), sk = $('invGrid');
+      if (wpn) wpn.classList.add('hidden');
+      if (sk) sk.classList.add('hidden');
+      body.querySelectorAll('.inv-sec').forEach((s) => s.classList.add('hidden'));
+    }
+
+    /* (나중에 다시 쓸 카드 화면) 무기 · 스킨 카드 */
+    renderInventoryCards() {
+      const grid = $('invGrid');
+      if (!grid) return;
+      this.syncCoinChips();
+      if ($('invAttendNote')) $('invAttendNote').textContent = '🎄 출석 ' + this.claimedDays() + ' / ' + ATTEND_MAX + '일';
 
       /* ---- 무기 (M4A1 · 스노우볼 건) ---- */
       const wgrid = $('invWpnGrid');
@@ -532,8 +568,7 @@
           else if (on) foot = '<span class="inv-tag">장착 중</span>';
           else foot = '<button class="go" data-inv-weapon="' + c.id + '" type="button">장착하기</button>';
           d.innerHTML = '<span class="inv-ic">' + c.icon + '</span>' +
-            '<span class="inv-name">' + c.name + '</span>' +
-            '<span class="inv-desc">' + c.desc + '</span>' + foot;
+            '<span class="inv-name">' + c.name + '</span>' + foot;
           wgrid.appendChild(d);
         }
       }
@@ -566,22 +601,25 @@
         else if (on) foot = '<span class="inv-tag">장착 중</span>';
         else foot = '<button class="go" data-inv-equip="' + c.id + '" type="button">장착하기</button>';
         d.innerHTML = '<span class="inv-ic">' + c.icon + '</span>' +
-          '<span class="inv-name">' + c.name + '</span>' +
-          '<span class="inv-desc">' + c.desc + '</span>' + foot;
+          '<span class="inv-name">' + c.name + '</span>' + foot;
         grid.appendChild(d);
       }
     }
     equipSkin(id) {
-      if (id === 'xmas' && !this.skinAllowed('xmas')) {
+      const want = id === 'xmas' ? 'xmas' : 'default';
+      if (want === 'xmas' && !this.skinAllowed('xmas')) {
         this.toast('🎄 14일 출석 보상으로 해금돼요!', 2400);
         this.openAttendance('invModal');
-        return;
+        return false;
       }
-      this.settings.skin = id === 'xmas' ? 'xmas' : 'default';
+      this.settings.skin = want;
+      /* 방금 고른 스킨을 서버의 예전 값이 되돌리지 않게 잠가 둔다 */
+      this._equipLockUntil = Date.now() + 20000;
       this.applySkin();
       this.saveSettings();
       this.audio.ui();
       this.toast(this.settings.skin === 'xmas' ? '🎄 크리스마스 스킨 장착!' : '기본 M4A1 스킨 장착', 1800);
+      return true;
     }
 
     /* ============================================================
@@ -901,13 +939,23 @@
       const skins = Array.isArray(p.owned_skins) ? p.owned_skins : [];
       if (skins.indexOf('xmas') >= 0) this.profile.xmasSkinUnlocked = true;
       if (skins.indexOf('snowball') >= 0) this.profile.snowballUnlocked = true;
-      if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked) this.settings.weapon = 'snowball';
-      if (p.equipped_weapon === 'm4a1') this.settings.weapon = 'm4a1';
+      /* 장착 값은 '방금 이 기기에서 고른 직후'에는 서버 값으로 덮지 않는다.
+         (서버가 아직 옛 스킨을 돌려줘 장착이 취소되어 보이던 문제 해결) */
+      const lockEquip = this._equipLockUntil && Date.now() < this._equipLockUntil;
+      if (!lockEquip) {
+        if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked) this.settings.weapon = 'snowball';
+        else if (p.equipped_weapon === 'm4a1') this.settings.weapon = 'm4a1';
+        /* 진짜로 보유한 스킨만 서버 값을 따른다 (개발자 모드·기기 전용 스킨은 그대로) */
+        if (p.equipped_skin && this.profile.xmasSkinUnlocked) {
+          this.settings.skin = p.equipped_skin === 'xmas' ? 'xmas' : 'default';
+        } else if (p.equipped_skin === 'xmas' && !this.profile.xmasSkinUnlocked) {
+          this.settings.skin = 'default';
+        }
+      }
       if (p.display_name && String(p.display_name).trim()) {
         this.settings.name = String(p.display_name).slice(0, 12);
         this.P.name = this.settings.name;
       }
-      if (p.equipped_skin) this.settings.skin = p.equipped_skin === 'xmas' ? 'xmas' : 'default';
       this.saveSettings(true);
       this.applySkin();
       this.applyWeapon();
@@ -1661,6 +1709,25 @@
         e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 4);
       });
       $('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.joinRoom(); });
+
+      /* 🚪 방 공개/비공개 토글 · 열린 방 새로고침 · [입장] 바로 참가 */
+      this.syncRoomVisUI();
+      document.querySelectorAll('#roomVisBtns .lb-vis-btn').forEach((b) => {
+        b.addEventListener('click', () => this.setRoomPublic(b.getAttribute('data-vis') === 'public'));
+      });
+      go('openRoomsRefresh', () => { this.audio.ui(); this.refreshOpenRooms(); });
+      const orList = $('openRoomsList');
+      if (orList) {
+        orList.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-join-code]');
+          if (!btn || btn.disabled) return;
+          this.enterFullscreen();
+          this.joinRoomCode(btn.getAttribute('data-join-code'), btn.getAttribute('data-join-mode'));
+        });
+      }
+      /* 창 닫기 / 백그라운드로 갈 때 공개 방 목록에서 내 방 행 삭제 */
+      window.addEventListener('pagehide', () => this.flushRoomRow());
+      window.addEventListener('beforeunload', () => this.flushRoomRow());
     }
 
     openSettings(back) {
@@ -2105,6 +2172,7 @@
        🏕️ 3D 로비 — 내 캐릭터가 장착한 총을 들고 서 있는 대기 공간
        ============================================================ */
     enterLobby() {
+      this._attendAutoShown = false;
       this.buildLobbyScene();
       this.state = 'lobby';
       this.showScreen('lobbyScreen');
@@ -2120,6 +2188,25 @@
       this.refreshLobbySkin();
       if (this.cloud && this.cloud.on) this.refreshMail(true);
       if (U.isTouch() && window.innerHeight > window.innerWidth * 1.15 && $('rotate')) $('rotate').classList.add('on');
+      this.maybeAutoAttendance();
+    }
+
+    /* 🎄 로비에 들어오면 오늘 출석을 아직 안 받았을 때 출석 팝업을 저절로 띄운다.
+       · 로비에 들어올 때마다 한 번 · 오늘 출석을 받으면 다시 뜨지 않는다
+       · ✕ 로 닫으면 로비에 머무는 동안 다시 열지 않는다 */
+    maybeAutoAttendance() {
+      if (this._attendAutoShown) return;
+      if (!this.isLoggedIn() || !this.canClaimToday()) return;
+      this._attendAutoShown = true;
+      clearTimeout(this._attendAutoT);
+      this._attendAutoT = setTimeout(() => {
+        if (this.state !== 'lobby' || !this.canClaimToday()) return;
+        const open = document.querySelector('.screen.on');
+        if (open && open.id !== 'lobbyScreen') return;
+        const pm = $('playModal');
+        if (pm && pm.classList.contains('on')) return;
+        this.openAttendance('lobbyScreen');
+      }, 420);
     }
 
     /* 메인(타이틀)으로 — 방에 있었다면 먼저 나간다 */
@@ -2601,6 +2688,7 @@
       this.updateLobbyList();
       this.broadcastLobby();
       this.startHash(code);
+      this.startRoomHeartbeat();
       this.audio.ui();
       this.toast('방이 만들어졌어요 · 코드 ' + code, 2600);
     }
@@ -2675,6 +2763,10 @@
       }
       this.syncLobbyPlayers();
       this.syncLobbyStartButton();
+      /* 인원이 바뀌면 공개 방 목록의 n/8 도 바로 갱신 */
+      if (this.netRole === 'host' && this.roomPublic && this.roomCodeNow() && (this.players.size || 1) !== this._roomBeatN) {
+        this.sendRoomHeartbeat();
+      }
     }
 
     copyLink() {
@@ -2700,6 +2792,158 @@
       } else this.copyLink();
     }
 
+    /* ============================================================
+       🚪 공개 방 — 방장 heartbeat / 열린 방 목록 / 바로 입장
+       ============================================================ */
+    roomCodeNow() { return (this.net && this.net.code) || ''; }
+
+    setRoomPublic(v) {
+      this.roomPublic = v !== false;
+      this.syncRoomVisUI();
+      if (this.netRole === 'host' && this.roomCodeNow()) {
+        if (this.roomPublic) this.sendRoomHeartbeat();
+        else this.removeRoomRow(this.roomCodeNow());
+      }
+      this.audio.ui();
+    }
+
+    syncRoomVisUI() {
+      document.querySelectorAll('#roomVisBtns .lb-vis-btn').forEach((b) => {
+        const isPublic = b.getAttribute('data-vis') === 'public';
+        b.classList.toggle('on', isPublic === !!this.roomPublic);
+        b.setAttribute('aria-pressed', (isPublic === !!this.roomPublic) ? 'true' : 'false');
+      });
+    }
+
+    /* 방장: 10초마다 방 행 갱신 → 35초 넘게 갱신이 없으면 목록에서 빠진다 */
+    startRoomHeartbeat() {
+      this.stopRoomHeartbeat();
+      if (this.netRole !== 'host') return;
+      if (!this.roomPublic) { this.removeRoomRow(this.roomCodeNow()); return; }
+      this.sendRoomHeartbeat();
+      this._roomBeat = setInterval(() => this.sendRoomHeartbeat(), 10000);
+    }
+
+    stopRoomHeartbeat() {
+      if (this._roomBeat) { clearInterval(this._roomBeat); this._roomBeat = null; }
+    }
+
+    sendRoomHeartbeat() {
+      if (this.netRole !== 'host' || !this.netRole) return;
+      const code = this.roomCodeNow();
+      if (!code) return;
+      if (!this.roomPublic) return;
+      if (!window.LSF || !LSF.DB || !LSF.DB.roomHeartbeat) return;
+      this._roomBeatN = this.players.size || 1;
+      LSF.DB.roomHeartbeat(code, this.mode, this.mapId, this.P.name, this.players.size || 1, true)
+        .then((res) => { if (res && res.ok === false) this.stopRoomHeartbeat(); })
+        .catch(() => {});
+    }
+
+    removeRoomRow(code) {
+      if (!code) return;
+      if (!window.LSF || !LSF.DB || !LSF.DB.roomLeave) return;
+      try { LSF.DB.roomLeave(code, true); } catch (e) {}
+    }
+
+    /* 창을 닫거나 다른 페이지로 나가도 목록에 유령 방이 안 남게 */
+    flushRoomRow() {
+      if (this.netRole !== 'host') return;
+      if (!this.roomPublic) return;
+      this.removeRoomRow(this.roomCodeNow());
+    }
+
+    /* 열린 방 목록 불러오기 (협동 · 데스매치 · 눈싸움) */
+    refreshOpenRooms() {
+      const box = $('openRooms');
+      if (!box) return;
+      const mp = (this.lobbyMode === 'coop' || this.lobbyMode === 'dm' || this.lobbyMode === 'sb');
+      box.classList.toggle('hidden', !mp);
+      if (!mp) return;
+      if (this._roomsBusy) return;
+      if (!this.isLoggedIn()) { this.renderOpenRooms([], '로그인하면 열린 방 목록을 볼 수 있어요'); return; }
+      if (!window.LSF || !LSF.DB || !LSF.DB.roomsList) return;
+      this._roomsBusy = true;
+      const note = $('openRoomsNote');
+      if (note) note.textContent = '열린 방을 불러오는 중…';
+      LSF.DB.roomsList(this.lobbyMode).then((res) => {
+        this._roomsBusy = false;
+        if (!res || res.ok === false) { this.renderOpenRooms([], (res && res.error) || '목록을 불러오지 못했어요'); return; }
+        this.renderOpenRooms(res.rooms || [], '');
+      }).catch(() => {
+        this._roomsBusy = false;
+        this.renderOpenRooms([], '목록을 불러오지 못했어요 · 잠시 뒤 다시 시도해 주세요');
+      });
+    }
+
+    renderOpenRooms(rooms, noteTxt) {
+      const list = $('openRoomsList');
+      if (!list) return;
+      const cnt = $('openRoomsCount');
+      const mine = this.roomCodeNow();
+      const shown = (rooms || []).filter((r) => r && r.code && r.code !== mine);
+      if (cnt) cnt.textContent = String(shown.length);
+      list.innerHTML = '';
+      if (!shown.length) {
+        list.innerHTML = '<div class="or-empty">지금 열려 있는 공개 방이 없어요.<br>방을 만들면 친구가 여기서 바로 들어올 수 있어요.</div>';
+      } else {
+        for (const r of shown) {
+          const el = document.createElement('div');
+          el.className = 'or-item';
+          const badge = r.mode === 'dm' ? '데스매치' : (r.mode === 'sb' ? '눈싸움' : '협동');
+          const bcls = r.mode === 'dm' ? 'dm' : (r.mode === 'sb' ? 'sb' : '');
+          let mapName = r.map_id || 'arena';
+          try { if (window.LSF && LSF.World && LSF.World.labelOf) mapName = LSF.World.labelOf(r.map_id); } catch (e) {}
+          const canJoin = this.netRole !== 'host';
+          el.innerHTML = '<span class="or-badge ' + bcls + '">' + badge + '</span>' +
+            '<span class="or-body"><b class="or-host">' + escapeHtml(r.host || '플레이어') + '</b>' +
+            '<small class="or-meta">' + escapeHtml(mapName) + ' · 코드 ' + escapeHtml(r.code) + '</small></span>' +
+            '<span class="or-players">' + (Math.max(1, Math.min(8, Number(r.players) || 1))) + '/8</span>' +
+            '<button class="or-join" type="button" data-join-code="' + escapeHtml(r.code) + '" data-join-mode="' + escapeHtml(r.mode || 'coop') + '"' +
+            (canJoin ? '' : ' disabled') + '>입장</button>';
+          list.appendChild(el);
+        }
+      }
+      const note = $('openRoomsNote');
+      if (note) note.textContent = noteTxt || '10초마다 자동으로 새로 불러와요 · 공개 방만 보여요';
+    }
+
+    /* 열린 방 [입장] — 코드 입력 없이 바로 참가 */
+    joinRoomCode(code, mode) {
+      if (!this.isLoggedIn()) { this.requireLogin(() => this.joinRoomCode(code, mode)); return; }
+      if (this.netRole === 'host') { this.toast('방장은 다른 방에 들어갈 수 없어요 · 먼저 방에서 나와 주세요', 2600); return; }
+      const c = String(code || '').replace(/[^0-9]/g, '').slice(0, 4);
+      if (!/^\d{4}$/.test(c)) { this.toast('방 코드가 올바르지 않아요'); return; }
+      if (this.netRole === 'client') this.leaveRoom(true);
+      if (mode === 'coop' || mode === 'dm' || mode === 'sb') {
+        this.lobbyMode = mode;
+        this.mode = mode;
+        this.syncLobbyModeUI();
+        this.syncLobbyRoom();
+      }
+      this.audio.init(); this.audio.ui();
+      this.setNicknameFromInputs();
+      this.netRole = 'client';
+      this.mode = (this.lobbyMode === 'dm' || this.lobbyMode === 'sb') ? this.lobbyMode : 'coop';
+      if ($('joinCode')) $('joinCode').value = c;
+      const st = $('mpStatus');
+      if (st) { st.classList.remove('err'); st.textContent = '방 ' + c + '에 접속하는 중…'; }
+      this.net.join(c);
+    }
+
+    ensureRoomsPolling() {
+      if (this._roomsT) return;
+      this._roomsT = setInterval(() => {
+        const pm = $('playModal');
+        if (!pm || !pm.classList.contains('on') || this._playStep !== 2) { this.stopRoomsPolling(); return; }
+        this.refreshOpenRooms();
+      }, 12000);
+    }
+
+    stopRoomsPolling() {
+      if (this._roomsT) { clearInterval(this._roomsT); this._roomsT = null; }
+    }
+
     hostStart() {
       if (this.netRole !== 'host') return;
       this.audio.ui();
@@ -2710,6 +2954,9 @@
 
     leaveRoom(silent) {
       const was = this.netRole;
+      const code = this.roomCodeNow();
+      this.stopRoomHeartbeat();
+      if (was === 'host' && code) this.removeRoomRow(code);
       this.net.close();
       this.netRole = null;
       this.players.clear();
@@ -2723,6 +2970,7 @@
       this.updateLobbyList();
       this.syncLobbyStartButton();
       if (!silent && was) this.toast('방에서 나왔어요', 1600);
+      this.refreshOpenRooms(true);
     }
 
     onPeerOpen(id) {
@@ -2786,6 +3034,7 @@
       } else {
         m.classList.remove('on');
         m.setAttribute('aria-hidden', 'true');
+        this.stopRoomsPolling();
       }
       const b = $('lbPlayBtn');
       if (b) b.classList.toggle('on', want);
@@ -2812,6 +3061,14 @@
         this.renderMapCards();
         this.syncMapUI();
         this.syncLobbyStartButton();
+        this.syncRoomVisUI();
+        const mp = (this.lobbyMode === 'coop' || this.lobbyMode === 'dm' || this.lobbyMode === 'sb');
+        if (mp) { this.refreshOpenRooms(); this.ensureRoomsPolling(); }
+        else {
+          const box = $('openRooms');
+          if (box) box.classList.add('hidden');
+          this.stopRoomsPolling();
+        }
       }
       return step;
     }
@@ -6173,6 +6430,21 @@
         return game.weapon;
       },
       unlockSnowball: () => { game.profile.snowballUnlocked = true; game.settings.weapon = 'snowball'; game.applyWeapon(); return game.weapon; },
+      /* 🎨 스킨·무기 장착 확인용 */
+      equipSkin: (id) => { const ok = game.equipSkin(id); return Object.assign({ ok }, window.__lsf.skinInfo()); },
+      equipWeapon: (id) => { const ok = game.equipWeapon(id); return Object.assign({ ok }, window.__lsf.skinInfo()); },
+      skinInfo: () => {
+        const L = game.lobby;
+        return {
+          skin: game.settings.skin, vmSkin: game.vm.skin,
+          weapon: game.weapon, settingsWeapon: game.settings.weapon, lobbyWeapon: game.lobbyWeapon(),
+          xmasUnlocked: !!game.profile.xmasSkinUnlocked, snowballUnlocked: !!game.profile.snowballUnlocked,
+          vmGun: game.vm.gun ? game.vm.gun.visible : null,
+          vmSnow: game.vm.snowGun ? game.vm.snowGun.visible : null,
+          vmDeco: game.vm.xmasDeco ? game.vm.xmasDeco.visible : null,
+          lobby: (L && L.gunDefault) ? { d: L.gunDefault.visible, x: L.gunXmas.visible, s: L.gunSnow ? L.gunSnow.visible : null } : null
+        };
+      },
       login: (on) => { game.isLoggedIn = () => !!on; },
       setLobbyMode: (m) => { game.setLobbyMode(m); return { lobby: game.lobbyMode, mode: game.mode, weapon: game.weapon }; },
       nuke: () => game.devNuke(),
