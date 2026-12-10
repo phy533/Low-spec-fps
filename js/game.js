@@ -1619,6 +1619,7 @@
       const playModalEl = $('playModal');
       if (playModalEl) playModalEl.addEventListener('click', (e) => { if (e.target === playModalEl) this.setPlayPanel(false); });
       go('lbInvBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openInventory(); });
+      go('lbSettingsBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openSettings('lobbyScreen'); });
       go('lbXmasShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openShop(); });
       go('lbShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openGoldShop(); });
       document.addEventListener('pointerdown', (e) => {
