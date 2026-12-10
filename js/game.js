@@ -1461,18 +1461,14 @@
         if (e.target && e.target.id === 'menuFsBtn') return;
         this.enterFullscreen();
       }, { passive: true });
-      /* 🧼 로비 클린 — 한 번 톡 누르면 버튼이 다시 나오고, 다시 두 번 톡톡 두드리면 깔끔 모드 */
+      /* 🎮 하단 [플레이] — 모드·맵·방 만들기 패널을 열고 닫는다 */
       const lscreen = $('lobbyScreen');
-      if (lscreen) {
-        let lastTap = 0;
-        lscreen.addEventListener('click', (e) => {
-          if (e.target && e.target.closest && e.target.closest('button')) return;
-          const now = performance.now();
-          if (lscreen.classList.contains('lobby-clean')) { this.lobbyClean(false); lastTap = now; return; }
-          if (now - lastTap < 400) { lastTap = 0; this.lobbyClean(true); }
-          else lastTap = now;
-        });
-      }
+      go('lbPlayBtn', () => {
+        this.enterFullscreen();
+        this.setPlayPanel(!(lscreen && lscreen.classList.contains('play-open')));
+      });
+      go('lobbySideClose', () => this.setPlayPanel(false));
+      go('lbInvBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openInventory(); });
       document.addEventListener('pointerdown', (e) => {
         if (e.target && (e.target.id === 'menuFsBtn' || e.target.tagName === 'INPUT')) return;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) this.enterFullscreen();
@@ -2098,6 +2094,7 @@
       this.buildLobbyScene();
       this.state = 'lobby';
       this.showScreen('lobbyScreen');
+      this.setPlayPanel(false, true);
       this.resize();
       this.syncLobbyModeUI();
       this.renderMapCards();
@@ -2196,35 +2193,37 @@
     }
 
     /* ---------- 로비 3D 씬 ---------- */
+    /* ☀️ 밝은 설경 — 검은 하늘 대신 새하얀 겨울 낮 하늘·눈빛 (밝은 배경에서도 캐릭터·UI가 또렷하게) */
     buildLobbyScene() {
       if (this.lobby) return this.lobby;
+      const SKY = 0xeef4fb;
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0a1219);
-      scene.fog = new THREE.Fog(0x0a1219, 18, 56);
+      scene.background = new THREE.Color(SKY);
+      scene.fog = new THREE.Fog(SKY, 24, 74);
       const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 140);
 
-      scene.add(new THREE.HemisphereLight(0xc2ddf5, 0x0e141b, 1.25));
-      const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xdce8f5, 1.85));
+      const key = new THREE.DirectionalLight(0xfffaf0, 2.0);
       key.position.set(-4.2, 8.5, 5.5); scene.add(key);
-      const rim = new THREE.DirectionalLight(0x7cc9ff, 2.4);
+      const rim = new THREE.DirectionalLight(0x9fd4ff, 1.5);
       rim.position.set(4.5, 3.2, -6.5); scene.add(rim);
-      const warm = new THREE.PointLight(0xffb571, 1.5, 22, 2);
+      const warm = new THREE.PointLight(0xffc98f, 0.75, 22, 2);
       warm.position.set(0.4, 2.6, 4.2); scene.add(warm);
 
       const root = new THREE.Group();
       scene.add(root);
 
-      /* 눈밭 바닥 — 어둑한 눈빛이라야 캐릭터·UI가 뜬다 */
+      /* 눈밭 바닥 — 밝은 설경이라야 하늘과 이어진다 */
       const snowTex = U.tex.snow().clone();
       snowTex.needsUpdate = true; snowTex.repeat.set(9, 9);
-      const snowMat = new THREE.MeshLambertMaterial({ map: snowTex, color: 0x93a9bd });
+      const snowMat = new THREE.MeshLambertMaterial({ map: snowTex, color: 0xe2edf7 });
       const ground = new THREE.Mesh(new THREE.CircleGeometry(34, 48), snowMat);
       ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; root.add(ground);
 
-      /* 전술 격자 */
-      const grid = new THREE.GridHelper(44, 44, 0x3a637e, 0x1b2b38);
+      /* 전술 격자 — 밝은 눈 위에서도 읽히는 연한 청회색 */
+      const grid = new THREE.GridHelper(44, 44, 0x7f9fbb, 0xa8c0d6);
       grid.position.y = 0.004;
-      if (grid.material) { grid.material.transparent = true; grid.material.opacity = 0.32; }
+      if (grid.material) { grid.material.transparent = true; grid.material.opacity = 0.34; }
       root.add(grid);
 
       /* 원형 플랫폼 */
@@ -2232,7 +2231,7 @@
       plate.position.y = 0.15; root.add(plate);
       const deckTex = U.tex.snow().clone();
       deckTex.needsUpdate = true; deckTex.repeat.set(4, 4);
-      const deck = new THREE.Mesh(new THREE.CircleGeometry(2.98, 40), new THREE.MeshLambertMaterial({ map: deckTex, color: 0xb3c6d6 }));
+      const deck = new THREE.Mesh(new THREE.CircleGeometry(2.98, 40), new THREE.MeshLambertMaterial({ map: deckTex, color: 0xe8f1fa }));
       deck.rotation.x = -Math.PI / 2; deck.position.y = 0.306; root.add(deck);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(3.02, 0.028, 8, 64),
         new THREE.MeshBasicMaterial({ color: 0xffb733, transparent: true, opacity: 0.8 }));
@@ -2320,7 +2319,7 @@
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       const snow = new THREE.Points(geo, new THREE.PointsMaterial({
-        color: 0xdcecfb, size: 0.06, transparent: true, opacity: 0.85, depthWrite: false
+        color: 0xffffff, size: 0.065, transparent: true, opacity: 0.95, depthWrite: false
       }));
       root.add(snow);
       this.lobby.snow = snow;
@@ -2333,7 +2332,8 @@
       sol.group.position.set(0, 0.31, 0);
       sol.group.rotation.y = 0.42;   /* 3/4 옆모습이라야 손에 큰 총이 읽힌다 */
       sol.setAim(true);
-      sol.setName(this.settings.name || '플레이어', '#7dd3fc');
+      /* ☀️ 밝은 하늘 위에서도 읽히게 — 진한 남색 글씨 + 흰 테두리 */
+      sol.setName(this.settings.name || '플레이어', '#12324a', 'rgba(255,255,255,.95)');
       sol.tag.scale.set(0.9, 0.225, 1);
       sol.tag.position.set(0, 1.96, 0);
       sol.setHP(100);
@@ -2458,7 +2458,7 @@
       L.gunDefault.visible = !sb && !xmas;
       L.gunXmas.visible = xmas;
       if (L.gunSnow) L.gunSnow.visible = sb;
-      if (L.self) L.self.setName(this.settings.name || '플레이어', '#7dd3fc');
+      if (L.self) L.self.setName(this.settings.name || '플레이어', '#12324a', 'rgba(255,255,255,.95)');
     }
 
     /* 로비에서 캐릭터가 들 무기 — 눈싸움 모드면 무조건 스노우볼 건 */
@@ -2757,13 +2757,16 @@
        개발 치트 — 샌드박스 안에서만. 일반 게임엔 절대 새어 나가지 않는다
        ============================================================ */
     devOn(key) { return this.mode === 'sandbox' && !!this.devOpts[key]; }
-    /* 🧼 로비 클린 모드 — 버튼·패널을 숨겨 3D 캐릭터만 보이게 (on 없으면 토글) */
-    lobbyClean(on) {
+    /* 🎮 로비 플레이 패널 — [플레이] 버튼으로 모드·맵·방 패널을 열고 닫는다 (on 없으면 토글) */
+    setPlayPanel(on, silent) {
       const ls = $('lobbyScreen');
       if (!ls) return false;
-      const want = (on === undefined) ? !ls.classList.contains('lobby-clean') : !!on;
-      ls.classList.toggle('lobby-clean', want);
-      try { this.audio.ui(); } catch (e) {}
+      const want = (on === undefined) ? !ls.classList.contains('play-open') : !!on;
+      ls.classList.toggle('play-open', want);
+      const b = $('lbPlayBtn');
+      if (b) b.classList.toggle('on', want);
+      if (b) b.setAttribute('aria-expanded', want ? 'true' : 'false');
+      if (!silent) { try { this.audio.ui(); } catch (e) {} }
       return want;
     }
     resetDevOpts() {
@@ -6112,7 +6115,8 @@
       login: (on) => { game.isLoggedIn = () => !!on; },
       setLobbyMode: (m) => { game.setLobbyMode(m); return { lobby: game.lobbyMode, mode: game.mode, weapon: game.weapon }; },
       nuke: () => game.devNuke(),
-      lobbyClean: (on) => game.lobbyClean(on),
+      lobbyClean: (on) => game.setPlayPanel(on),
+      playPanel: (on) => game.setPlayPanel(on),
       route: (id) => {
         const e = game.enemies.get(id);
         return e ? { y: +e.pos.y.toFixed(2), stair: !!e.navStair, topY: e.navStair ? +e.navStair.topY.toFixed(2) : null, stuck: +(e.stuckT || 0).toFixed(2) } : null;

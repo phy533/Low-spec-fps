@@ -19,13 +19,13 @@
     return new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
   }
 
-  function nameSprite(text, color) {
+  function nameSprite(text, color, outline) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 128;
     const g = c.getContext('2d');
     g.font = 'bold 62px ui-monospace, Menlo, Consolas, monospace';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 10; g.strokeStyle = 'rgba(0,0,0,.85)';
+    g.lineWidth = 10; g.strokeStyle = outline || 'rgba(0,0,0,.85)';
     g.strokeText(text, 256, 64);
     g.fillStyle = color || '#e8edf3';
     g.fillText(text, 256, 64);
@@ -271,9 +271,9 @@
       if (this.snowRifle) this.snowRifle.visible = sb;
     }
 
-    setName(n, color) {
+    setName(n, color, outline) {
       this.tag.material.map.dispose();
-      const s = nameSprite(n, color || '#e8edf3');
+      const s = nameSprite(n, color || '#e8edf3', outline);
       this.tag.material.map = s.material.map;
       this.tag.material.needsUpdate = true;
       this.tag.visible = true;
