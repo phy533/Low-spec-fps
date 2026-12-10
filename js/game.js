@@ -44,7 +44,7 @@
   const gfxOf = (id) => GFX[id] || GFX.mid;
 
   /* 🖼 인벤토리·상점 카드 사진(assets/*.png) 캐시 버스터 — index.html 의 ?v= 와 같이 올린다 */
-  const ASSET_V = 259;
+  const ASSET_V = 260;
 
   /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
   const COIN_SVG = '<svg class="coin-ico" viewBox="0 0 32 32" aria-hidden="true">' +
@@ -127,6 +127,11 @@
       this.camera.rotation.order = 'YXZ';
       this.scene.add(this.camera);
       this.vm = new LSF.ViewModel();
+      /* 🎯 에땁 장전할 때 노리쇠를 당기면 '철컥' 소리 + (탄이 남아 있었으면) 약실 탄피 한 발 배출 */
+      this.vm.onAwpBoltPull = (withShell) => {
+        try { this.audio.awpBolt(); } catch (e) {}
+        if (withShell) { try { this.ejectShell('sniper'); } catch (e) {} }
+      };
       this.audio = new U.Audio();
 
       this.ray = new THREE.Raycaster();
@@ -764,7 +769,7 @@
           '<div class="shop-mid">' +
             '<div class="shop-line"><b class="shop-name">산타 스킨</b>' +
               '<span class="shop-price' + ((!owned && short) ? ' short' : '') + '">' + COIN_SVG + ' ' + price + '코인</span></div>' +
-            '<p class="shop-desc">빨간 코트에 흰 털 단, 금색 버클 벨트, 덥수루한 흰 수염과 방울 모자 — 크리스마스 한정 캐릭터 스킨</p>' +
+            '<p class="shop-desc">빨간 코트에 흰 털 단, 금색 버클 벨트, 덥수룩한 흰 수염과 방울 모자 — 크리스마스 한정 캐릭터 스킨</p>' +
             '<div class="shop-foot">' + foot + '</div>' +
           '</div>' +
         '</div>';
