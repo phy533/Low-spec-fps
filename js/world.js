@@ -42,10 +42,12 @@
       this.barrels = [];                     // 🛢️ 폭발하는 파란 드럼통
       this.groundQuads = [];                 // 바닥면(도로·보도·광장·선로) — 탄피·탄장이 이 위에 앉는다
       this.stairNav = [];                    // 적 AI가 옥상까지 올라갈 계단 정보 (밑변 → 꼭대기)
+      this.batches = [];                     // 재질별로 합친 정적 메쉬 (드로우콜 절감)
       this.roofY = 6.6;
       this.bounds = { x0: -52, x1: 52, z0: -58, z1: 60 };
       if (this.mapId === 'anyang1st') this.buildAnyang();
       else this.buildArena();
+      this.mergeStaticMeshes();              // 다 지은 뒤 정적 지형만 한 번에 굽는다
       this.pruneSpawns();
     }
 
@@ -71,6 +73,7 @@
       this.outScene.fog = null;
       this.root = null;
       this.scene = null;
+      this.batches.length = 0;
       this.colliders.length = 0;
       this.rayMeshes.length = 0;
       this.spawns.length = 0;
@@ -165,7 +168,7 @@
     }
 
     window(x, y, z, w, h, axis) {
-      const mat = new THREE.MeshLambertMaterial({ map: U.tex.window(), color: 0xffffff });
+      const mat = this.texMat('window', 1, 1);   // 같은 재질을 함께 써서 한 메쉬로 합칠 수 있게
       const t = 0.08;
       const pane = axis === 'x'
         ? new THREE.Mesh(new THREE.BoxGeometry(t, h, w), mat)
@@ -369,7 +372,7 @@
       body.position.y = 0.66; g.add(body);
       const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 2.0), U.flat(color));
       cab.position.set(0, 1.2, -0.15); g.add(cab);
-      const glassM = new THREE.MeshLambertMaterial({ color: 0x223038 });
+      const glassM = U.flat(0x223038);
       const ws = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.46, 0.06), glassM);
       ws.position.set(0, 1.24, 0.86); ws.rotation.x = -0.32; g.add(ws);
       const rs = ws.clone(); rs.position.z = -1.16; rs.rotation.x = 0.32; g.add(rs);
@@ -646,7 +649,7 @@
       return g;
     }
 
-    /* 문 — 경첩에 매달린 금속 문짝 */
+    /* 문 — 경첩에 매달린 금속 문짝 (합치지 않는다: 따로 다뤄야 하는 문) */
     door(x, z, axis, leafW, ry) {
       const h = 2.3;
       const mat = new THREE.MeshLambertMaterial({ map: U.tex.metal(), color: 0x9aa3aa });
@@ -674,6 +677,7 @@
       g.add(knob);
       g.position.set(x, 0, z);
       g.rotation.y = ry || 0;
+      g.userData.noMerge = true;
       this.scene.add(g);
       g.traverse(o => { if (o.isMesh) this.rayMeshes.push(o); });
 
@@ -1235,6 +1239,92 @@
       m.renderOrder = order || 0;
       this.scene.add(m); this.rayMeshes.push(m);
       return m;
+    }
+
+    /* ============================================================
+       정적 메쉬 합치기 — 같은 재질을 쓰는, 움직이지 않는 지형을
+       재질 하나당 메쉬 하나로 굽는다 (드로우콜 절감).
+       · 드럼통(폭발)·문처럼 따로 움직이거나 상태가 바뀌는 것,
+         투명한 판(그림자·유리)과 하늘 셰이더는 건드리지 않는다.
+       · 원본 메쉬는 씬에 그대로 두고 visible=false 로만 꺼 둔다.
+         그래서 충돌 상자(colliders)·총알/시야 판정(rayMeshes)은
+         예전과 완전히 같은 메쉬를 같은 자리에서 쓴다.
+       ============================================================ */
+    mergeStaticMeshes() {
+      const root = this.root;
+      if (!root) return;
+      root.updateMatrixWorld(true);
+      const groups = new Map();
+      root.traverse((o) => {
+        if (!this._batchable(o)) return;
+        let arr = groups.get(o.material);
+        if (!arr) { arr = []; groups.set(o.material, arr); }
+        arr.push(o);
+      });
+      for (const [mat, list] of groups) {
+        if (list.length < 2) continue;
+        const pos = [], nrm = [], uvs = [];
+        for (const o of list) {
+          const g = this._bakeGeometry(o);
+          if (!g) continue;
+          const p = g.getAttribute('position');
+          const n = g.getAttribute('normal');
+          const u = g.getAttribute('uv');
+          for (let i = 0; i < p.count; i++) {
+            pos.push(p.getX(i), p.getY(i), p.getZ(i));
+            nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+            uvs.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0);
+          }
+          g.dispose();
+        }
+        if (!pos.length) continue;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.computeBoundingSphere();
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.name = 'batch';
+        mesh.castShadow = false; mesh.receiveShadow = false;
+        mesh.frustumCulled = true;           // 월드 좌표로 구웠으니 경계구로 그대로 컵툴링
+        mesh.matrixAutoUpdate = false;       // 이미 월드 좌표로 구웠다
+        mesh.updateMatrix();
+        mesh.userData.batch = list.length;
+        this.scene.add(mesh);
+        for (const o of list) { o.visible = false; o.userData.batched = true; }
+        this.batches.push(mesh);
+      }
+    }
+
+    /* 합칠 수 있는 메쉬인가 — 움직이거나 따로 다뤄야 하는 것은 제외한다 */
+    _batchable(o) {
+      if (!o.isMesh || o.isSkinnedMesh) return false;
+      if (!o.visible || o.renderOrder !== 0) return false;
+      if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
+      if (o.userData.barrel || o.userData.batched) return false;
+      for (let p = o; p; p = p.parent) {
+        if (p.userData && (p.userData.noMerge || p.userData.barrel)) return false;
+        if (p === this.scene) break;
+      }
+      const m = o.material;
+      if (!m || Array.isArray(m)) return false;
+      if (m.isShaderMaterial || m.isSpriteMaterial || m.isPointsMaterial || m.isLineBasicMaterial) return false;
+      if (m.transparent || m.opacity < 1 || m.depthWrite === false) return false;
+      if (m.blending !== undefined && m.blending !== THREE.NormalBlending) return false;
+      return true;
+    }
+
+    /* 메쉬 하나의 월드 변환을 지오메트리에 구워 새 지오메트리로 돌려준다 */
+    _bakeGeometry(o) {
+      const src = o.geometry;
+      if (!src || !src.attributes || !src.attributes.position) return null;
+      let g;
+      try {
+        g = src.index ? src.toNonIndexed() : src.clone();
+      } catch (e) { return null; }
+      if (!g.getAttribute('normal')) g.computeVertexNormals();
+      g.applyMatrix4(o.matrixWorld);
+      return g;
     }
 
     /* ---------- 선로 · 승강장 ---------- */

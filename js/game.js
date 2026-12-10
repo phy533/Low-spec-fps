@@ -5109,8 +5109,10 @@
       if (this.devOn('fly')) { this.updateFly(dt, ix, iz); return; }
 
       /* ads + sprint + stamina */
-      const wantAds = this.input.ads && !P.reloading && !P.dead;
+      let wantAds = this.input.ads && !P.reloading && !P.dead;
       P.ads = wantAds;
+      /* 🎯 에땁 스코프를 오래 들고 있으면 기력이 초당 1씩 준다 (자연 회복도 멈춘다) */
+      const awpScope = this.weapon === 'awp' && wantAds && !P.dead && this.mode !== 'paused';
       const wantSprint = (P.sprint || !!keys['ShiftLeft']) && mag > 0.15 && !P.ads && !P.crouch && !P.prone && !P.reloading && P.stamina > 0;
       if (P.stamina <= 0 && P.sprint) {
         P.sprint = false;
@@ -5127,7 +5129,17 @@
         }
       } else {
         if (this.stamDelay > 0) this.stamDelay -= dt;
-        else P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 4.0 : 7.0) * dt);
+        else if (!awpScope) P.stamina = Math.min(100, P.stamina + (mag > 0.15 ? 4.0 : 7.0) * dt);
+      }
+      if (awpScope && !this.devOn('infStam')) {
+        P.stamina = Math.max(0, P.stamina - 1.0 * dt);
+      }
+      /* 기력이 바닥나면 스코프를 내린다 */
+      if (awpScope && this.P.stamina <= 0) {
+        this.input.ads = false;
+        P.ads = false;
+        wantAds = false;
+        if ($('btnAds')) $('btnAds').classList.remove('on');
       }
 
       this.vm.setADS(wantAds && this.mode !== 'paused');
@@ -5495,9 +5507,9 @@
       this.updateAmmo();
       $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 2 : (W.sniper ? 1 : 6)));
 
-      /* stamina drain + fatigue recoil & spread */
+      /* stamina drain + fatigue recoil & spread — 에땁은 한 발에 7 */
       if (!this.devOn('infStam')) {
-        P.stamina = Math.max(0, P.stamina - 1.3);
+        P.stamina = Math.max(0, P.stamina - (W.sniper ? 7 : 1.3));
       }
       this.stamDelay = 1.6;
       const tired = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
