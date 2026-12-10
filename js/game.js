@@ -6682,6 +6682,17 @@
         return game.vm.dotScreen(w, h);
       },
       vm: () => game.vm,
+      /* 🔎 검증용 — 카메라·플레이어 상태(정지 시 떨림 확인) */
+      pose: () => ({
+        cam: game.camera.position.toArray().map(v => +v.toFixed(4)),
+        rot: [game.camera.rotation.x, game.camera.rotation.y, game.camera.rotation.z].map(v => +v.toFixed(5)),
+        eye: +game.P.eye.toFixed(4), y: +game.P.pos.y.toFixed(4),
+        step: +(game.stepSmooth || 0).toFixed(4), onGround: !!game.P.onGround,
+        vel: [+game.P.vel.x.toFixed(4), +game.P.vel.z.toFixed(4)],
+        fps: +game.lastFps.toFixed(1)
+      }),
+      /* 🔎 검증용 — 살아 있는 발자국 개수 */
+      fp: () => (game._fpPool || []).filter(e => e.life > 0).length,
       setQuality: (p) => { game.renderer.setPixelRatio(p); game.resize(); },
       debugEnemy: () => { const e = game.makeEnemy(V3(0, 0, 10)); return e.id; },
       freeze: (on) => { game.freezeAI = !!on; },
