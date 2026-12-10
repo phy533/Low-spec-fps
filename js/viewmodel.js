@@ -64,7 +64,7 @@
       this.poseHipM4 = { x: 0.205, y: -0.24, z: -0.35, rx: 0.03, ry: 0.075, rz: -0.05 };
       this.adsM4 = { x: 0, y: -SIGHT_Y, z: -0.18 };
       /* 🎯 에땁 — 허리 자세 / 스코프 조준 자세 */
-      this.poseHipAwp = { x: 0.208, y: -0.248, z: -0.28, rx: 0.025, ry: 0.070, rz: -0.045 };
+      this.poseHipAwp = { x: 0.155, y: -0.295, z: -0.55, rx: 0.02, ry: 0.30, rz: -0.06 };
       this.adsAwp = { x: 0, y: -AWP_SIGHT_Y * AWP_SCALE, z: -0.34 };
       this.reloadDurAwp = 3.4;
       this.awpAmmo = 5;
@@ -745,6 +745,7 @@
     setWeapon(kind) {
       const w = kind === 'snowball' ? 'snowball' : (kind === 'awp' ? 'awp' : 'm4a1');
       const sb = w === 'snowball', ap = w === 'awp';
+      const changed = this.weapon !== w;
       this.weapon = w;
       if (!this.dotM4) this.dotM4 = this.dot;
       if (this.gun) this.gun.visible = !sb && !ap;
@@ -765,19 +766,23 @@
         this.adsPos = Object.assign({}, this.adsM4);
       }
       this.reloadT = -1;
-      this.boltT = -1;
-      this.boltOpen = 0;
-      this.boltHold = false;
-      this.awpAmmo = 5;
-      if (this.awpBolt) { this.awpBolt.rotation.z = 0; this.awpBolt.position.z = 0; }
-      if (this.awpMag) { this.awpMag.visible = true; this.awpMag.position.set(0, 0, 0); }
-      if (this.awpLeftArm && this.awpRestL) {
-        this.awpLeftArm.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
-        this.awpLeftArm.rotation.set(0, 0, 0);
-      }
-      if (this.awpRightArm && this.awpRestR) {
-        this.awpRightArm.position.set(this.awpRestR.x, this.awpRestR.y, this.awpRestR.z);
-        this.awpRightArm.rotation.set(0, 0, 0);
+      /* 무기가 실제로 바뀴을 때만 노리쇠·탄창·손 상태를 처음으로 돌린다
+         (서버 동기화가 자주 applyWeapon 을 불러도 사격·장전 동작이 끊기지 않게) */
+      if (changed) {
+        this.boltT = -1;
+        this.boltOpen = 0;
+        this.boltHold = false;
+        this.awpAmmo = 5;
+        if (this.awpBolt) { this.awpBolt.rotation.z = 0; this.awpBolt.position.set(0.040, 0.020, 0.010); }
+        if (this.awpMag) { this.awpMag.visible = true; this.awpMag.position.y = 0; }
+        if (this.awpLeftArm && this.awpRestL) {
+          this.awpLeftArm.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
+          this.awpLeftArm.rotation.set(0, -0.10, 0);
+        }
+        if (this.awpRightArm && this.awpRestR) {
+          this.awpRightArm.position.set(this.awpRestR.x, this.awpRestR.y, this.awpRestR.z);
+          this.awpRightArm.rotation.set(0, 0, 0);
+        }
       }
       this.pullT = 0;
       this.snowPuffT = 0;
@@ -1250,6 +1255,8 @@
 
       const AG = this.activeGun();
       if (AG) {
+        /* 🎯 스코프를 보는 동안에는 총 몸체를 감춰 렌즈 안에 총이 보이지 않게 */
+        if (this.weapon === 'awp') AG.visible = a < 0.55;
         AG.position.set(x, y, z);
         AG.rotation.set(
           U.lerp(p.rx, 0, a) + this.kickRot * 0.11 * (1 - a * 0.4) + this.swayY * 0.5 * (1 - a * 0.7) + rlRx - sp * 0.14,
@@ -1336,7 +1343,7 @@
           const k = sm((p - 0.10) / 0.14);
           lx = -0.020; ly = -0.185 - 0.095 * k; lz = -0.150; lry = 0.10;
           magY = -0.30 * k;
-          magVis = p < 0.21;
+          magVis = p < 0.235;
         } else if (p < 0.42) {
           /* ② 새 탄창을 가지러 손이 아래로 */
           const k = sm((p - 0.24) / 0.18);

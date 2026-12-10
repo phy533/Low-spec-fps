@@ -1082,8 +1082,10 @@
          (서버가 아직 옛 스킨을 돌려줘 장착이 취소되어 보이던 문제 해결) */
       const lockEquip = this._equipLockUntil && Date.now() < this._equipLockUntil;
       if (!lockEquip) {
-        if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked) this.settings.weapon = 'snowball';
-        else if (p.equipped_weapon === 'm4a1') this.settings.weapon = 'm4a1';
+        /* 🎯 개발자 모드에서 고른 AWP 는 서버 값(m4a1)에 덮이지 않는다 */
+        const localAwp = this.settings.weapon === 'awp';
+        if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked && !localAwp) this.settings.weapon = 'snowball';
+        else if (p.equipped_weapon === 'm4a1' && !localAwp) this.settings.weapon = 'm4a1';
         /* 진짜로 보유한 스킨만 서버 값을 따른다 (개발자 모드·기기 전용 스킨은 그대로) */
         if (p.equipped_skin && this.profile.xmasSkinUnlocked) {
           this.settings.skin = p.equipped_skin === 'xmas' ? 'xmas' : 'default';
@@ -2219,6 +2221,9 @@
     }
     setFrTab(tab) {
       this._frTab = tab === 'requests' || tab === 'find' ? tab : 'friends';
+      /* 다른 탭을 고르면 열려 있던 1:1 쪽지 창을 닫는다 */
+      this._frWith = null;
+      if ($('frDM')) $('frDM').classList.add('hidden');
       document.querySelectorAll('#frTabs .fr-tab').forEach((b) => {
         b.classList.toggle('on', b.getAttribute('data-frtab') === this._frTab);
       });
@@ -3022,7 +3027,7 @@
       /* ☀️ 밝은 하늘 위에서도 읽히게 — 진한 남색 글씨 + 흰 테두리 */
       sol.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(11,22,34,.76)');
       sol.tag.scale.set(1.18, 0.295, 1);
-      sol.tag.position.set(0, sol.skin === 'santa' ? 2.28 : 1.90, 0);
+      sol.tag.position.set(0, sol.skin === 'santa' ? 2.46 : 2.08, 0);
       sol.setHP(100);
       L.scene.add(sol.group);
       L.self = sol;
@@ -3241,7 +3246,7 @@
           sol.setAim(true);
           sol.setName(m.name, color);
           sol.tag.scale.set(1.18, 0.295, 1);
-          sol.tag.position.set(0, sol.skin === 'santa' ? 2.28 : 1.90, 0);
+          sol.tag.position.set(0, sol.skin === 'santa' ? 2.46 : 2.08, 0);
           sol.setHP(100);
           L.scene.add(sol.group);
           ent = { s: sol, name: m.name, id: m.id };
@@ -3255,7 +3260,7 @@
           const sk = (this.players.get(m.id) || {}).sk === 'santa' ? 'santa' : 'default';
           if (ent.s.skin !== sk) {
             ent.s.setSkin(sk);
-            ent.s.tag.position.set(0, sk === 'santa' ? 2.28 : 1.90, 0);
+            ent.s.tag.position.set(0, sk === 'santa' ? 2.46 : 2.08, 0);
           }
         }
         const x = slots[i] !== undefined ? slots[i] : (i % 2 ? -1 : 1) * (1.3 * Math.ceil((i + 1) / 2));

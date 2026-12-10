@@ -947,7 +947,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 /* 십자선 + 밀도트 */
 #awpScope .sc-reticle{position:absolute;left:50%;top:50%;width:calc(var(--sc-r) * 2);height:calc(var(--sc-r) * 2);
   transform:translate(-50%,-50%);border-radius:50%;overflow:hidden}
-#awpScope .sc-reticle i{position:absolute;background:rgba(8,10,12,.92);box-shadow:0 0 2px rgba(255,255,255,.18)}
+#awpScope .sc-reticle i{position:absolute;background:rgba(238,246,252,.92);box-shadow:0 0 3px rgba(0,0,0,.95),0 0 1px rgba(0,0,0,.95)}
 #awpScope .sc-h{left:0;right:0;top:calc(50% - 0.8px);height:1.6px;
   -webkit-mask-image:linear-gradient(90deg,#000 0 46%,transparent 46% 54%,#000 54% 100%);
           mask-image:linear-gradient(90deg,#000 0 46%,transparent 46% 54%,#000 54% 100%)}
@@ -956,14 +956,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
           mask-image:linear-gradient(180deg,#000 0 44%,transparent 44% 56%,#000 56% 100%)}
 #awpScope .sc-c{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;
   background:#ff3b2a;box-shadow:0 0 5px rgba(255,59,42,.9)}
-#awpScope .sc-mil{position:absolute;background:rgba(8,10,12,.9);border-radius:1px}
+#awpScope .sc-mil{position:absolute;background:rgba(238,246,252,.85);border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.9)}
 #awpScope .sc-mil.h{width:6px;height:1.5px;top:calc(50% - 0.75px)}
 #awpScope .sc-mil.v{height:6px;width:1.5px;left:calc(50% - 0.75px)}
 #awpScope .sc-mil.l1{left:calc(50% - 22px)} #awpScope .sc-mil.l2{left:calc(50% - 40px)}
 #awpScope .sc-mil.r1{left:calc(50% + 16px)} #awpScope .sc-mil.r2{left:calc(50% + 34px)}
 #awpScope .sc-mil.u1{top:calc(50% - 22px)} #awpScope .sc-mil.u2{top:calc(50% - 40px)}
 #awpScope .sc-mil.d1{top:calc(50% + 16px)} #awpScope .sc-mil.d2{top:calc(50% + 34px)}
-#awpScope .sc-range{position:absolute;font-family:var(--mono);font-size:9px;color:rgba(10,13,16,.75);font-style:normal}
+#awpScope .sc-range{position:absolute;font-family:var(--mono);font-size:9px;color:rgba(238,246,252,.7);text-shadow:0 0 3px rgba(0,0,0,.9);font-style:normal}
 #awpScope .sc-range.r1{left:calc(50% + 46px);top:calc(50% + 4px)}
 #awpScope .sc-range.r2{left:calc(50% + 64px);top:calc(50% + 4px)}
 #awpScope .sc-range.r3{left:calc(50% + 82px);top:calc(50% + 4px)}
@@ -986,9 +986,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   border-radius:6px;background:#f4f8fc;border:1px solid rgba(10,14,18,.55);
   box-shadow:0 2px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 #awpScope .sc-ztrack b u{display:block;width:10px;height:1.5px;background:rgba(10,14,18,.55)}
-#awpScope .sc-zlab{display:flex;align-items:baseline;gap:3px;font-family:var(--mono)}
-#awpScope .sc-zlab b{font-size:12px;color:#ffd465}
-#awpScope .sc-zlab small{font-size:8px;color:rgba(200,215,230,.7)}
+#awpScope .sc-zval{font-family:var(--mono);line-height:1}
+#awpScope .sc-zval b{font-size:13px;color:#ffd465;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 
 /* ---------- 💬 인게임 채팅 ---------- */
 #gameChat{position:absolute;left:0;right:0;bottom:0;z-index:11;pointer-events:none}
