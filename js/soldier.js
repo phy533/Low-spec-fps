@@ -487,15 +487,11 @@
       const eye = add(cylM(0.026, 0.021, 0.06, 14, black2), 0, 0.080, -0.115);
       eye.rotation.x = Math.PI / 2;
       add(boxM(0.03, 0.022, 0.10, black2), 0, 0.052, 0.03);
-      /* 5발 탄창 · 볼트 손잡이 · 접힌 양각대 */
+      /* 5발 탄창 · 볼트 손잡이 (양각대 없음) */
       const mag = add(boxM(0.038, 0.075, 0.085, black), 0, -0.075, 0.02);
       mag.rotation.x = -0.06;
       add(boxM(0.012, 0.012, 0.06, black2), 0.030, 0.020, -0.03);
       add(new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 5), black2), 0.042, 0.020, -0.03);
-      for (const s of [-1, 1]) {
-        const leg = add(cylM(0.005, 0.006, 0.15, 6, black2), s * 0.016, -0.045, 0.50);
-        leg.rotation.x = -1.32;
-      }
       /* 총구 화염 */
       this.flashAwp = new THREE.Sprite(new THREE.SpriteMaterial({
         map: U.tex.flash(), color: 0xffe2b0, blending: THREE.AdditiveBlending,

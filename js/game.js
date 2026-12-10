@@ -3112,15 +3112,12 @@
       const eye = add(new THREE.CylinderGeometry(0.026, 0.021, 0.06, 14), black2, 0, 0.080, -0.115);
       eye.rotation.x = Math.PI / 2;
       add(new THREE.BoxGeometry(0.03, 0.022, 0.10), black2, 0, 0.052, 0.03);
-      /* 탄창 · 볼트 손잡이 · 접힌 양각대 */
+      /* 탄창 · 볼트 손잡이 */
       const mag = add(new THREE.BoxGeometry(0.038, 0.075, 0.085), black, 0, -0.075, 0.02);
       mag.rotation.x = -0.06;
       add(new THREE.BoxGeometry(0.012, 0.012, 0.06), black2, 0.030, 0.020, -0.03);
       add(new THREE.SphereGeometry(0.015, 6, 5), black2, 0.042, 0.020, -0.03);
-      for (const s of [-1, 1]) {
-        const leg = add(new THREE.CylinderGeometry(0.005, 0.006, 0.15, 6), black2, s * 0.016, -0.045, 0.50);
-        leg.rotation.x = -1.32;
-      }
+      /* (양각대 없음 — 총열 아래는 깨끗하게) */
       return g;
     }
 

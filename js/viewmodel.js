@@ -389,7 +389,8 @@
 
     /* ============================================================
        🎯 AWP (에땁) — 올리브 그린 엄지구멍 스톡 + 검은 총열·총구제동기
-       + 검은 피카티니 레일·큰 망원 스코프 + 접힌 양각대 + 검은 볼트 손잡이
+       + 검은 피카티니 레일·큰 망원 스코프 + 검은 볼트 손잡이
+       (양각대는 없다 — 총열 아래는 깨끗하게 비워 둔다)
        ============================================================ */
     buildAwp() {
       const g = new THREE.Group();
@@ -437,7 +438,11 @@
           g.add(mesh(new THREE.BoxGeometry(0.003, 0.020, 0.032), black, s * 0.0295, -0.004, -0.200 - i * 0.052));
         }
       }
-      g.add(mesh(new THREE.BoxGeometry(0.050, 0.010, 0.290), oliveDk, 0, -0.036, -0.280));
+      /* 포어엔드 아래 레일 — 탄창집(매그웰) 자리는 비워 둔다 */
+      g.add(mesh(new THREE.BoxGeometry(0.050, 0.010, 0.268), oliveDk, 0, -0.036, -0.294));
+      /* 탄창집(매그웰) — 리시버 아래에서 탄창을 감싸는 검은 하우징 */
+      g.add(mesh(new THREE.BoxGeometry(0.050, 0.030, 0.078), black2, 0, -0.040, -0.108));
+      g.add(mesh(new THREE.BoxGeometry(0.044, 0.010, 0.084), U.flat(0x0a0c0e), 0, -0.054, -0.108));
 
       /* ---- 총열 · 총구제동기 (무광 검정) ---- */
       const shank = mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.100, 12), black2, 0, 0.012, -0.340);
@@ -455,14 +460,6 @@
       bore.rotation.x = Math.PI / 2; g.add(bore);
       for (let i = 0; i < 3; i++) {
         g.add(mesh(new THREE.BoxGeometry(0.030, 0.010, 0.016), U.flat(0x0a0c0e), 0, 0.026, -0.878 - i * 0.024));
-      }
-
-      /* ---- 접힌 양각대 (배럴 아래로 뒤쪽을 향해 접힘) ---- */
-      g.add(mesh(new THREE.BoxGeometry(0.030, 0.024, 0.045), black2, 0, -0.038, -0.640));
-      for (const s of [-1, 1]) {
-        const leg = mesh(new THREE.CylinderGeometry(0.0065, 0.0075, 0.195, 8), black2, s * 0.020, -0.070, -0.545);
-        leg.rotation.x = -1.30; leg.rotation.z = s * 0.10; g.add(leg);
-        g.add(mesh(new THREE.SphereGeometry(0.010, 6, 5), blackRib, s * 0.020, -0.070, -0.452));
       }
 
       /* ---- 위쪽 피카티니 레일 ---- */
@@ -499,15 +496,16 @@
       const wind = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.028, 12), black2, 0.038, AWP_SIGHT_Y, -0.048);
       wind.rotation.z = Math.PI / 2; g.add(wind);
 
-      /* ---- 5발 탄창 (검은 박스) ---- */
+      /* ---- 5발 탄창 (검은 박스) — 매그웰(z ≈ -0.108) 바로 아래, 위쪽은 하우징 안에 깊이 물린다 ---- */
       const mag = new THREE.Group();
       mag.position.set(0, 0, 0);
       g.add(mag);
       this.awpMag = mag;
-      const magBody = mesh(new THREE.BoxGeometry(0.046, 0.092, 0.105), black, 0, -0.098, -0.150);
-      magBody.rotation.x = -0.06; mag.add(magBody);
-      mag.add(mesh(new THREE.BoxGeometry(0.052, 0.012, 0.115), black2, 0, -0.146, -0.150));
-      mag.add(mesh(new THREE.BoxGeometry(0.048, 0.008, 0.090), blackRib, 0, -0.062, -0.150));
+      /* 위 끝(y=-0.044)이 매그웰 하우징(y -0.055~-0.025) 안에 들어가 끝까지 물린다 */
+      const magBody = mesh(new THREE.BoxGeometry(0.040, 0.090, 0.078), black, 0, -0.089, -0.108);
+      magBody.rotation.x = -0.04; mag.add(magBody);
+      mag.add(mesh(new THREE.BoxGeometry(0.046, 0.012, 0.086), black2, 0, -0.139, -0.108));
+      mag.add(mesh(new THREE.BoxGeometry(0.042, 0.010, 0.070), blackRib, 0, -0.129, -0.108));
 
       /* ---- 오른쪽 노리쇠 손잡이 (사격·장전 때 움직인다) ---- */
       const bolt = new THREE.Group();
@@ -526,8 +524,10 @@
       g.add(mesh(new THREE.BoxGeometry(0.004, 0.022, 0.070), U.flat(0x0a0c0e), 0.031, 0.030, -0.005));
 
       /* ---- 손 / 팔 (M4A1·스노우볼 건과 똑같은 형상) ---- */
+      /* 왼손은 포어엔드(y -0.041~0.026, x ±0.029)를 왼쪽에서 감싼다 —
+         손바닥이 왼쪽 아래 면에 닿고 손가락이 오른쪽으로 감겨 올라간다 */
       const armFix = 1 / AWP_SCALE;
-      this.awpRestL = { x: -0.036, y: -0.078, z: -0.300 };
+      this.awpRestL = { x: -0.020, y: -0.028, z: -0.300 };
       const armL = this.makeLeftArm();
       armL.scale.setScalar(armFix);
       armL.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
@@ -1325,7 +1325,7 @@
        ============================================================ */
     awpUpdate(dt) {
       const sm = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
-      const restL = this.awpRestL || { x: -0.036, y: -0.078, z: -0.300 };
+      const restL = this.awpRestL || { x: -0.020, y: -0.028, z: -0.300 };
       const restR = this.awpRestR || { x: 0.016, y: -0.140, z: 0.040 };
       let rot = this.boltOpen ? 1.45 : 0, pull = this.boltOpen ? 0.105 : 0, boltK = 0, magVis = true, magY = 0;
       let lx = restL.x, ly = restL.y, lz = restL.z, lrx = 0, lry = -0.10, lrz = 0;
@@ -1335,28 +1335,28 @@
         if (p < 0.10) {
           /* 왼손이 앞 손잡이 → 탄창 */
           const k = sm(p / 0.10);
-          lx = U.lerp(restL.x, -0.020, k); ly = U.lerp(restL.y, -0.185, k); lz = U.lerp(restL.z, -0.150, k);
+          lx = U.lerp(restL.x, -0.020, k); ly = U.lerp(restL.y, -0.090, k); lz = U.lerp(restL.z, -0.108, k);
           lry = U.lerp(-0.10, 0.10, k);
           magVis = true;
         } else if (p < 0.24) {
           /* ① 빈 탄창을 뽑아 내린다 */
           const k = sm((p - 0.10) / 0.14);
-          lx = -0.020; ly = -0.185 - 0.095 * k; lz = -0.150; lry = 0.10;
-          magY = -0.30 * k;
+          lx = -0.020; ly = -0.090 - 0.075 * k; lz = -0.108; lry = 0.10;
+          magY = -0.26 * k;
           magVis = p < 0.235;
         } else if (p < 0.42) {
           /* ② 새 탄창을 가지러 손이 아래로 */
           const k = sm((p - 0.24) / 0.18);
-          lx = U.lerp(-0.020, -0.080, k); ly = U.lerp(-0.280, -0.365, k); lz = -0.150;
+          lx = U.lerp(-0.020, -0.080, k); ly = U.lerp(-0.165, -0.345, k); lz = -0.108;
           lry = 0.14; magVis = false;
         } else if (p < 0.72) {
-          /* ③ 새 탄창을 올려 끼운다 */
+          /* ③ 새 탄창을 올려 끼운다 — 매그웰에 맞춰 곧게 밀어 올려 끝까지 물린다 */
           const k = sm((p - 0.42) / 0.22);
           const bump = p > 0.62 ? Math.sin(((p - 0.62) / 0.10) * Math.PI) : 0;
-          lx = U.lerp(-0.080, -0.020, k); ly = U.lerp(-0.365, -0.185, k) - bump * 0.012; lz = -0.150;
+          lx = U.lerp(-0.080, -0.020, k); ly = U.lerp(-0.345, -0.090, k) - bump * 0.010; lz = -0.108;
           lry = U.lerp(0.14, 0.10, k);
           magVis = p > 0.44;
-          magY = magVis ? -0.30 * (1 - k) : 0;
+          magY = magVis ? -0.26 * (1 - k) : 0;
         } else if (p < 0.93) {
           /* ④ 열린 노리쇠를 앞으로 밀고 아래로 내린다 (닫혀 있었으면 손만 돌아온다) */
           const bo = this.boltOpen ? 1 : 0;
@@ -1365,7 +1365,7 @@
           pull = 0.105 * bo * (1 - k);
           boltK = bo ? (0.45 + 0.55 * k) : 0;
           const kb = sm((p - 0.78) / 0.15);
-          lx = U.lerp(-0.020, restL.x, kb); ly = U.lerp(-0.185, restL.y, kb); lz = U.lerp(-0.150, restL.z, kb);
+          lx = U.lerp(-0.020, restL.x, kb); ly = U.lerp(-0.090, restL.y, kb); lz = U.lerp(-0.108, restL.z, kb);
           lry = U.lerp(0.10, -0.10, kb);
           magVis = true; magY = 0;
           if (p >= 0.88) this.boltOpen = 0;
