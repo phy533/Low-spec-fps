@@ -8,7 +8,7 @@
   const SIGHT_Z = -0.655;  // 삼각뿔 가늠쇠 앞뒤 위치
   const SNOW_AIM_Y = 0.078; // 스노우볼 건 조준선(몸통 위) 높이
   const SNOW_SCALE = 0.92;  // 뷰모델 전체 크기 (사진 비율은 그대로, 화면만 살짝 작게)
-  const AWP_SIGHT_Y = 0.118; // 🎯 에땁 스코프 중심 높이 (조준선)
+  const AWP_SIGHT_Y = 0.100; // 🎯 에땁 스코프 중심 높이 (조준선) — 낮아진 리시버 위에 얹힌 레일·링에 맞춘 높이
   const AWP_SIGHT_Z = -0.10; // 스코프 튜브 가운데
   const AWP_SCALE = 0.92;    // 에땁 뷰모델 크기
   const smooth = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
@@ -447,9 +447,10 @@
       g.add(mesh(new THREE.BoxGeometry(0.050, 0.034, 0.080), black2, 0, -0.062, -0.108));
       g.add(mesh(new THREE.BoxGeometry(0.044, 0.010, 0.086), U.flat(0x0a0c0e), 0, -0.080, -0.108));
 
-      /* ---- 검은 리시버 블록 — 초록 몸통 위에 반듯하게 얹힌 두툼한 사각 블록 ---- */
-      g.add(mesh(new THREE.BoxGeometry(0.050, 0.058, 0.222), black, 0, 0.041, -0.079));
-      g.add(mesh(new THREE.BoxGeometry(0.046, 0.006, 0.226), blackRib, 0, 0.0695, -0.079));   // 윗면 판
+      /* ---- 검은 리시버 블록 — 초록 몸통 위에 얹되, 총열(윗면 y=0.042)보다 살짝만 높다 ----
+         높이 0.040 (윗면 y = 0.052 = 총열 윗면 + 0.010) — 사진처럼 총열과 높이 차가 거의 없다 */
+      g.add(mesh(new THREE.BoxGeometry(0.050, 0.040, 0.222), black, 0, 0.032, -0.079));
+      g.add(mesh(new THREE.BoxGeometry(0.046, 0.006, 0.226), blackRib, 0, 0.0515, -0.079));   // 윗면 판
       g.add(mesh(new THREE.BoxGeometry(0.052, 0.008, 0.062), black2, 0, 0.0145, -0.079));     // 아래 텍
 
       /* ---- 총열 — 포어엔드 홈에 앉혀 앞으로 길게 뻣는 매끈한 검정 원통
@@ -464,17 +465,17 @@
       bore.rotation.x = Math.PI / 2; g.add(bore);
 
       /* ---- 위쪽 피카티니 레일 — 리시버 블록 윗면에 바작 얹는다 ---- */
-      g.add(mesh(new THREE.BoxGeometry(0.038, 0.013, 0.250), black, 0, 0.0765, -0.095));
+      g.add(mesh(new THREE.BoxGeometry(0.038, 0.013, 0.250), black, 0, 0.0585, -0.095));
       for (let i = 0; i < 10; i++) {
-        g.add(mesh(new THREE.BoxGeometry(0.041, 0.004, 0.008), blackRib, 0, 0.0845, -0.205 + i * 0.024));
+        g.add(mesh(new THREE.BoxGeometry(0.041, 0.004, 0.008), blackRib, 0, 0.0665, -0.205 + i * 0.024));
       }
 
       /* ---- 큰 망원 스코프 — 레일 위 마운트에 두 링으로 반듯하게 얹는다 ---- */
-      g.add(mesh(new THREE.BoxGeometry(0.036, 0.020, 0.120), black2, 0, 0.0855, -0.060));
+      g.add(mesh(new THREE.BoxGeometry(0.036, 0.020, 0.120), black2, 0, 0.0675, -0.060));
       for (const z of [0.000, -0.190]) {
         const ring = mesh(new THREE.TorusGeometry(0.0295, 0.0075, 8, 16), blackRib, 0, AWP_SIGHT_Y, z);
         g.add(ring);
-        g.add(mesh(new THREE.BoxGeometry(0.034, 0.018, 0.022), black2, 0, 0.0865, z));
+        g.add(mesh(new THREE.BoxGeometry(0.034, 0.018, 0.022), black2, 0, 0.0685, z));
       }
       const tube = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.350, 16), black, 0, AWP_SIGHT_Y, AWP_SIGHT_Z);
       tube.rotation.x = Math.PI / 2; g.add(tube);
@@ -510,7 +511,7 @@
 
       /* ---- 오른쪽 노리쇠 손잡이 (사격·장전 때 움직인다) ---- */
       const bolt = new THREE.Group();
-      bolt.position.set(0.024, 0.036, -0.060);
+      bolt.position.set(0.024, 0.018, -0.060);
       g.add(bolt);
       this.awpBolt = bolt;
       const boltBody = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.180, 12), steel, 0, 0, 0);
@@ -522,7 +523,7 @@
       bolt.add(mesh(new THREE.SphereGeometry(0.0185, 10, 8), steel, 0.058, 0, 0.076));
       bolt.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.030, 8), blackRib, 0.010, 0, 0.076).rotateZ(Math.PI / 2));
       /* 배출구 */
-      g.add(mesh(new THREE.BoxGeometry(0.004, 0.022, 0.070), U.flat(0x0a0c0e), 0.0262, 0.042, -0.005));
+      g.add(mesh(new THREE.BoxGeometry(0.004, 0.022, 0.070), U.flat(0x0a0c0e), 0.0262, 0.030, -0.005));
 
       /* ---- 손 / 팔 (M4A1·스노우볼 건과 똑같은 형상) ---- */
       /* 왼손은 포어엔드(y -0.041~0.026, x ±0.029)를 왼쪽에서 감싼다 —
@@ -778,7 +779,7 @@
         this.boltOpen = 0;
         this.boltHold = false;
         this.awpAmmo = 5;
-        if (this.awpBolt) { this.awpBolt.rotation.z = 0; this.awpBolt.position.set(0.024, 0.036, -0.060); }
+        if (this.awpBolt) { this.awpBolt.rotation.z = 0; this.awpBolt.position.set(0.024, 0.018, -0.060); }
         if (this.awpMag) { this.awpMag.visible = true; this.awpMag.position.y = 0; }
         if (this.awpLeftArm && this.awpRestL) {
           this.awpLeftArm.position.set(this.awpRestL.x, this.awpRestL.y, this.awpRestL.z);
@@ -1401,7 +1402,7 @@
 
       if (this.awpBolt) {
         this.awpBolt.rotation.z = rot;
-        this.awpBolt.position.set(0.024 + pull * 0.04, 0.036, -0.060 + pull);
+        this.awpBolt.position.set(0.024 + pull * 0.04, 0.018, -0.060 + pull);
       }
       if (this.awpMag) {
         this.awpMag.visible = magVis;
