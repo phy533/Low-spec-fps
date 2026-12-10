@@ -2334,7 +2334,7 @@
       sol.group.rotation.y = 0.42;   /* 3/4 옆모습이라야 손에 큰 총이 읽힌다 */
       sol.setAim(true);
       /* ☀️ 밝은 하늘 위에서도 읽히게 — 진한 남색 글씨 + 흰 테두리 */
-      sol.setName(this.settings.name || '플레이어', '#ffffff', 'rgba(16,30,44,.92)');
+      sol.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(14,26,38,.68)');
       sol.tag.scale.set(1.06, 0.265, 1);
       sol.tag.position.set(0, 1.96, 0);
       sol.setHP(100);
@@ -2459,7 +2459,7 @@
       L.gunDefault.visible = !sb && !xmas;
       L.gunXmas.visible = xmas;
       if (L.gunSnow) L.gunSnow.visible = sb;
-      if (L.self) L.self.setName(this.settings.name || '플레이어', '#ffffff', 'rgba(16,30,44,.92)');
+      if (L.self) L.self.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(14,26,38,.68)');
     }
 
     /* 로비에서 캐릭터가 들 무기 — 눈싸움 모드면 무조건 스노우볼 건 */

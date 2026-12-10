@@ -19,14 +19,24 @@
     return new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
   }
 
-  function nameSprite(text, color, outline) {
+  function nameSprite(text, color, outline, pill) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 128;
     const g = c.getContext('2d');
     g.font = 'bold 62px ui-monospace, Menlo, Consolas, monospace';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 10; g.strokeStyle = outline || 'rgba(0,0,0,.85)';
-    g.strokeText(text, 256, 64);
+    if (pill) {
+      /* ☀️ 밝은 하늘용 — 글자 뒤에 어두운 알약 배경 */
+      const tw = Math.min(496, g.measureText(text).width + 52);
+      const pw = tw, ph = 92, px = 256 - pw / 2, py = 64 - ph / 2;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(px, py, pw, ph, ph / 2);
+      else g.rect(px, py, pw, ph);
+      g.fillStyle = pill; g.fill();
+    } else {
+      g.lineWidth = 10; g.strokeStyle = outline || 'rgba(0,0,0,.85)';
+      g.strokeText(text, 256, 64);
+    }
     g.fillStyle = color || '#e8edf3';
     g.fillText(text, 256, 64);
     const t = new THREE.CanvasTexture(c);
@@ -271,9 +281,9 @@
       if (this.snowRifle) this.snowRifle.visible = sb;
     }
 
-    setName(n, color, outline) {
+    setName(n, color, outline, pill) {
       this.tag.material.map.dispose();
-      const s = nameSprite(n, color || '#e8edf3', outline);
+      const s = nameSprite(n, color || '#e8edf3', outline, pill);
       this.tag.material.map = s.material.map;
       this.tag.material.needsUpdate = true;
       this.tag.visible = true;
