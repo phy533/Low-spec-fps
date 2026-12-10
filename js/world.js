@@ -563,11 +563,27 @@
         this._driftGeo = new THREE.IcosahedronGeometry(1, 1);
         this._driftGeo.userData.shared = true;
       }
-      const m = new THREE.Mesh(this._driftGeo, U.flat(0xe9f1f8));
+      const mat = U.flat(0xeaf2f9);
+      const m = new THREE.Mesh(this._driftGeo, mat);
       m.position.set(x, hh * 0.18, z);
       m.scale.set(r, hh, r * 0.85);
-      m.rotation.y = (ry === undefined || ry === null) ? Math.random() * 6.28 : ry;
+      const rot = (ry === undefined || ry === null) ? Math.random() * 6.28 : ry;
+      m.rotation.y = rot;
       this.scene.add(m);
+      /* 큰 눈더미는 옆에 작은 봉우리를 붙여 폭신하게 보이게 (지오메트리 공유) */
+      if (r >= 1.5) {
+        const seed = Math.abs((x * 11.3 + z * 5.7 + r * 17) | 0);
+        for (let i = 0; i < 2; i++) {
+          const a = rot + (i ? 2.4 : 0.9) + ((seed + i * 31) % 13) / 13;
+          const d = r * (0.34 + ((seed + i * 7) % 5) / 20);
+          const br = r * (0.42 + ((seed + i * 3) % 7) / 26);
+          const bump = new THREE.Mesh(this._driftGeo, mat);
+          bump.position.set(x + Math.cos(a) * d, hh * 0.22, z + Math.sin(a) * d * 0.85);
+          bump.scale.set(br, hh * 0.72, br * 0.9);
+          bump.rotation.y = a;
+          this.scene.add(bump);
+        }
+      }
       /* 담장·건물 밑동에 낮게 깔린 장식용 눈더미는 총알을 막지 않는다 */
       if (!deco) this.rayMeshes.push(m);
       return m;
