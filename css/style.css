@@ -1098,3 +1098,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 /* ---------- 개발자 가입자 목록 ---------- */
 #devUsersModal .fr-list{gap:4px}
 #devUsersModal .panel{max-height:92vh;display:flex;flex-direction:column}
+
+/* 🎯 스코프를 보고 있어도 체력·버튼이 가려지지 않게 HUD 를 스코프 위로 */
+#hud .hud-top{position:relative;z-index:13}
+#hud .hud-mid{z-index:13}
