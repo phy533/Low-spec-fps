@@ -879,23 +879,22 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;min-height:0;
   margin:0;border:none;border-radius:0;box-shadow:none;transform:none;box-sizing:border-box;
   background:linear-gradient(180deg,#12161d 0%,#0a0d12 55%,#06090d 100%);
-  padding:calc(10px + var(--safeT)) calc(14px + var(--safeR)) calc(10px + var(--safeB)) calc(14px + var(--safeL));
+  padding:calc(var(--edge) + var(--safeT)) calc(var(--edge) + 4px + var(--safeR)) calc(var(--edge) + var(--safeB)) calc(var(--edge) + 4px + var(--safeL));
   display:flex;flex-direction:column;overflow:hidden}
 #invModal > .panel header, #shopModal > .panel header, #goldShopModal > .panel header{
   flex:0 0 auto;justify-content:space-between;gap:10px;margin:0;padding-bottom:9px;
   border-bottom:1px solid rgba(255,255,255,.10)}
 #invModal > .panel header h2, #shopModal > .panel header h2, #goldShopModal > .panel header h2{
-  flex:1 1 auto;min-width:0;font-size:16px;letter-spacing:.1em;color:#fff;
+  flex:1 1 auto;min-width:0;font-size:clamp(16px, 3.2vh, 30px);letter-spacing:.1em;color:#fff;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .panel-chips{flex:0 0 auto;display:flex;align-items:center;gap:7px}
-.panel-chips .inv-gold-chip{display:inline-flex;align-items:center;height:var(--ui-ctl);padding:0 9px}
+.panel-chips .inv-gold-chip{display:inline-flex;align-items:center;height:var(--ui-ctl);padding:0 clamp(8px, 1.2vw, 14px);font-size:clamp(12px, 2.4vh, 18px)}
 .panel-chips .x{flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0}
 /* 가운데는 완전히 비어 있다 (배경만) */
 .panel-blank{flex:1 1 auto;min-height:0}
 @media (max-height:440px){
   #invModal > .panel, #shopModal > .panel, #goldShopModal > .panel{padding:8px calc(12px + var(--safeR)) 8px calc(12px + var(--safeL))}
   #invModal > .panel header, #shopModal > .panel header, #goldShopModal > .panel header{padding-bottom:6px}
-  #invModal > .panel header h2, #shopModal > .panel header h2, #goldShopModal > .panel header h2{font-size:14px}
 }
 
 /* 🎚 그래픽 품질 (낮음 · 보통 · 높음) 세그먼트 */
