@@ -108,6 +108,8 @@
       this.buildXmasDeco();
       this.buildSnowballGun();
       this.buildAwp();
+      this.buildAwpXmasDeco();
+      this.awpSkin = 'default';
       this.lean = 0;
       this.skin = 'default';
       this.charSkin = 'default';   // 🎅 캐릭터 스킨 (1인칭 팔 색)
@@ -123,6 +125,7 @@
       this.boltDelay = 0;     // 발사 후 노리쇠에 손대기까지의 여유(반동을 느끼는 시간)
       this.boltOpen = 0;      // 1 = 노리쇠 열려 있음 (5발째 뒤)
       this.boltHold = false;  // 이번 발사 뒤 노리쇠를 열어 둘지
+      this.awpEjectPending = false; // 🎯 발사 뒤 노리쇠를 끝까지 당기는 순간에 탄피를 뺀다
       this.poseHip = Object.assign({}, this.poseHipM4);
       this.adsPos = Object.assign({}, this.adsM4);
       this.reloadDurM4 = 2.95;
@@ -831,6 +834,7 @@
         this.boltT = -1;
         this.boltOpen = 0;
         this.boltHold = false;
+        this.awpEjectPending = false;
         this.awpPullAtReload = 0;
         this.awpPullDone = false;
         this.awpEjectAtPull = false;
@@ -974,6 +978,7 @@
       this._skinTargets = [];
       this.gun.traverse((o) => {
         if (!o.isMesh || o.userData.noSkin) return;
+        if (this._isArmMesh(o)) return;   /* 장갑·소매는 크리스마스 스킨에서도 원래 색 그대로 */
         const hex = (o.material && o.material.color) ? o.material.color.getHex() : null;
         const fest = hex !== null ? festMats[hex] : null;
         if (!fest) return;
@@ -1046,6 +1051,160 @@
       bell.rotation.x = Math.PI; tag(bell);
     }
 
+
+    /* ============================================================
+       🎄 크리스마스 AWP (한정 고급 스킨)
+       진홍 스톡 · 솔잎 리시버 · 눈색·금색 장식 + 흔들리는 별 참 + 반짝 전구
+       (오브젝트 수를 아껴 저사양 폰에서도 가볍게 — 전구는 재질 3개를 공유)
+       ============================================================ */
+    _initAwpSkinMats() {
+      if (this._awpSkinTargets) return;
+      /* 기본 색 → 크리스마스 색 (진홍 · 솔잎 · 눈 · 금) */
+      const MAP = {
+        0x556042: 0xa51e24,   // 올리브 스톡 → 진홍
+        0x434f39: 0x184a2a,   // 그립·홈 → 솔잎
+        0x6b7752: 0xf0ebe0,   // 밝은 모서리 → 눈
+        0x171a1d: 0x123322,   // 총열 검정 → 짙은 솔잎
+        0x252a2f: 0x8e1a20,   // 부품 → 짙은 진홍
+        0x333a41: 0xe0bd4a,   // 리브·링 → 금
+        0x2c3238: 0xf4f1e8    // 노리쇠 → 눈
+      };
+      const festMats = {};
+      this.awp.traverse((o) => {
+        if (!o.isMesh || o.userData.noSkin) return;
+        const hex = (o.material && o.material.color) ? o.material.color.getHex() : null;
+        if (hex === null || MAP[hex] === undefined) return;
+        if (!festMats[hex]) festMats[hex] = new THREE.MeshLambertMaterial({ color: MAP[hex] });
+      });
+      this._awpSkinTargets = [];
+      this.awp.traverse((o) => {
+        if (!o.isMesh || o.userData.noSkin) return;
+        /* 🧤 장갑·소매는 스킨 색을 입히지 않는다 */
+        let p = o, isArm = false;
+        while (p) { if (p === this.awpLeftArm || p === this.awpRightArm) { isArm = true; break; } p = p.parent; }
+        if (isArm) return;
+        const hex = (o.material && o.material.color) ? o.material.color.getHex() : null;
+        const fest = hex !== null ? festMats[hex] : null;
+        if (fest) this._awpSkinTargets.push({ mesh: o, base: o.material, fest: fest, hex: hex });
+      });
+    }
+    /* 'default' | 'xmas' — 1인칭 에땁 스킨 */
+    setAwpSkin(name) {
+      this._initAwpSkinMats();
+      const xmas = name === 'xmas';
+      this.awpSkin = xmas ? 'xmas' : 'default';
+      for (let i = 0; i < this._awpSkinTargets.length; i++) {
+        const t = this._awpSkinTargets[i];
+        t.mesh.material = xmas ? t.fest : t.base;
+      }
+      if (this.awpXmasDeco) this.awpXmasDeco.visible = xmas;
+      /* 총구 불꽃 색 — 크리스마스 스킨이면 축제 색으로 (발사할 때마다 shoot() 이 고른다) */
+      if (this.awpMuzzle && this.awpMuzzle.material) {
+        this.awpMuzzle.material.color.setHex(xmas ? 0xffd465 : 0xffd79a);
+      }
+      if (this.awpLight) this.awpLight.color.setHex(xmas ? 0xffb347 : 0xffc070);
+    }
+    buildAwpXmasDeco() {
+      const d = new THREE.Group();
+      d.visible = false;
+      d.userData.noSkin = true;
+      this.awp.add(d);
+      this.awpXmasDeco = d;
+      const gold = U.flat(0xe8b93c);
+      const candyW = U.flat(0xf4f1e8);
+      const candyR = U.flat(0xc9202a);
+      const holly = U.flat(0x1f5c33);
+      const tag = (m) => { m.userData.noSkin = true; d.add(m); return m; };
+
+      /* ---- 금색 트림: 총열 밴드 · 총구 링 · 리시버 테두리 · 방아쇠 ---- */
+      const band = tag(mesh(new THREE.CylinderGeometry(0.0182, 0.0182, 0.020, 12), gold, 0, 0.0268, -0.845));
+      band.rotation.x = Math.PI / 2;
+      const band2 = tag(mesh(new THREE.CylinderGeometry(0.0182, 0.0182, 0.016, 12), gold, 0, 0.0268, -0.700));
+      band2.rotation.x = Math.PI / 2;
+      tag(mesh(new THREE.TorusGeometry(0.0168, 0.0032, 6, 14), gold, 0, 0.0268, -0.985));
+      tag(mesh(new THREE.BoxGeometry(0.052, 0.006, 0.060), gold, 0, 0.0530, -0.079));       /* 리시버 윗면 금띠 */
+      tag(mesh(new THREE.BoxGeometry(0.010, 0.008, 0.070), gold, 0, -0.0705, -0.045));      /* 방아쇠울 금색 */
+      tag(mesh(new THREE.TorusGeometry(0.0195, 0.0035, 5, 12), gold, 0.058, 0, 0.076)).rotation.y = Math.PI / 2; /* 노리쇠 손잡이 금테 */
+
+      /* ---- 지팡이 사탕(캔디 케인) 줄무늬 — 탄창 · 스톡 ---- */
+      for (let i = 0; i < 4; i++) {
+        tag(mesh(new THREE.BoxGeometry(0.042, 0.008, 0.080), i % 2 ? candyR : candyW, 0, -0.058 - i * 0.016, -0.108));
+      }
+      for (let i = 0; i < 3; i++) {
+        tag(mesh(new THREE.BoxGeometry(0.054, 0.010, 0.034), i % 2 ? candyR : candyW, 0, -0.004 + 0.030, 0.200 + i * 0.036));
+      }
+      /* 스톡 옆면 사탕 줄무늬(비스듬히) */
+      for (let i = 0; i < 3; i++) {
+        const st = tag(mesh(new THREE.BoxGeometry(0.0045, 0.052, 0.030), i % 2 ? candyW : candyR, 0.0262, -0.004, 0.190 + i * 0.044));
+        st.rotation.x = 0.45;
+      }
+
+      /* ---- 반짝이는 전구 (빨강·초록·금) — 재질 3개만 공유 ---- */
+      const bulbGeo = new THREE.SphereGeometry(0.0062, 6, 5);
+      this.awpLights = [
+        new THREE.MeshBasicMaterial({ color: 0xff4b4b }),
+        new THREE.MeshBasicMaterial({ color: 0x46e37e }),
+        new THREE.MeshBasicMaterial({ color: 0xffd465 })
+      ];
+      this.awpLightBase = [0xff4b4b, 0x46e37e, 0xffd465];
+      const bulbSpots = [
+        [0.0300, 0.030, -0.255], [-0.0300, 0.030, -0.300], [0.0300, 0.030, -0.350],
+        [-0.0300, 0.030, -0.400], [0.0140, 0.043, -0.480], [-0.0140, 0.043, -0.540],
+        [0.0140, 0.043, -0.610], [-0.0140, 0.043, -0.670], [0.0140, 0.043, -0.760],
+        [-0.0140, 0.043, -0.820], [0.0140, 0.043, -0.900], [-0.0140, 0.043, -0.960]
+      ];
+      for (let i = 0; i < bulbSpots.length; i++) {
+        const b = tag(mesh(bulbGeo, this.awpLights[i % 3], bulbSpots[i][0], bulbSpots[i][1], bulbSpots[i][2]));
+        b.scale.setScalar(0.34);
+        /* 전구 소켓(작은 금색 캡) */
+        tag(mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.005, 5), gold, bulbSpots[i][0], bulbSpots[i][1] - 0.006, bulbSpots[i][2])).rotation.x = Math.PI / 2;
+      }
+
+      /* ---- 흔들리는 크리스마스 별 참 (리시버 오른쪽) ---- */
+      const charmRoot = new THREE.Group();
+      charmRoot.position.set(0.042, 0.030, 0.020);
+      charmRoot.userData.noSkin = true;
+      d.add(charmRoot);
+      this.awpCharm = charmRoot;
+      const chain = gold;
+      for (let i = 0; i < 3; i++) {
+        tag(mesh(new THREE.TorusGeometry(0.0055, 0.0016, 4, 8), chain, 0, -0.012 - i * 0.014, 0)).rotation.y = Math.PI / 2;
+      }
+      const star = tag(mesh(new THREE.OctahedronGeometry(0.017, 0), gold, 0, -0.070, 0));
+      star.scale.set(1, 1.25, 0.45);
+      const star2 = tag(mesh(new THREE.OctahedronGeometry(0.011, 0), candyW, 0, -0.070, 0));
+      star2.rotation.z = Math.PI / 4; star2.scale.set(1, 1.25, 0.42);
+      this.awpCharmSwing = 0; this.awpCharmVel = 0;
+      /* 리시버 위 작은 리본 (참 윗부분) */
+      tag(mesh(new THREE.BoxGeometry(0.020, 0.010, 0.012), candyR, 0.042, 0.036, 0.020));
+      tag(mesh(new THREE.BoxGeometry(0.022, 0.006, 0.013), holly, 0.042, 0.030, 0.020));
+    }
+    /* 크리스마스 AWP 연출 — 전구 반짝임 + 별 참 흔들림 (스킨일 때만) */
+    awpXmasUpdate(dt) {
+      if (!this.awpXmasDeco || !this.awpXmasDeco.visible) return;
+      this._xmasT = (this._xmasT || 0) + dt;
+      const t = this._xmasT;
+      for (let i = 0; i < 3; i++) {
+        const m = this.awpLights[i];
+        const k = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * (3.1 + i * 0.9) + i * 2.1));
+        const base = this.awpLightBase[i];
+        const r = ((base >> 16) & 255) / 255, g = ((base >> 8) & 255) / 255, b = (base & 255) / 255;
+        m.color.setRGB(r * k, g * k, b * k);
+      }
+      /* 별 참 — 총이 움직이거나 반동이 오면 흔들리는 작은 진자 */
+      const kickNow = this.kick || 0;
+      const dk = kickNow - (this._charmLastKick || 0);
+      this._charmLastKick = kickNow;
+      this.awpCharmVel += (dk * 9.0 + (this.kickRot || 0) * 0.4) * dt;
+      this.awpCharmVel += (-this.awpCharmSwing * 42 - this.awpCharmVel * 6.5) * dt;
+      this.awpCharmSwing += this.awpCharmVel * dt;
+      this.awpCharmSwing = U.clamp(this.awpCharmSwing, -0.85, 0.85);
+      if (this.awpCharm) {
+        this.awpCharm.rotation.z = this.awpCharmSwing;
+        this.awpCharm.rotation.x = this.awpCharmSwing * 0.45;
+      }
+    }
+
     resize(aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
     setADS(on) { this.adsTarget = on ? 1 : 0; }
     isReloading() { return this.reloadT >= 0; }
@@ -1058,6 +1217,7 @@
            (탄이 남아 있었으면 약실 탄피 한 발 배출), 열린 채로 탄창을 바꾼 다음 마지막에 앞으로 민다.
            마지막 탄 뒤 이미 열려 있으면 그대로 둔다. */
         this.boltT = -1;
+        this.awpEjectPending = false;
         this.awpPullAtReload = this.boltOpen ? 0 : 1;
         this.awpPullDone = false;
         this.awpEjectAtPull = (this.awpAmmo > 0);
@@ -1084,11 +1244,18 @@
         this.muzzle.material.rotation = Math.random() * 6.28;
         this.muzzle.scale.setScalar(U.rand(0.24, 0.38));
         this.muzzleLight.intensity = 3.0;
+        /* 🎄 크리스마스 스킨 — 빨강·초록·금·눈색 불꽃이 매 발마다 번갈아 */
+        if (this.awpSkin === 'xmas' && this.muzzle.material) {
+          const fc = [0xff5a5a, 0x6ff09a, 0xffd465, 0xffffff][(Math.random() * 4) | 0];
+          this.muzzle.material.color.setHex(fc);
+          if (this.muzzleLight) this.muzzleLight.color.setHex(fc);
+        }
         if (ammoLeft !== undefined) this.awpAmmo = ammoLeft;
         this.boltHold = (this.awpAmmo <= 0);   /* 마지막(5발째)이면 노리쇠를 열어 둔다 */
         /* 발사 반동을 먼저 느낀 뒤(약 0.25초) 오른손이 노리쇠로 올라간다 */
         this.boltDelay = 0.25;
         this.boltT = 0.0001;
+        this.awpEjectPending = true;   /* 실제 배출은 노리쇠가 끝까지 당겨지는 순간(t≈0.30)에 */
         return;
       }
       if (this.weapon === 'snowball') {
@@ -1118,6 +1285,12 @@
       this.muzzle.material.rotation = Math.random() * 6.28;
       this.muzzle.scale.setScalar(U.rand(0.15, 0.26));
       this.muzzleLight.intensity = 2.2;
+      /* 🎄 크리스마스 M4A1 — 빨강·초록·금·눈색 불꽃이 매 발마다 번갈아 */
+      if (this.skin === 'xmas' && this.muzzle.material) {
+        const fc = [0xff5a5a, 0x6ff09a, 0xffd465, 0xffffff][(Math.random() * 4) | 0];
+        this.muzzle.material.color.setHex(fc);
+        if (this.muzzleLight) this.muzzleLight.color.setHex(fc);
+      }
       if (this.shells.length >= 20) {
         const old = this.shells.shift();
         this.scene.remove(old);
@@ -1427,8 +1600,8 @@
       }
       }
 
-      /* 🎯 에땁 — 노리쇠 사이클 · 장전 손놀림 · 탄창 */
-      if (this.weapon === 'awp') this.awpUpdate(dt);
+      /* 🎯 에땁 — 노리쇠 사이클 · 장전 손놀림 · 탄창 · 🎄 크리스마스 연출 */
+      if (this.weapon === 'awp') { this.awpUpdate(dt); this.awpXmasUpdate(dt); }
 
       /* flash */
       if (this.flashT > 0) {
@@ -1522,6 +1695,11 @@
         /* 사격 직후 노리쇠 — 올린다 → 뒤로 땅긴다 → 앞으로 민다 → 내린다 */
         this.boltT += dt;
         const t = this.boltT - (this.boltDelay || 0);
+        /* 🎯 노리쇠가 끝까지 당겨진 순간(아직 뒤에 머무는 t=0.30)에 .338 탄피가 튀어나온다 */
+        if (t >= 0.30 && this.awpEjectPending) {
+          this.awpEjectPending = false;
+          if (this.onAwpBoltPull) this.onAwpBoltPull(true);
+        }
         if (t < 0) { /* 반동 여운 — 노리쇠는 그대로 두고 오른손도 그립에 둔다 */ }
         else if (t < 0.10) { rot = 1.45 * sm(t / 0.10); boltK = sm(t / 0.07); }
         else if (t < 0.30) { rot = 1.45; pull = 0.105 * sm((t - 0.10) / 0.18); boltK = 1; }

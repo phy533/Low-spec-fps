@@ -102,6 +102,7 @@
     { id: 'snowball', name: '스노우볼 건', icon: '❄️' },
     { id: 'santa', name: '산타 스킨', icon: '🎅' },
     { id: 'xmas', name: '크리스마스 M4A1', icon: '🎄' },
+    { id: 'awp-xmas', name: '크리스마스 AWP', icon: '🎄' },
     { id: 'm4-woodland', name: 'M4A1 우드랜드 카모', icon: '🎨' },
     { id: 'm4-snow', name: 'M4A1 설원 카모', icon: '🎨' },
     { id: 'm4-navy', name: 'M4A1 네이비 지오메트릭', icon: '🎨' },
@@ -250,14 +251,15 @@
 
       this.settings = {
         sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', charSkin: 'default', btnPos: {}, map: 'arena',
-        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid', awpZoom: 2.0, minimap: true
+        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid', awpZoom: 2.0, minimap: true, fireLook: false,
+        awpSkin: 'default'
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
         deaths: 0, wins: 0,
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
         snowballUnlocked: false, santaUnlocked: false, m4Skins: [],
-        awpUnlocked: false, normalAttendDays: 0, normalLastAttend: ''
+        awpUnlocked: false, awpXmasUnlocked: false, normalAttendDays: 0, normalLastAttend: ''
       };
       /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
@@ -433,7 +435,9 @@
         this.profile.xmasSkinUnlocked = false;
         this.profile.snowballUnlocked = false;
         this.profile.santaUnlocked = false;
+        this.profile.awpXmasUnlocked = false;
         this.settings.skin = 'default';
+        this.settings.awpSkin = 'default';
         this.settings.charSkin = 'default';
         this.settings.weapon = 'm4a1';
         this.weapon = 'm4a1';
@@ -507,6 +511,42 @@
     skinAllowed(id) {
       if (id !== 'xmas') return true;
       return !!this.profile.xmasSkinUnlocked || !!this.devUnlocked;
+    }
+    /* 🎄 크리스마스 AWP 스킨 (한정 · 크리스마스 상점 80코인) */
+    awpXmasPrice() { return 80; }
+    awpSkinAllowed() { return !!this.profile.awpXmasUnlocked || !!this.devUnlocked; }
+    awpSkinId() { return (this.settings.awpSkin === 'xmas' && this.awpSkinAllowed()) ? 'xmas' : 'default'; }
+    awpSkinLabel() { return this.awpSkinId() === 'xmas' ? '🎄 크리스마스 AWP' : '기본 AWP'; }
+    awpSkinList() {
+      return [
+        { id: 'default', name: '기본 AWP', img: 'assets/inv-awp.png', owned: true },
+        { id: 'xmas', name: '🎄 크리스마스 AWP', img: 'assets/awp-xmas.png', owned: this.awpSkinAllowed() }
+      ];
+    }
+    equipAwpSkin(id) {
+      if (id === 'xmas' && !this.awpSkinAllowed()) {
+        this.toast('🎄 크리스마스 AWP 는 크리스마스 상점에서 ' + this.awpXmasPrice() + '코인이에요', 2600);
+        this.openShop();
+        return false;
+      }
+      this.settings.awpSkin = id === 'xmas' ? 'xmas' : 'default';
+      this._equipLockUntil = Date.now() + 20000;
+      this.saveSettings();
+      this.applyWeapon();
+      this.audio.ui();
+      this.renderM4Detail();
+      this.refreshWardrobeUI();
+      return true;
+    }
+    /* 🎄 지금 든 총이 크리스마스 스킨인가 (예광탄·탄피 색에 쓴다) */
+    festiveGun(kind) {
+      if (kind === 'sniper') return this.awpSkinId() === 'xmas';
+      if (kind === 'rifle') return this.settings.skin === 'xmas' && this.skinAllowed('xmas');
+      return false;
+    }
+    festiveColor(kind) {
+      const pal = [0xff5a5a, 0x6ff09a, 0xffd465, 0xffffff];
+      return pal[(Math.random() * pal.length) | 0];
     }
     /* 🎨 M4A1 카모 스킨 — 보유 목록(로컬·서버 owned_skins) */
     camoDefs() { return (window.LSF && LSF.CAMO_SKINS) || {}; }
@@ -589,6 +629,8 @@
       if (changed) { this._reloadId = (this._reloadId || 0) + 1; clearTimeout(this._reloadDelayT); }
       this.weapon = w;
       if (this.vm && this.vm.setWeapon) this.vm.setWeapon(w);
+      /* 🎄 크리스마스 AWP 스킨 — 보유하지 않았으면 기본 스킨으로 */
+      if (this.vm && this.vm.setAwpSkin) this.vm.setAwpSkin(this.awpSkinId());
       const W = this.wpn();
       if (changed && this.P) {
         this.P.ammo = W.mag;
@@ -950,10 +992,11 @@
         cards.push({ kind: 'gun', id: 'm4a1', name: 'M4A1', img: 'assets/inv-m4a1.png', on: cur === 'm4a1', sub: skinLbl === '기본' ? '' : skinLbl });
         /* 🎯 AWP — 사기 전에는 잠금 카드로 보이고, 누르면 일반 상점으로 간다 */
         const awpOk = this.weaponAllowed('awp');
+        const awpSkinTxt = this.awpSkinId() === 'xmas' ? '🎄 크리스마스' : '';
         cards.push({
-          kind: 'gun', id: 'awp', name: 'AWP', img: 'assets/inv-awp.png',
+          kind: 'gun', id: 'awp', name: 'AWP', img: this.awpSkinId() === 'xmas' ? 'assets/awp-xmas.png' : 'assets/inv-awp.png',
           on: cur === 'awp' && awpOk, locked: !awpOk,
-          sub: awpOk ? '' : '🔒 ' + AWP_PRICE + '코인'
+          sub: awpOk ? awpSkinTxt : '🔒 ' + AWP_PRICE + '코인'
         });
         if (this.weaponAllowed('snowball')) {
           cards.push({ kind: 'gun', id: 'snowball', name: '스노우볼 건', img: 'assets/inv-snowball.png', on: cur === 'snowball' });
@@ -997,8 +1040,9 @@
     /* ============================================================
        🔫 M4A1 상세 · 스킨 고르기 (인벤토리 소총 탭)
        ============================================================ */
-    openM4Detail() {
+    openM4Detail(gun) {
       if (!$('invGunDetail')) return;
+      this._detailGun = gun === 'awp' ? 'awp' : 'm4a1';
       this._m4Detail = true;
       $('invGunDetail').classList.remove('hidden');
       if ($('invTabs')) $('invTabs').classList.add('hidden');
@@ -1015,16 +1059,21 @@
       if (!quiet) this.audio.ui();
     }
     renderM4Detail() {
-      const list = this.m4SkinList();
+      const isAwp = this._detailGun === 'awp';
+      const list = isAwp ? this.awpSkinList() : this.m4SkinList();
+      const curId = isAwp ? this.awpSkinId() : this.settings.skin;
       if ($('igdShot')) {
-        const cur = list.find(s => s.id === this.settings.skin) || list[0];
+        const cur = list.find(s => s.id === curId) || list[0];
         $('igdShot').src = cur.img + '?v=' + ASSET_V;
       }
-      if ($('igdName')) $('igdName').textContent = 'M4A1';
-      if ($('igdSub')) $('igdSub').textContent = '돌격소총 · 5.56×45mm · ' + this.m4SkinLabel();
+      if ($('igdName')) $('igdName').textContent = isAwp ? 'AWP' : 'M4A1';
+      if ($('igdSub')) $('igdSub').textContent = isAwp
+        ? '볼트액션 저격총 · .338 Lapua · ' + this.awpSkinLabel()
+        : '돌격소총 · 5.56×45mm · ' + this.m4SkinLabel();
+      if ($('igdSecTitle')) $('igdSecTitle').textContent = isAwp ? 'AWP 스킨' : 'M4A1 스킨';
       const eq = $('igdEquip');
       if (eq) {
-        const on = this.weapon === 'm4a1';
+        const on = this.weapon === (isAwp ? 'awp' : 'm4a1');
         eq.classList.toggle('on', on);
         eq.textContent = on ? '장착 중' : '장착하기';
       }
@@ -1035,9 +1084,9 @@
       const grid = $('igdSkins');
       if (!grid) return;
       grid.innerHTML = list.map((s) => {
-        const on = this.settings.skin === s.id;
+        const on = curId === s.id;
         const lock = !s.owned;
-        const note = on ? '장착 중' : (lock ? '🔒 ' + M4_SKIN_PRICE + '코인' : (s.id === 'default' ? '기본' : '눌러서 입기'));
+        const note = on ? '장착 중' : (lock ? '🔒 ' + (isAwp ? this.awpXmasPrice() : M4_SKIN_PRICE) + '코인' : (s.id === 'default' ? '기본' : '눌러서 입기'));
         return '<button class="igd-skin' + (on ? ' on' : '') + (lock ? ' lock' : '') + '" type="button" data-m4skin="' + s.id + '" title="' + s.name + '">' +
             '<img src="' + s.img + '?v=' + ASSET_V + '" alt="' + s.name + '" draggable="false">' +
             '<span>' + s.name + '</span><i>' + note + '</i></button>';
@@ -1068,6 +1117,25 @@
         foot = '<button class="go" data-shop-buy="santa" type="button">' + price + '코인에 사기</button>' +
           (short ? '<span class="shop-note">' + (price - have) + '코인 더 모으면 살 수 있어요</span>' : '');
       }
+      /* 🎄 크리스마스 AWP — 80 크리스마스 코인 (AWP 를 먼저 보유해야 한다) */
+      const aPrice = this.awpXmasPrice();
+      const aOwned = this.awpSkinAllowed();
+      const aOn = this.awpSkinId() === 'xmas';
+      const aShort = have < aPrice;
+      const aHasGun = this.weaponAllowed('awp');
+      let aFoot;
+      if (aOn) {
+        aFoot = '<span class="shop-state">장착 중</span>' +
+          '<button class="go ghost" data-shop-aunequip="awp-xmas" type="button">기본 AWP 로</button>';
+      } else if (aOwned) {
+        aFoot = '<span class="shop-state owned">보유 중</span>' +
+          '<button class="go" data-shop-aequip="awp-xmas" type="button">장착하기</button>';
+      } else if (!aHasGun) {
+        aFoot = '<span class="shop-note">🎯 AWP 를 먼저 사야 스킨을 쓸 수 있어요 (일반 상점 ' + AWP_PRICE + '코인)</span>';
+      } else {
+        aFoot = '<button class="go" data-shop-abuy="awp-xmas" type="button">' + aPrice + '코인에 사기</button>' +
+          (aShort ? '<span class="shop-note">' + (aPrice - have) + '코인 더 모으면 살 수 있어요</span>' : '');
+      }
       body.innerHTML =
         '<div class="shop-card' + (on ? ' on' : '') + '">' +
           '<div class="shop-shot"><img src="assets/inv-santa.png?v=' + ASSET_V + '" alt="산타 스킨" draggable="false"></div>' +
@@ -1076,6 +1144,15 @@
               '<span class="shop-price' + ((!owned && short) ? ' short' : '') + '">' + COIN_SVG + ' ' + price + '코인</span></div>' +
             '<p class="shop-desc">빨간 코트에 흰 털 단, 금색 버클 벨트, 덥수룩한 흰 수염과 방울 모자 — 크리스마스 한정 캐릭터 스킨</p>' +
             '<div class="shop-foot">' + foot + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="shop-card' + (aOn ? ' on' : '') + '">' +
+          '<div class="shop-shot"><img src="assets/awp-xmas.png?v=' + ASSET_V + '" alt="크리스마스 AWP" draggable="false"></div>' +
+          '<div class="shop-mid">' +
+            '<div class="shop-line"><b class="shop-name">🎄 크리스마스 AWP</b>' +
+              '<span class="shop-price' + ((!aOwned && aShort) ? ' short' : '') + '">' + COIN_SVG + ' ' + aPrice + '코인</span></div>' +
+            '<p class="shop-desc">진홍 스톡에 솔잎색 리시버, 금색 트림과 지팡이 사탕 줄무늬 — 반짝이는 전구와 흔들리는 별 참, 축제색 .338 예광탄까지. 크리스마스 한정 AWP 스킨</p>' +
+            '<div class="shop-foot">' + aFoot + '</div>' +
           '</div>' +
         '</div>';
     }
@@ -1099,6 +1176,34 @@
       this.syncCoinChips();
       this.refreshWardrobeUI();
       this.toast('🎅 산타 스킨을 샀어요! 바로 입었어요', 2600);
+      return true;
+    }
+    /* 🎄 크리스마스 AWP 구매 — 80 크리스마스 코인 차감 + 해금 + 바로 장착 */
+    buyAwpXmas() {
+      const price = this.awpXmasPrice();
+      if (this.profile.awpXmasUnlocked) return this.equipAwpSkin('xmas');
+      if (!this.weaponAllowed('awp')) {
+        this.toast('🎯 AWP 를 먼저 사야 크리스마스 스킨을 쓸 수 있어요', 2600);
+        this.openGoldShop();
+        return false;
+      }
+      const have = this.coins();
+      if (have < price) {
+        this.toast('코인이 조금 모자라요 · 크리스마스 AWP 는 ' + price + '코인, 지금 ' + have + '코인이에요', 2800);
+        this.audio.ui();
+        return false;
+      }
+      this.profile.coins = have - price;
+      this.profile.awpXmasUnlocked = true;
+      this.settings.awpSkin = 'xmas';
+      this.settings.weapon = 'awp';
+      this._equipLockUntil = Date.now() + 20000;
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
+      this.saveSettings();
+      this.applyWeapon();
+      this.syncCoinChips();
+      this.refreshWardrobeUI();
+      this.toast('🎄 크리스마스 AWP 를 샀어요! 바로 들었어요', 2800);
       return true;
     }
 
@@ -1734,7 +1839,7 @@
         deaths: 0, wins: 0,
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
         snowballUnlocked: false, santaUnlocked: false, m4Skins: [], owner: '',
-        awpUnlocked: false, normalAttendDays: 0, normalLastAttend: ''
+        awpUnlocked: false, awpXmasUnlocked: false, normalAttendDays: 0, normalLastAttend: ''
       };
       if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
       this.settings.skin = 'default';
@@ -1775,12 +1880,15 @@
       }
       /* 🎨 카모 스킨을 입고 있으면 그대로 올린다 */
       if (this.camoDefs()[this.settings.skin] && this.m4SkinOwned(this.settings.skin)) st.skin = this.settings.skin;
+      /* 🎄 크리스마스 AWP 를 입고 있으면 equipped_skin 자리에 'awp-xmas' 로 올린다 (칸 추가 없이) */
+      if (this.awpSkinId() === 'xmas') st.skin = 'awp-xmas';
       /* ❄️ 보유한 무기·스킨을 한 배열로 올린다 (owned_skins jsonb 를 그대로 재사용) */
       const owned = ['default'];
       if (this.profile.xmasSkinUnlocked) owned.push('xmas');
       if (this.profile.snowballUnlocked) owned.push('snowball');
       if (this.profile.santaUnlocked) owned.push('santa');
       if (this.profile.awpUnlocked) owned.push('awp');
+      if (this.profile.awpXmasUnlocked) owned.push('awp-xmas');
       this.m4SkinsOwned().forEach((id) => { if (this.camoDefs()[id]) owned.push('m4-' + id); });
       if (owned.length > 1) {
         st.skins = owned;
@@ -1808,9 +1916,11 @@
         this.profile.xmasSkinUnlocked = false; this.profile.snowballUnlocked = false;
         this.profile.santaUnlocked = false; this.profile.m4Skins = [];
         this.profile.awpUnlocked = false;
+        this.profile.awpXmasUnlocked = false;
         this.profile.normalAttendDays = 0; this.profile.normalLastAttend = '';
         if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
         this.settings.skin = 'default';
+        this.settings.awpSkin = 'default';
         this.settings.charSkin = 'default';
         this.settings.name = '플레이어';
         if (this.P) this.P.name = '플레이어';
@@ -1837,6 +1947,7 @@
       this.profile.santaUnlocked = skins.indexOf('santa') >= 0;
       /* 🎯 AWP 보유 (일반 상점 1000골드 구매) */
       this.profile.awpUnlocked = skins.indexOf('awp') >= 0;
+      this.profile.awpXmasUnlocked = skins.indexOf('awp-xmas') >= 0;
       /* 📅 일반 출석 — 서버가 모르는 예전 기록이면 이 기기 값을 지킨다 */
       const naDays = int(p.normal_attend_days, this.normalAttendDays());
       this.profile.normalAttendDays = clamp(Math.max(naDays, this.normalAttendDays()), 0, NORMAL_ATTEND_MAX);
@@ -1862,7 +1973,9 @@
         else if (p.equipped_weapon === 'm4a1' && !localAwp) this.settings.weapon = 'm4a1';
         /* 진짜로 보유한 스킨만 서버 값을 따른다 (개발자 모드·기기 전용 스킨은 그대로) */
         const es = String(p.equipped_skin || '');
-        if (es === 'xmas' && this.profile.xmasSkinUnlocked) {
+        if (es === 'awp-xmas') {
+          this.settings.awpSkin = this.profile.awpXmasUnlocked ? 'xmas' : 'default';
+        } else if (es === 'xmas' && this.profile.xmasSkinUnlocked) {
           this.settings.skin = 'xmas';
         } else if (this.camoDefs()[es] && this.m4SkinOwned(es)) {
           this.settings.skin = es;
@@ -2460,12 +2573,22 @@
           const b = e.target.closest('[data-m4skin]');
           if (!b) return;
           const id = b.getAttribute('data-m4skin');
+          if (this._detailGun === 'awp') {
+            this.equipAwpSkin(id);
+            this.renderM4Detail();
+            this.renderInventory();
+            return;
+          }
           if (id !== 'default' && id !== 'xmas' && !this.m4SkinOwned(id)) { this.openGoldShop(); return; }
           this.equipM4Skin(id);
           this.renderM4Detail();
           this.renderInventory();
         });
       }
+      if ($('igdEquip')) $('igdEquip').addEventListener('click', () => {
+        this.equipWeapon(this._detailGun === 'awp' ? 'awp' : 'm4a1');
+        this.renderM4Detail(); this.renderInventory();
+      });
       go('invGoAttend', () => { this.openAttendance('invModal'); });
       const invGrid = $('invGrid');
       if (invGrid) {
@@ -2473,7 +2596,11 @@
           const g = e.target.closest('[data-inv-gun]');
           if (g) {
             const id = g.getAttribute('data-inv-gun');
-            if (id === 'm4a1') { this.openM4Detail(); return; }
+            if (id === 'm4a1') { this.openM4Detail('m4a1'); return; }
+            if (id === 'awp') {
+              if (!this.weaponAllowed('awp')) { this.equipWeapon('awp'); return; }
+              this.openM4Detail('awp'); return;
+            }
             this.equipWeapon(id); this.renderInventory(); return;
           }
           const ch = e.target.closest('[data-inv-char]');
@@ -2493,7 +2620,10 @@
       const shopBody = $('shopBody');
       if (shopBody) {
         shopBody.addEventListener('click', (e) => {
-          if (e.target.closest('[data-shop-buy]')) { this.buySantaSkin(); return; }
+          if (e.target.closest('[data-shop-abuy]')) { this.buyAwpXmas(); this.renderShop(); return; }
+          if (e.target.closest('[data-shop-aequip]')) { this.equipAwpSkin('xmas'); this.renderShop(); return; }
+          if (e.target.closest('[data-shop-aunequip]')) { this.equipAwpSkin('default'); this.renderShop(); return; }
+          if (e.target.closest('[data-shop-buy]')) { this.buySantaSkin(); this.renderShop(); return; }
           if (e.target.closest('[data-shop-equip]')) { this.equipCharSkin('santa'); this.renderShop(); return; }
           if (e.target.closest('[data-shop-unequip]')) { this.equipCharSkin('default'); this.renderShop(); return; }
         });
@@ -2807,6 +2937,12 @@
         $('soundTog').classList.toggle('on', this.settings.sound);
         this.saveSettings();
       });
+      go('fireLookTog', () => {
+        this.settings.fireLook = !this.settings.fireLook;
+        $('fireLookTog').textContent = this.settings.fireLook ? '켜짐' : '꺼짐';
+        $('fireLookTog').classList.toggle('on', this.settings.fireLook);
+        this.saveSettings();
+      });
       go('shakeTog', () => {
         this.settings.shake = !this.settings.shake;
         $('shakeTog').textContent = this.settings.shake ? '켜짐' : '꺼짐';
@@ -2909,6 +3045,10 @@
       $('soundTog').classList.toggle('on', this.settings.sound);
       $('shakeTog').textContent = this.settings.shake ? '켜짐' : '꺼짐';
       $('shakeTog').classList.toggle('on', this.settings.shake);
+      if ($('fireLookTog')) {
+        $('fireLookTog').textContent = this.settings.fireLook ? '켜짐' : '꺼짐';
+        $('fireLookTog').classList.toggle('on', !!this.settings.fireLook);
+      }
       this.syncMinimapUI();
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
@@ -3571,6 +3711,45 @@
         el.addEventListener('mouseleave', (e) => { if (el.classList.contains('on')) end(e); });
       };
       holdBtn('btnFire', () => { this.input.fire = true; this.fire(); }, () => { this.input.fire = false; });
+      /* 🔫 발사 중 시점 회전 (설정 · 기본 꺼짐) — 발사 버튼을 누른 채로 끌면
+         그 손가락으로도 시점이 돌아가고, 사격은 계속된다. 오른쪽 시점 드래그와 같은 감도식. */
+      const fireBtn = $('btnFire');
+      if (fireBtn) {
+        let flId = null, flx = 0, fly = 0;   /* flId: 터치 identifier, -1 = 마우스 */
+        const flStart = (e) => {
+          if (!this.settings.fireLook) { flId = null; return; }
+          const t = (e.changedTouches && e.changedTouches[0]) || null;
+          flId = t ? t.identifier : -1;
+          flx = t ? t.clientX : e.clientX;
+          fly = t ? t.clientY : e.clientY;
+        };
+        const flMove = (e) => {
+          if (flId === null || !this.settings.fireLook) return;
+          let t = null;
+          if (flId === -1) t = e;
+          else {
+            const list = e.touches || e.changedTouches || [];
+            for (let i = 0; i < list.length; i++) if (list[i].identifier === flId) { t = list[i]; break; }
+          }
+          if (!t || this.state !== 'playing') return;
+          const dx = t.clientX - flx, dy = t.clientY - fly;
+          if (!dx && !dy) return;
+          flx = t.clientX; fly = t.clientY;
+          const sc = this.lookSpeed() * 1.25;
+          this.P.yaw -= dx * sc;
+          this.P.pitch = clamp(this.P.pitch - dy * sc, -1.45, 1.45);
+          this.lookInputT = 0;
+          if (e.cancelable) e.preventDefault();
+        };
+        const flEnd = () => { flId = null; };
+        fireBtn.addEventListener('touchstart', flStart, { passive: true });
+        fireBtn.addEventListener('touchmove', flMove, { passive: false });
+        fireBtn.addEventListener('touchend', flEnd);
+        fireBtn.addEventListener('touchcancel', flEnd);
+        fireBtn.addEventListener('mousedown', flStart);
+        fireBtn.addEventListener('mousemove', flMove);
+        window.addEventListener('mouseup', flEnd);
+      }
       holdBtn('btnAds', () => {
         if (this.settings.adsMode === 'toggle') {
           this.input.ads = !this.input.ads;
@@ -3593,39 +3772,22 @@
       $('btnJump').addEventListener('mousedown', () => { this.input.jumpHeld = true; });
       window.addEventListener('mouseup', () => { this.input.jumpHeld = false; });
       $('btnJump').addEventListener('click', () => this.tryJump());
-      /* 🧎 앉기 / 엎드리기 — 한 버튼. 짧게 누르면 앉기 토글, 0.35초 길게 누르면 엎드리기 토글 */
+      /* 🧎 앉기 · 엎드리기 — 한 버튼, 누를 때마다 3단계 순환
+         서기 → (1번) 웅크리기 → (2번) 엎드리기 → (3번) 일어서기 */
       const crouchBtn = $('btnCrouch');
       if (crouchBtn) {
-        let cTimer = null, cLong = false;
-        const pressDown = (e) => {
+        const tapCrouch = (e) => {
           if (e && e.cancelable) e.preventDefault();
-          if (this.state !== 'playing' || this.P.dead) return;
-          this.input.crouchHeld = true;
-          cLong = false;
-          clearTimeout(cTimer);
-          cTimer = setTimeout(() => {
-            cLong = true;
-            if (!this.devOn('fly')) this.toggleProne();
-          }, 350);
-        };
-        const pressUp = (e) => {
-          if (e && e.cancelable) e.preventDefault();
-          clearTimeout(cTimer);
-          this.input.crouchHeld = false;
+          if (this.devOn('fly')) return;
           this._crouchTapAt = performance.now();
-          if (!cLong && !this.devOn('fly')) this.toggleCrouch();
-          cLong = false;
+          this.cycleStance();
         };
-        crouchBtn.addEventListener('touchstart', pressDown, { passive: false });
-        crouchBtn.addEventListener('touchend', pressUp, { passive: false });
-        crouchBtn.addEventListener('touchcancel', pressUp, { passive: false });
-        crouchBtn.addEventListener('mousedown', pressDown);
-        crouchBtn.addEventListener('mouseup', pressUp);
-        crouchBtn.addEventListener('mouseleave', () => { clearTimeout(cTimer); this.input.crouchHeld = false; cLong = false; });
-        /* 터치 뒤 따라오는 click 이 한 번 더 토글하지 않게 (키보드·자동화 click 은 통과) */
+        crouchBtn.addEventListener('touchstart', tapCrouch, { passive: false });
+        crouchBtn.addEventListener('mousedown', tapCrouch);
+        /* 터치 뒤 따라오는 click 이 한 번 더 넘기지 않게 (키보드·자동화 click 은 통과) */
         crouchBtn.addEventListener('click', () => {
           if (performance.now() - (this._crouchTapAt || 0) < 450) return;
-          if (!this.devOn('fly')) this.toggleCrouch();
+          if (!this.devOn('fly')) this.cycleStance();
         });
       }
       /* 🛷 슬라이드 — 전용 버튼 (1.5초 쿨타임 · 기력 5) */
@@ -3690,12 +3852,26 @@
     syncStanceUI() {
       const b = $('btnCrouch');
       if (b) {
-        b.classList.toggle('on', !!this.P.crouch);
-        b.classList.toggle('prone', !!this.P.prone);
+        const on = !!this.P.crouch, pr = !!this.P.prone;
+        b.classList.toggle('on', on);
+        b.classList.toggle('prone', pr);
+        /* 버튼 그림·글씨 = 다음에 할 동작 — ▼ 앉기 / ▬ 엎드리기 / ▲ 일어서기(▼ 를 위아래로 뒤집은 모양) */
+        const ic = b.querySelector('.cico'), tx = b.querySelector('.ctxt');
+        if (ic) ic.textContent = pr ? '▲' : on ? '▬' : '▼';
+        if (tx) tx.textContent = pr ? '일어서기' : on ? '엎드리기' : '앉기';
       }
       this.syncLeanUI();
     }
-    /* 앉기 토글 — 버튼 짧게 · 키보드 C/Ctrl */
+    /* 🧎 버튼 한 번 = 자세 한 단계 — 서기 → 앉기 → 엎드리기 → 서기 */
+    cycleStance() {
+      if (this.state !== 'playing' || this.P.dead) return;
+      const P = this.P;
+      if (P.prone) { P.prone = false; P.crouch = false; }            /* 엎드리기 → 일어서기 */
+      else if (P.crouch) { P.crouch = false; P.prone = true; P.slide.t = 0; }  /* 앉기 → 엎드리기 */
+      else { P.slide.t = 0; P.prone = false; P.crouch = true; }      /* 서기 → 앉기 */
+      this.syncStanceUI();
+    }
+    /* 앉기 토글 — 키보드 C/Ctrl */
     toggleCrouch() {
       if (this.state !== 'playing' || this.P.dead) return;
       const P = this.P;
@@ -4105,21 +4281,28 @@
       sol.torso.add(gsn);
       L.gunSnow = gsn;
       /* 🎯 AWP (에땁) — 개발자 모드에서 장착하면 로비 캐릭터도 들고 있는다 */
-      const gap = this.makeLobbyAwp();
+      const gap = this.makeLobbyAwp(false);
       gap.position.set(0.10, 0.335, 0.16);
       gap.rotation.x = 0.03;
       gap.visible = false;
       sol.torso.add(gap);
       L.gunAwp = gap;
+      /* 🎄 크리스마스 AWP — 같은 자리에 축제 버전을 하나 더 (장착한 것만 보인다) */
+      const gapx = this.makeLobbyAwp(true);
+      gapx.position.set(0.10, 0.335, 0.16);
+      gapx.rotation.x = 0.03;
+      gapx.visible = false;
+      sol.torso.add(gapx);
+      L.gunAwpXmas = gapx;
     }
 
     /* 로비용 AWP — 올리브 스톡 + 검은 총열·스코프 (3인칭) */
-    makeLobbyAwp() {
+    makeLobbyAwp(xmas) {
       const g = new THREE.Group();
-      const olive = U.flat(0x556042);
-      const oliveDk = U.flat(0x434f39);
-      const black = U.flat(0x171a1d);
-      const black2 = U.flat(0x252a2f);
+      const olive = U.flat(xmas ? 0xa51e24 : 0x556042);
+      const oliveDk = U.flat(xmas ? 0x184a2a : 0x434f39);
+      const black = U.flat(xmas ? 0x123322 : 0x171a1d);
+      const black2 = U.flat(xmas ? 0x8e1a20 : 0x252a2f);
       const add = (geo, mat, x, y, z) => {
         const m = new THREE.Mesh(geo, mat);
         m.position.set(x, y, z); g.add(m); return m;
@@ -4151,6 +4334,39 @@
       add(new THREE.BoxGeometry(0.012, 0.012, 0.06), black2, 0.030, 0.020, -0.03);
       add(new THREE.SphereGeometry(0.015, 6, 5), black2, 0.042, 0.020, -0.03);
       /* (양각대 없음 — 총열 아래는 깨끗하게) */
+      /* 🎄 크리스마스 AWP — 금색 트림 · 반짝 전구 · 별 참 (3인칭도 같은 느낌) */
+      if (xmas) {
+        const gold = U.flat(0xe8b93c);
+        const snow = U.flat(0xf4f1e8);
+        const candyR = U.flat(0xc9202a);
+        const addF = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+        const ring = addF(new THREE.TorusGeometry(0.0145, 0.003, 6, 12), gold, 0, 0.010, 0.870);
+        addF(new THREE.BoxGeometry(0.032, 0.004, 0.10), gold, 0, 0.045, -0.140);
+        addF(new THREE.SphereGeometry(0.017, 6, 5), gold, 0.042, 0.020, -0.030);
+        const lights = [0xff4b4b, 0x46e37e, 0xffd465];
+        for (let i = 0; i < 7; i++) {
+          const b = addF(new THREE.SphereGeometry(0.0055, 5, 4), new THREE.MeshBasicMaterial({ color: lights[i % 3] }),
+            (i % 2 ? 0.020 : -0.020), 0.030, 0.470 + i * 0.045);
+          b.scale.setScalar(0.9);
+        }
+        for (let i = 0; i < 3; i++) {
+          const sb = addF(new THREE.BoxGeometry(0.041, 0.010, 0.088), i % 2 ? candyR : snow, 0, -0.052 - i * 0.022, 0.020);
+          sb.rotation.x = -0.06;
+        }
+        /* 흔들리는 별 참 */
+        const charm = new THREE.Group();
+        charm.position.set(0.030, 0.010, 0.045);
+        g.add(charm);
+        for (let i = 0; i < 3; i++) {
+          const t = new THREE.Mesh(new THREE.TorusGeometry(0.005, 0.0015, 4, 8), gold);
+          t.position.set(0, -0.012 - i * 0.013, 0); t.rotation.y = Math.PI / 2; charm.add(t);
+        }
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 0), gold);
+        star.position.set(0, -0.068, 0); star.scale.set(1, 1.25, 0.45); charm.add(star);
+        g.userData.charm = charm;
+        g.userData.lights = [];
+        g.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial) g.userData.lights.push(o.material); });
+      }
       return g;
     }
 
@@ -4265,7 +4481,9 @@
         if (camo && L.gunCamoSkin !== camo) this.paintLobbyCamo(camo);
       }
       if (L.gunSnow) L.gunSnow.visible = sb;
-      if (L.gunAwp) L.gunAwp.visible = ap;
+      const apx = ap && this.awpSkinId() === 'xmas';
+      if (L.gunAwp) L.gunAwp.visible = ap && !apx;
+      if (L.gunAwpXmas) L.gunAwpXmas.visible = apx;
       if (L.self) L.self.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(11,22,34,.76)');
       /* 🎅 로비 캐릭터 복장(산타)도 함께 맞춘다 */
       this.applyCharSkin();
@@ -6637,15 +6855,13 @@
       }
       this.gunCool = W.rate;
       if (W.snow) this.audio.snowShot();
-      else if (W.sniper) { this.audio.awpShot(); this.audio.awpBolt(); }
+      else if (W.sniper) { this.audio.awpShot(); }   /* 노리쇠 소리·탄피는 노리쇠가 당겨질 때(약 0.55초 뒤) */
       else this.audio.shot();
       const tiredPre = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
       this.vm.shoot(1 + tiredPre * 0.7, W.sniper ? (this.devOn('infAmmo') ? 99 : P.ammo) : undefined);
-      if (!W.snow) {
-        /* 🎯 저격총 탄피는 노리쇠를 당기는 순간(약 0.2초 뒤)에 크게 튀어나온다 */
-        if (W.sniper) setTimeout(() => this.ejectShell('sniper'), 200);
-        else this.ejectShell('rifle');
-      }
+      if (!W.snow && !W.sniper) this.ejectShell('rifle');
+      /* 🎯 저격총 .338 탄피는 발사 순간이 아니라 노리쇠가 끝까지 당겨지는 순간에 나온다
+         (viewmodel 이 onAwpBoltPull 로 알려 준다 — 발사 0.25초 뒤 · 당김 최대 지점) */
       this.updateAmmo();
       $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 1 : (W.sniper ? 1 : 6)));
 
@@ -6711,8 +6927,24 @@
       const snow = !!W.snow;
       if (snow) this.spawnSnowballShot(muzzle, endPoint);
       else if (W.sniper) {
-        this.spawnTracer(muzzle, endPoint, 0xfff2cc);
-        this.spawnBulletStreak(muzzle, endPoint, 0xffe6a8, { trail: 2.6, speed: 150, width: 1.9 });
+        if (this.festiveGun('sniper')) {
+          /* 🎄 크리스마스 AWP — 빨강·초록·금·눈색 두 겹 예광탄 + 별가루 */
+          const c1 = this.festiveColor('sniper'), c2 = this.festiveColor('sniper');
+          this.spawnTracer(muzzle, endPoint, c1);
+          this.spawnTracer(muzzle, endPoint, 0xffffff);
+          this.spawnBulletStreak(muzzle, endPoint, c2, { trail: 2.6, speed: 150, width: 1.9 });
+          this.spawnSparkle(muzzle, [c1, c2, 0xffffff]);
+        } else {
+          this.spawnTracer(muzzle, endPoint, 0xfff2cc);
+          this.spawnBulletStreak(muzzle, endPoint, 0xffe6a8, { trail: 2.6, speed: 150, width: 1.9 });
+        }
+      } else if (this.festiveGun('rifle')) {
+        /* 🎄 크리스마스 M4A1 — 축제색 예광탄 (5.56 은 가늘고 짧게) */
+        const c1 = this.festiveColor('rifle'), c2 = this.festiveColor('rifle');
+        this.spawnTracer(muzzle, endPoint, c1);
+        this.spawnTracer(muzzle, endPoint, 0xffffff);
+        this.spawnBulletStreak(muzzle, endPoint, c2, { trail: 1.1, speed: 210, width: 0.7 });
+        this.spawnSparkle(muzzle, [c1, c2]);
       } else this.spawnTracer(muzzle, endPoint, 0xffd79a);
       /* 다른 플레이어 화면에도 내 탄환이 날아가는 게 보이도록 위치를 같이 보낸다 */
       if (this.netRole === 'host' || this.netRole === 'client') {
@@ -7372,6 +7604,8 @@
       cam.updateMatrixWorld(true);
       p.applyMatrix4(cam.matrixWorld);                // 카메라 공간 → 월드
       /* .338 은 5.56 보다 확실히 굵고 길다 */
+      const fest = this.festiveGun(sniper ? 'sniper' : 'rifle');
+      if (fest) this._initCandyShellMat();
       if (sniper) {
         if (!this._shellGeoSniper) {
           this._shellGeoSniper = new THREE.CylinderGeometry(0.0155, 0.0145, 0.078, 8);
@@ -7382,7 +7616,8 @@
         this._shellMat = new THREE.MeshBasicMaterial({ color: 0xe8c46a });
       }
       const m = new THREE.Mesh(sniper ? this._shellGeoSniper : this._shellGeo,
-        sniper ? this._shellMatSniper : this._shellMat);
+        fest ? (sniper ? this._shellMatCandyA : this._shellMatCandyM)
+             : (sniper ? this._shellMatSniper : this._shellMat));
       m.position.copy(p);
       const rY = U.rand(0, 6.28);
       m.rotation.set(Math.PI / 2, rY, 0);
@@ -7400,6 +7635,24 @@
       const spin = [U.rand(-26, -16), U.rand(-14, 14), U.rand(-34, -18)];
       this.shellsW.push({ m, v, spin, life: 5.0, floor: false, half: sniper ? 0.017 : 0.0105, flat: [Math.PI / 2, rY, 0] });
       while (this.shellsW.length > 40) { const o = this.shellsW.shift(); this.scene.remove(o.m); }
+    }
+
+    /* 🍬 크리스마스 탄피 재질 — 지팡이 사탕 줄무늬 텍스처 (한 번만 만든다) */
+    _initCandyShellMat() {
+      if (this._shellMatCandyM) return;
+      const c = document.createElement('canvas');
+      c.width = 32; c.height = 8;
+      const g2 = c.getContext('2d');
+      g2.fillStyle = '#f4f1e8'; g2.fillRect(0, 0, 32, 8);
+      g2.fillStyle = '#c9202a';
+      for (let i = -8; i < 32; i += 8) { g2.beginPath(); g2.moveTo(i, 0); g2.lineTo(i + 4, 0); g2.lineTo(i + 4 + 6, 8); g2.lineTo(i + 6, 8); g2.closePath(); g2.fill(); }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 1);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this._shellMatCandyM = new THREE.MeshLambertMaterial({ map: tex, color: 0xffffff, emissive: 0x3a0a0a });
+      /* .338 은 조금 더 붉고 금색이 도는 사탕 (크기는 그대로 커다랗게) */
+      this._shellMatCandyA = new THREE.MeshLambertMaterial({ map: tex, color: 0xffe1a8, emissive: 0x40200a });
     }
 
     dropMagazine() {
@@ -7641,6 +7894,24 @@
     /* ============================================================
        EFFECTS
        ============================================================ */
+    /* 🎄 축제 별가루 — 총구에서 잠깐 반짝 (가벼운 스프라이트 4개) */
+    spawnSparkle(point, colors) {
+      const g = new THREE.Group();
+      const n = 4;
+      for (let i = 0; i < n; i++) {
+        const c = colors[i % colors.length];
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          color: c, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        sp.position.copy(point);
+        sp.scale.setScalar(U.rand(0.035, 0.075));
+        sp.userData.v = V3(U.rand(-1.4, 1.4), U.rand(-1.0, 1.4), U.rand(-1.4, 0.6));
+        g.add(sp);
+      }
+      this.scene.add(g);
+      this.effects.push({ obj: g, life: 0.26, max: 0.26, kind: 'sparkle' });
+    }
+
     spawnTracer(a, b, color) {
       const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
       const mat = new THREE.LineBasicMaterial({ color: color || 0xffd79a, transparent: true, opacity: 0.85 });
@@ -8132,7 +8403,13 @@
         const e = this.effects[i];
         e.life -= dt;
         const k = Math.max(0, e.life / e.max);
-        if (e.kind === 'tracer') {
+        if (e.kind === 'sparkle') {
+          e.obj.children.forEach((sp) => {
+            sp.position.addScaledVector(sp.userData.v, dt * 0.6);
+            sp.userData.v.y -= 2.4 * dt;
+            sp.material.opacity = k * 0.95;
+          });
+        } else if (e.kind === 'tracer') {
           e.obj.material.opacity = k * 0.85;
         } else if (e.kind === 'streak') {
           e.travel += e.speed * dt;
@@ -8734,6 +9011,7 @@
       awp: () => ({
         weapon: game.weapon, ammo: game.P.ammo, mag: game.wpn().mag, reload: game.wpn().reload,
         zoom: +game.awpZoom.toFixed(2), scope: !!game.awpScopeOn, fov: +game.camera.fov.toFixed(2),
+        skin: game.awpSkinId(), festive: game.festiveGun('sniper'),
         boltT: game.vm.boltT, boltOpen: game.vm.boltOpen, boltHold: game.vm.boltHold,
         boltRot: game.vm.awpBolt ? +game.vm.awpBolt.rotation.z.toFixed(3) : null,
         boltPull: game.vm.awpBolt ? +game.vm.awpBolt.position.z.toFixed(3) : null,

@@ -4,8 +4,9 @@
   --line:#272d36; --line2:#39424e;
   --txt:#e8edf3; --dim:#8b96a4; --dim2:#5d6773;
   --amber:#ffc247; --amber2:#ff9f1c; --red:#ff4b4b; --green:#65e08a; --blue:#5fc8ff;
-  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
-  --sans:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,-apple-system,sans-serif;
+  /* 🔤 웹폰트(Noto Sans KR·Noto Color Emoji)를 index.html에서 불러온다 — 안드로이드·삼성 폰에서도 같은 글씨체·이모지 */
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Roboto Mono","Noto Color Emoji","Noto Sans KR",monospace;
+  --sans:"Noto Sans KR","Noto Color Emoji",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --safeT:env(safe-area-inset-top,0px); --safeB:env(safe-area-inset-bottom,0px);
   --safeL:env(safe-area-inset-left,0px); --safeR:env(safe-area-inset-right,0px);
   /* 📐 화면 크기에 비례하는 UI — 폰 가로 · 태블릿 · 데스크톱이 같은 비율로 보인다 */
@@ -36,7 +37,7 @@ canvas#gl.dead-blur{filter:blur(7px) brightness(.45)}
 /* 검색·검증용 요약 — 화면에는 보이지 않는다 */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
-input,select{font-family:inherit}
+input,select,textarea{font-family:inherit}
 
 /* ---------- generic screens ---------- */
 .screen{position:absolute;inset:0;display:none;place-items:center;z-index:40;
@@ -635,6 +636,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .tbtn span{white-space:nowrap}
 /* 앉기 / 엎드리기 — 한 버튼 (두 줄) */
 .tbtn.crouch span{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.05}
+.tbtn.crouch span i{font-style:normal;font-size:12px;line-height:1;opacity:.95}
 .tbtn.crouch span small{font-size:7.5px;font-weight:700;opacity:.75;letter-spacing:0}
 .tbtn.crouch.prone span small{opacity:1}
 .tbtn.fire{right:calc(16px + var(--safeR));bottom:calc(16px + var(--safeB));width:86px;height:86px;
@@ -825,19 +827,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .ed-stage{position:absolute;inset:0;pointer-events:none}
 .ed-btn{pointer-events:auto!important;touch-action:none;border-style:dashed!important;border-color:var(--amber)!important;cursor:move;transform-origin:center center}
 .ed-btn.sel{border-style:solid!important;border-color:#fff!important;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 16px rgba(255,194,71,.55)}
-/* 🎯 편집기 안의 AWP 배율 슬라이더 미리보기 (오른쪽 가운데 · 조준 안 해도 보임) */
-.ed-zoom{position:absolute;right:calc(6px + var(--safeR));top:50%;margin-top:-58px;z-index:1;
-  width:64px;height:116px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
-  border-radius:10px;background:rgba(7,10,14,.86);border:1px dashed var(--amber)!important;color:#ffd465}
-.edz-lab{font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;color:#cfe0ee;opacity:.85}
-.edz-track{position:relative;width:13px;height:62px;border-radius:7px;
-  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.2)}
-.edz-track i{position:absolute;left:0;right:0;bottom:0;height:34%;border-radius:7px;
-  background:linear-gradient(180deg,#ffd465,#ff9f1c);opacity:.85}
-.edz-track b{position:absolute;left:50%;bottom:34%;width:20px;height:11px;margin-left:-10px;margin-bottom:-5px;
-  border-radius:6px;background:#f4f8fc;border:1px solid rgba(10,14,18,.55)}
-.edz-val{font-family:var(--mono);font-size:8.5px;font-weight:800;color:#ffd465}
-@media (max-height:430px){ .ed-zoom{top:38%;margin-top:-54px;height:108px} .edz-track{height:54px} }
+/* 🎯 편집기 안의 AWP 배율 슬라이더는 게임 안 스코프와 같은 .sc-wrap 을 그대로 쓴다
+   (같은 마크업·같은 CSS·같은 transform → 편집한 위치·크기가 실제 조준 화면과 똑같이 나온다) */
+#hudEditor .sc-wrap{outline:1px dashed rgba(255,194,71,.85);outline-offset:6px;border-radius:10px;
+  border:0!important;padding:0!important;z-index:1}
+#hudEditor .sc-wrap.sel{outline-style:solid;outline-color:#fff;outline-width:2px}
+/* 편집 중에는 배율 손잡이 대신 슬라이더 통째로 끌어서 옮긴다 */
+#hudEditor .sc-ztrack{pointer-events:none}
 .ed-scale{position:absolute;left:calc(14px + var(--safeL));right:calc(14px + var(--safeR));top:calc(60px + var(--safeT));
   display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(15,19,26,.92);
   border:1px solid rgba(255,255,255,.14);border-radius:6px;font-size:12px;color:var(--dim);z-index:2}
@@ -1215,31 +1211,31 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #awpScope .sc-range.r2{left:calc(50% + 64px);top:calc(50% + 4px)}
 #awpScope .sc-range.r3{left:calc(50% + 82px);top:calc(50% + 4px)}
 /* 오른쪽 1×~4× 세로 슬라이드 */
-#awpScope .sc-wrap{position:absolute;right:calc(1.6vw + var(--safeR));top:50%;transform:translateY(-50%);
+.sc-wrap{position:absolute;right:calc(1.6vw + var(--safeR));top:50%;transform:translateY(-50%);
   display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:auto}
-#awpScope .sc-top{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:#cfe0ee;opacity:.85;display:flex;gap:5px}
-#awpScope .sc-top b{color:#ffd465}
-#awpScope .sc-zoom{display:flex;align-items:center;gap:6px;
+.sc-top{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:#cfe0ee;opacity:.85;display:flex;gap:5px}
+.sc-top b{color:#ffd465}
+.sc-zoom{display:flex;align-items:center;gap:6px;
   padding:6px 7px;border-radius:10px;background:rgba(6,9,12,.72);border:1px solid rgba(255,255,255,.16)}
-#awpScope .sc-zticks{display:flex;flex-direction:column;justify-content:space-between;height:30vh;min-height:88px;
+.sc-zticks{display:flex;flex-direction:column;justify-content:space-between;height:30vh;min-height:88px;
   font-family:var(--mono);font-size:8.5px;color:rgba(205,220,235,.6);letter-spacing:.02em}
-#awpScope .sc-ztrack{position:relative;width:14px;height:30vh;min-height:88px;border-radius:8px;
+.sc-ztrack{position:relative;width:14px;height:30vh;min-height:88px;border-radius:8px;
   background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));
   border:1px solid rgba(255,255,255,.2);touch-action:none;cursor:pointer}
-#awpScope .sc-ztrack i{position:absolute;left:0;right:0;bottom:0;border-radius:8px;
+.sc-ztrack i{position:absolute;left:0;right:0;bottom:0;height:33%;border-radius:8px;
   background:linear-gradient(180deg,#ffd465,#ff9f1c);opacity:.85}
-#awpScope .sc-ztrack b{position:absolute;left:50%;width:22px;height:12px;margin-left:-11px;margin-bottom:-6px;
+.sc-ztrack b{position:absolute;left:50%;bottom:33%;width:22px;height:12px;margin-left:-11px;margin-bottom:-6px;
   border-radius:6px;background:#f4f8fc;border:1px solid rgba(10,14,18,.55);
   box-shadow:0 2px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
-#awpScope .sc-ztrack b u{display:block;width:10px;height:1.5px;background:rgba(10,14,18,.55)}
-#awpScope .sc-zval{font-family:var(--mono);line-height:1}
-#awpScope .sc-zval b{font-size:13px;color:#ffd465;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.sc-ztrack b u{display:block;width:10px;height:1.5px;background:rgba(10,14,18,.55)}
+.sc-zval{font-family:var(--mono);line-height:1}
+.sc-zval b{font-size:13px;color:#ffd465;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 /* 📐 낮은 화면(폰 가로 844×390 등) — 배율 슬라이더를 위로 올리고 조금 줄여
    오른쪽 아래 발사·조준 버튼과 겹치지 않게 한다 */
 @media (max-height:470px){
-  #awpScope .sc-wrap{top:38%}
-  #awpScope .sc-zticks{height:22vh;min-height:64px}
-  #awpScope .sc-ztrack{height:22vh;min-height:64px}
+  .sc-wrap{top:38%}
+  .sc-zticks{height:22vh;min-height:64px}
+  .sc-ztrack{height:22vh;min-height:64px}
 }
 
 /* ---------- 💬 인게임 채팅 ---------- */
