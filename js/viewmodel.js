@@ -114,10 +114,13 @@
       this.skin = 'default';
       this.charSkin = 'default';   // 🎅 캐릭터 스킨 (1인칭 팔 색)
       this.weapon = 'm4a1';
-      this.poseHipM4 = { x: 0.205, y: -0.24, z: -0.35, rx: 0.03, ry: 0.075, rz: -0.05 };
+      /* 🔫 허리 자세의 ry(좌우 꺾임)는 아주 작게 — 총열 축이 화면 앞(-Z)과 나란해야
+         예광탄이 날아가는 조준선(화면 중앙) 쪽으로 총열이 자연스럽게 모인다.
+         ry 가 크면 총열만 옆으로 꺾여 탄이 총열 밖으로 나가는 것처럼 보인다. */
+      this.poseHipM4 = { x: 0.205, y: -0.24, z: -0.35, rx: 0.01, ry: 0.02, rz: -0.05 };
       this.adsM4 = { x: 0, y: -SIGHT_Y, z: -0.18 };
       /* 🎯 에땁 — 허리 자세 / 스코프 조준 자세 */
-      this.poseHipAwp = { x: 0.155, y: -0.295, z: -0.55, rx: 0.02, ry: 0.30, rz: -0.06 };
+      this.poseHipAwp = { x: 0.155, y: -0.295, z: -0.55, rx: 0.0, ry: 0.02, rz: -0.06 };
       this.adsAwp = { x: 0, y: -AWP_SIGHT_Y * AWP_SCALE, z: -0.34 };
       this.reloadDurAwp = 3.4;
       this.awpAmmo = 5;
@@ -816,7 +819,8 @@
       this.dot = ap ? this.awpDot : (sb ? this.snowDot : this.dotM4);
       this.reloadDur = ap ? (this.reloadDurAwp || 3.4) : (sb ? (this.reloadDurSnow || 2.0) : (this.reloadDurM4 || 2.95));
       if (sb) {
-        this.poseHip = { x: 0.170, y: -0.225, z: -0.640, rx: -0.120, ry: 0.095, rz: -0.050 };
+        /* 총열 축을 화면 앞과 나란히 — 눈덩이가 총열 방향 그대로 날아가 보이게 */
+        this.poseHip = { x: 0.170, y: -0.225, z: -0.640, rx: 0.0, ry: 0.02, rz: -0.050 };
         this.adsPos = { x: 0, y: -SNOW_AIM_Y * SNOW_SCALE, z: -0.760 };
       } else if (ap) {
         this.poseHip = Object.assign({}, this.poseHipAwp);

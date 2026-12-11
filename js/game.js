@@ -1722,6 +1722,8 @@
       } else if (r.kind === 'weapon') {
         this.profile.snowballUnlocked = true;
         this.settings.weapon = 'snowball';
+        /* 방금 해금한 무기가 클라우드 동기화의 옛 값으로 되돌아가지 않게 잠깐 잠근다 */
+        this._equipLockUntil = Date.now() + 20000;
         msg = '❄️ DAY ' + day + ' 출석! 스노우볼 건 해금!';
       } else {
         this.addCoins(r.n, true);
@@ -1940,12 +1942,16 @@
         if (String(p.last_attend) > cur) this.profile.lastClaimDate = String(p.last_attend);
       }
       const skins = Array.isArray(p.owned_skins) ? p.owned_skins : [];
-      this.profile.xmasSkinUnlocked = skins.indexOf('xmas') >= 0;
-      this.profile.snowballUnlocked = skins.indexOf('snowball') >= 0;
-      this.profile.santaUnlocked = skins.indexOf('santa') >= 0;
+      /* 🔒 이 기기에서 이미 해금한 무기·스킨은 서버 목록이 아직 따라오지 않았더라도 되돌리지 않는다.
+         (출석으로 스노우볼 건을 받은 직후 서버의 옛 목록이 돌아와 총이 M4A1 으로 바뀌던 문제 ·
+          계정을 바꿔 로그인한 replace 일 때는 예전 계정 값을 절대 남기지 않는다) */
+      const keepLocal = !replace;
+      this.profile.xmasSkinUnlocked = skins.indexOf('xmas') >= 0 || (keepLocal && !!this.profile.xmasSkinUnlocked);
+      this.profile.snowballUnlocked = skins.indexOf('snowball') >= 0 || (keepLocal && !!this.profile.snowballUnlocked);
+      this.profile.santaUnlocked = skins.indexOf('santa') >= 0 || (keepLocal && !!this.profile.santaUnlocked);
       /* 🎯 AWP 보유 (일반 상점 1000골드 구매) */
-      this.profile.awpUnlocked = skins.indexOf('awp') >= 0;
-      this.profile.awpXmasUnlocked = skins.indexOf('awp-xmas') >= 0;
+      this.profile.awpUnlocked = skins.indexOf('awp') >= 0 || (keepLocal && !!this.profile.awpUnlocked);
+      this.profile.awpXmasUnlocked = skins.indexOf('awp-xmas') >= 0 || (keepLocal && !!this.profile.awpXmasUnlocked);
       /* 📅 일반 출석 — 서버가 모르는 예전 기록이면 이 기기 값을 지킨다 */
       const naDays = int(p.normal_attend_days, this.normalAttendDays());
       this.profile.normalAttendDays = clamp(Math.max(naDays, this.normalAttendDays()), 0, NORMAL_ATTEND_MAX);
@@ -1963,12 +1969,17 @@
       /* 장착 값은 '방금 이 기기에서 고른 직후'에는 서버 값으로 덮지 않는다.
          (서버가 아직 옛 스킨을 돌려줘 장착이 취소되어 보이던 문제 해결) */
       const lockEquip = this._equipLockUntil && Date.now() < this._equipLockUntil;
+      /* 🎮 판이 돌아가는 중에는 서버 값으로 손에 든 무기를 바꾸지 않는다
+         (스노우볼 건·AWP 를 들고 싸우는데 동기화가 돌아와 M4A1 으로 바뀌던 문제) */
+      const inMatch = this.state === 'playing' || this.state === 'paused' || this.state === 'over';
       if (!lockEquip) {
-        /* 🎯 개발자 모드에서 고른 AWP 는 서버 값(m4a1)에 덮이지 않는다 */
-        const localAwp = this.settings.weapon === 'awp';
-        if (p.equipped_weapon === 'awp' && this.profile.awpUnlocked && !localAwp) this.settings.weapon = 'awp';
-        else if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked && !localAwp) this.settings.weapon = 'snowball';
-        else if (p.equipped_weapon === 'm4a1' && !localAwp) this.settings.weapon = 'm4a1';
+        if (!inMatch) {
+          /* 🎯 개발자 모드에서 고른 AWP 는 서버 값(m4a1)에 덮이지 않는다 */
+          const localAwp = this.settings.weapon === 'awp';
+          if (p.equipped_weapon === 'awp' && this.profile.awpUnlocked && !localAwp) this.settings.weapon = 'awp';
+          else if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked && !localAwp) this.settings.weapon = 'snowball';
+          else if (p.equipped_weapon === 'm4a1' && !localAwp) this.settings.weapon = 'm4a1';
+        }
         /* 진짜로 보유한 스킨만 서버 값을 따른다 (개발자 모드·기기 전용 스킨은 그대로) */
         const es = String(p.equipped_skin || '');
         if (es === 'awp-xmas') {
@@ -3867,7 +3878,18 @@
       if (P.prone) { P.prone = false; P.crouch = false; }            /* 엎드리기 → 일어서기 */
       else if (P.crouch) { P.crouch = false; P.prone = true; P.slide.t = 0; }  /* 앉기 → 엎드리기 */
       else { P.slide.t = 0; P.prone = false; P.crouch = true; }      /* 서기 → 앉기 */
+      this.keepHeldWeapon();
       this.syncStanceUI();
+    }
+    /* 자세를 바꿔도 손에 든 무기는 그대로 — 총 모델이 장비 상태와 어긋나 있으면 다시 맞춘다 */
+    keepHeldWeapon() {
+      const w = this.weapon;
+      if (!w) return;
+      /* 내가 산·받은 무기만 설정에 남긴다 (눈싸움 모드가 쥐여 준 눈덩이는 그대로) */
+      const owned = w === 'awp' ? !!this.profile.awpUnlocked
+        : (w === 'snowball' ? !!this.profile.snowballUnlocked : true);
+      if (owned && this.settings.weapon !== w) this.settings.weapon = w;
+      if (this.vm && this.vm.weapon !== w) this.applyWeapon();
     }
     /* 앉기 토글 — 키보드 C/Ctrl */
     toggleCrouch() {
@@ -3876,6 +3898,7 @@
       if (P.prone) { P.prone = false; P.crouch = false; }
       else if (P.crouch) { P.crouch = false; }
       else { P.slide.t = 0; P.crouch = true; }
+      this.keepHeldWeapon();
       this.syncStanceUI();
     }
     /* 예전 이름 — 키보드·기존 호출부가 그대로 쓴다 (이제 더블탭 슬라이드는 없다) */
@@ -3888,6 +3911,7 @@
       const P = this.P;
       P.prone = !P.prone;
       if (P.prone) { P.crouch = false; P.slide.t = 0; }
+      this.keepHeldWeapon();
       this.syncStanceUI();
     }
     startSlide(force) {
