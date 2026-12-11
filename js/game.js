@@ -1544,8 +1544,48 @@
       this.cloud.on = true;
       this.cloud.username = LSF.DB.username();
       this.syncAccountUI();
-      LSF.DB.sync(this.cloudState()).then((res) => this.onCloudResult(res, true)).catch(() => {});
+      if (this.profile.owner === this.cloud.username) {
+        /* 같은 계정으로 이어하기 — 이 기기 기록 위에 서버 값을 합친다 (값이 줄지 않음) */
+        LSF.DB.sync(this.cloudState()).then((res) => this.onCloudResult(res, true)).catch(() => {});
+      } else {
+        /* 🔒 이 기기 기록이 다른 계정 것(또는 계정 없던 기록)이면 절대 올리지 않고,
+           서버에 저장된 그 계정 값만 받아서 이 기기를 서버 값으로 맞춘다 */
+        LSF.DB.sync({}).then((res) => {
+          if (res && res.ok) {
+            this.profile.owner = this.cloud.username;
+            this.cloud.lastOk = Date.now();
+            this.applyCloudProfile(res.profile, true, true);
+            this.syncAccountUI();
+          } else {
+            this.onCloudResult(res, true);
+          }
+        }).catch(() => {});
+      }
       this.refreshMail(true);
+    }
+    /* 🔒 계정이 바뀔 때 이 기기에 남은 진행 상황(코인·출석·전적·스킨)을 깨끗이 비운다.
+       기기 설정(감도·HUD 배치·맵·그래픽 품질)은 그대로 둔다 — 계정 기록만 지운다. */
+    clearLocalProgress() {
+      const devAwp = this.devUnlocked && this.settings.weapon === 'awp';
+      this.profile = {
+        bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
+        deaths: 0, wins: 0,
+        claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
+        snowballUnlocked: false, santaUnlocked: false, m4Skins: [], owner: ''
+      };
+      if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
+      this.settings.skin = 'default';
+      this.settings.charSkin = 'default';
+      this.settings.name = '플레이어';
+      if (this.P) this.P.name = '플레이어';
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
+      try { localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings)); } catch (e) {}
+      this.applySkin();
+      this.applyWeapon();
+      this.applyCharSkin();
+      this.syncAttendPill();
+      this.syncCoinChips();
+      this.updateMenuProfile();
     }
     /* 서버로 올릴 현재 진행 상황 */
     cloudState() {
@@ -1586,8 +1626,25 @@
       return st;
     }
     /* 서버 프로필을 이 기기에 반영 */
-    applyCloudProfile(p, quiet) {
+    applyCloudProfile(p, quiet, replace) {
       if (!p) return;
+      /* 🔒 replace = 다른 계정으로 로그인했을 때. 이 기기에 남아 있던 예전 계정 값(스킨·코인·출석)을
+         하나도 남기지 않고 서버 값 그대로 이 기기를 맞춘다. */
+      if (replace) {
+        const devAwp = this.devUnlocked && this.settings.weapon === 'awp';
+        this.profile.bestWave = 0; this.profile.bestScore = 0; this.profile.totalKills = 0;
+        this.profile.gamesPlayed = 0; this.profile.coins = 0; this.profile.goldCoins = 0;
+        this.profile.deaths = 0; this.profile.wins = 0;
+        this.profile.claimedDays = 0; this.profile.lastClaimDate = '';
+        this.profile.xmasSkinUnlocked = false; this.profile.snowballUnlocked = false;
+        this.profile.santaUnlocked = false; this.profile.m4Skins = [];
+        if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
+        this.settings.skin = 'default';
+        this.settings.charSkin = 'default';
+        this.settings.name = '플레이어';
+        if (this.P) this.P.name = '플레이어';
+        this.profile.owner = this.cloud.username || '';
+      }
       const int = (v, d) => { const x = Math.floor(Number(v)); return isFinite(x) ? Math.max(0, x) : d; };
       this.profile.coins = int(p.coins, this.coins());
       this.profile.goldCoins = int(p.gold_coins, this.goldCoins());
@@ -1604,9 +1661,9 @@
         if (String(p.last_attend) > cur) this.profile.lastClaimDate = String(p.last_attend);
       }
       const skins = Array.isArray(p.owned_skins) ? p.owned_skins : [];
-      if (skins.indexOf('xmas') >= 0) this.profile.xmasSkinUnlocked = true;
-      if (skins.indexOf('snowball') >= 0) this.profile.snowballUnlocked = true;
-      if (skins.indexOf('santa') >= 0) this.profile.santaUnlocked = true;
+      this.profile.xmasSkinUnlocked = skins.indexOf('xmas') >= 0;
+      this.profile.snowballUnlocked = skins.indexOf('snowball') >= 0;
+      this.profile.santaUnlocked = skins.indexOf('santa') >= 0;
       /* 🎨 M4A1 카모 스킨 보유 목록 (서버 owned_skins) */
       const camoOwned = this.m4SkinsOwned().slice();
       skins.forEach((s) => {
@@ -1747,23 +1804,22 @@
         if (!res || !res.ok) { setMsg((res && res.error) || '실패했어요. 잠시 뒤 다시 시도해 주세요', 'err'); return; }
         this.afterAuth(res, mode === 'signup');
       };
+      /* 🔒 회원가입은 빈 상태로 시작하고, 로그인은 이 기기 기록을 올리지 않는다.
+         (로그아웃하고 다른 계정으로 들어올 때 예전 계정 기록이 섞여 저장되던 문제) */
       const req = mode === 'signup'
-        ? LSF.DB.register(u, p, nk, this.cloudState())
+        ? LSF.DB.register(u, p, nk, {})
         : LSF.DB.login(u, p);
-      req.then((res) => {
-        /* 로그인 직후, 이 기기에서 놀던 기록도 합쳐 올린다 (서버 값이 줄지 않음) */
-        if (res && res.ok && mode === 'login') {
-          return LSF.DB.sync(this.cloudState()).then((r2) => (r2 && r2.ok ? r2 : res));
-        }
-        return res;
-      }).then(finish).catch(() => finish({ ok: false, error: '서버에 연결하지 못했어요' }));
+      req.then(finish).catch(() => finish({ ok: false, error: '서버에 연결하지 못했어요' }));
     }
     afterAuth(res, isNew) {
       this.cloud.on = true;
       this.cloud.username = LSF.DB.username();
       this.cloud.lastOk = Date.now();
       const p = res.profile;
-      if (p) this.applyCloudProfile(p, true);
+      /* 🔒 이 기기에 남아 있던 다른 계정 값은 버리고, 방금 로그인한 계정의 서버 값으로 맞춘다 */
+      if (p) this.applyCloudProfile(p, true, true);
+      this.profile.owner = this.cloud.username;
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
       this.syncAccountUI();
       if ($('acctPass')) $('acctPass').value = '';
       if ($('acctMsg')) {
@@ -1797,10 +1853,16 @@
       this.cloud.on = false; this.cloud.username = '';
       this.cloud.mails = []; this.cloud.unread = 0; this.cloud.lastOk = 0;
       clearTimeout(this._cloudT);
+      /* 🔒 이 기기에 남은 계정 기록(코인·출석·전적·스킨)을 비운다 —
+         다른 계정으로 로그인했을 때 예전 계정 기록이 섞여 저장되지 않게 */
+      const hadProgress = this.coins() > 0 || this.claimedDays() > 0 || this.profile.totalKills > 0;
+      this.clearLocalProgress();
       this.syncAccountUI();
       this.renderMail();
       this.setAcctTab('login', true);
-      this.toast('로그아웃했어요. 이 기기 기록은 그대로 남아 있어요', 2600);
+      this.toast(hadProgress
+        ? '로그아웃했어요. 이 기기의 계정 기록은 비웠고, 서버에는 그대로 남아 있어요'
+        : '로그아웃했어요', 2600);
       this.audio.ui();
     }
 
