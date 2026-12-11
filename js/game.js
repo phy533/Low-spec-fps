@@ -2053,10 +2053,51 @@
     /* ---------- 📬 우편함 ---------- */
     openMail() {
       this.enterFullscreen();
+      /* 우편함을 열면 항상 [수신 대기] 탭부터 (안 받은 우편이 먼저 보이게) */
+      this._mailTab = 'pending';
       this.renderMail(true);
       this.showScreen('mailModal');
       this.audio.ui();
       if (this.cloud.on) this.refreshMail(false);
+    }
+    /* 📬 우편함 카테고리 탭 — 수신 대기 · 수신 완료 · 우편 발송(개발자 모드) */
+    setMailTab(tab) {
+      const t = tab === 'claimed' ? 'claimed' : (tab === 'send' ? 'send' : 'pending');
+      if (t === 'send') {
+        if (!this.devUnlocked) { this.toast('개발자 모드에서만 열 수 있어요', 2200); return; }
+        this._mailTab = 'send';
+        this.renderMail();
+        this.openDevMail();   /* 비번을 아직 안 넣었으면 비번 창부터 */
+        return;
+      }
+      this._mailTab = t;
+      this.renderMail();
+      this.audio.ui();
+    }
+    /* 탭 줄 · 안 받은 우편 개수 · 탭별로 보이는 칸을 한 번에 맞춘다 */
+    syncMailTabs() {
+      const dev = !!this.devUnlocked;
+      let tab = this._mailTab === 'claimed' ? 'claimed' : (this._mailTab === 'send' ? 'send' : 'pending');
+      if (tab === 'send' && !dev) tab = 'pending';
+      this._mailTab = tab;
+      const box = $('mailTabs');
+      if (box) {
+        box.querySelectorAll('[data-mailtab]').forEach((b) => {
+          b.classList.toggle('on', b.getAttribute('data-mailtab') === tab);
+        });
+      }
+      const sendBtn = $('mailTabSend');
+      if (sendBtn) sendBtn.classList.toggle('hidden', !dev);
+      const all = this.cloud.mails || [];
+      const n = all.filter((m) => !m.claimed).length;
+      const badge = $('mailPendingN');
+      if (badge) { badge.textContent = n > 99 ? '99+' : String(n); badge.classList.toggle('hidden', n <= 0); }
+      const send = tab === 'send';
+      const pane = $('mailSendPane'), foot = $('mailFoot');
+      if (pane) pane.classList.toggle('hidden', !send);
+      if (foot) foot.classList.toggle('hidden', send);
+      if (send && $('mailGuest')) $('mailGuest').classList.add('hidden');
+      if ($('mailList')) $('mailList').classList.toggle('hidden', send);
     }
     refreshMail(quiet) {
       if (!this.cloud.on || !window.LSF || !LSF.DB) return;
@@ -2089,18 +2130,30 @@
     renderMail(loading) {
       const list = $('mailList'), guest = $('mailGuest'), note = $('mailNote');
       if (!list) return;
+      this.syncMailTabs();
+      if (this._mailTab === 'send') return;   /* 발송 화면은 그대로 둔다 */
       if (!this.cloud.on) {
         if (guest) guest.classList.remove('hidden');
+        list.classList.add('hidden');
         list.innerHTML = '';
         if (note) note.textContent = '로그인하면 우편함이 열려요.';
         return;
       }
       if (guest) guest.classList.add('hidden');
-      const mails = this.cloud.mails || [];
+      list.classList.remove('hidden');
+      const all = this.cloud.mails || [];
+      const claimedTab = this._mailTab === 'claimed';
+      const mails = all.filter((m) => claimedTab ? !!m.claimed : !m.claimed);
+      const claimedN = all.filter((m) => !!m.claimed).length;
       if (!mails.length) {
         list.innerHTML = '<div class="mail-empty">' +
-          (loading ? '우편함을 확인하는 중…' : '아직 우편이 없어요.<br>이벤트 보상이 오면 여기로 도착해요!') + '</div>';
-        if (note) note.textContent = '받기 버튼을 누르면 코인·골드·무기·스킨이 바로 들어와요.';
+          (loading ? '우편함을 확인하는 중…'
+            : (claimedTab
+              ? '아직 받은 우편이 없어요.<br>보상을 받으면 여기에 보관돼요!'
+              : '아직 우편이 없어요.<br>이벤트 보상이 오면 여기로 도착해요!')) + '</div>';
+        if (note) note.textContent = claimedTab
+          ? '아직 받은 우편이 없어요.'
+          : '받기 버튼을 누르면 코인·골드·무기·스킨이 바로 들어와요.';
         return;
       }
       list.innerHTML = '';
@@ -2124,8 +2177,10 @@
         list.appendChild(el);
       }
       if (note) {
-        const n = mails.filter((m) => !m.claimed).length;
-        note.textContent = n > 0 ? ('안 받은 우편 ' + n + '통이 있어요!') : '우편을 모두 받았어요.';
+        const n = all.filter((m) => !m.claimed).length;
+        note.textContent = claimedTab
+          ? ('받은 우편 ' + claimedN + '통을 보관하고 있어요.')
+          : (n > 0 ? ('안 받은 우편 ' + n + '통이 있어요!') : '우편을 모두 받았어요.');
       }
     }
     claimMail(id) {
@@ -2182,6 +2237,12 @@
       const m = $('devMailPinModal');
       if (m) m.classList.remove('on');
     }
+    /* 비번 창을 그냥 닫으면 우편함의 [수신 대기] 로 돌아간다 */
+    cancelDevMailPin() {
+      this.closeDevMailPin();
+      if (this._mailTab === 'send') { this._mailTab = 'pending'; this.renderMail(); }
+      this.audio.ui();
+    }
     submitDevMailPin() {
       const inp = $('devMailPinInput');
       if (!inp || this._devMailPinBusy) return;
@@ -2215,7 +2276,13 @@
         msg.textContent = '받는 사람을 비우면 전체에게 갑니다. 보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와요.';
       }
       this.fillDevMailSkinOptions();
-      this.showScreen('devMailModal');
+      /* 별도의 화면 대신 우편함 안 [📤 우편 발송] 탭으로 보여 준다 */
+      this._mailTab = 'send';
+      this.renderMail();
+      if ($('mailModal') && !$('mailModal').classList.contains('on')) {
+        this.enterFullscreen();
+        this.showScreen('mailModal');
+      }
       this.audio.ui();
     }
     /* 우편으로 보낼 무기·스킨 선택지를 게임에 있는 것으로 가득 채운다 */
@@ -2239,7 +2306,7 @@
       const pin = this.devMailPin();
       const msg = $('devMailMsg'), btn = $('devMailSend');
       const setMsg = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
-      if (!pin) { setMsg('비번이 필요해요 — 닫고 [📤 우편 발송]을 다시 눌러 주세요', 'err'); return; }
+      if (!pin) { setMsg('비번이 필요해요 — [📤 우편 발송] 탭을 다시 누르면 비번을 물어봐요', 'err'); return; }
       if (!title) { setMsg('제목을 입력해 주세요', 'err'); return; }
       if (!coins && !gold && !skin) { setMsg('보상을 하나는 넣어 주세요 (코인·골드·무기/스킨)', 'err'); return; }
       this._devMailBusy = true;
@@ -2306,9 +2373,16 @@
       go('acctLogout', () => this.accountLogout());
       /* 📬 우편함 */
       go('btnMail', () => this.openMail());
-      go('mailClose', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
+      go('mailClose', () => { this._mailTab = 'pending'; this.showScreen('lobbyScreen'); this.audio.ui(); });
       go('mailRefresh', () => { this.refreshMail(false); this.audio.ui(); });
       go('mailGoLogin', () => { this.openAccount(); });
+      const mailTabsEl = $('mailTabs');
+      if (mailTabsEl) {
+        mailTabsEl.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-mailtab]');
+          if (b) this.setMailTab(b.getAttribute('data-mailtab'));
+        });
+      }
       const mailListEl = $('mailList');
       if (mailListEl) {
         mailListEl.addEventListener('click', (e) => {
@@ -2318,11 +2392,11 @@
       }
       /* 📤 개발자 모드 전용 · 관리자 우편 발송 */
       go('btnDevMail', () => this.openDevMail());
-      go('devMailX', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
+      go('devMailX', () => this.setMailTab('pending'));
       go('devMailSend', () => this.sendDevMail());
       go('devMailPinOk', () => this.submitDevMailPin());
-      go('devMailPinCancel', () => { this.closeDevMailPin(); this.audio.ui(); });
-      go('devMailPinX', () => { this.closeDevMailPin(); this.audio.ui(); });
+      go('devMailPinCancel', () => this.cancelDevMailPin());
+      go('devMailPinX', () => this.cancelDevMailPin());
       if ($('devMailPinInput')) $('devMailPinInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') this.submitDevMailPin(); });
       go('btnLog', () => { this.enterFullscreen(); this.openLog(); });
       go('logClose', () => { this.showScreen(this._logBack || (this.state === 'lobby' ? 'lobbyScreen' : 'menu')); this.audio.ui(); });
@@ -2895,7 +2969,7 @@
     }
     applyBtnPos() {
       const bp = this.settings.btnPos || {};
-      ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnProne', 'btnSprint', 'btnLeanL', 'btnLeanR'].forEach((id) => {
+      ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnSlide', 'btnSprint', 'btnLeanL', 'btnLeanR'].forEach((id) => {
         const el = $(id);
         if (!el) return;
         const p = bp[id];
@@ -3518,18 +3592,51 @@
       $('btnJump').addEventListener('mousedown', () => { this.input.jumpHeld = true; });
       window.addEventListener('mouseup', () => { this.input.jumpHeld = false; });
       $('btnJump').addEventListener('click', () => this.tryJump());
-      $('btnCrouch').addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        this.input.crouchHeld = true;
-        if (!this.devOn('fly')) this.crouchTap();
-      }, { passive: false });
-      $('btnCrouch').addEventListener('touchend', () => { this.input.crouchHeld = false; });
-      $('btnCrouch').addEventListener('touchcancel', () => { this.input.crouchHeld = false; });
-      $('btnCrouch').addEventListener('mousedown', () => { this.input.crouchHeld = true; });
-      $('btnCrouch').addEventListener('click', () => { if (!this.devOn('fly')) this.crouchTap(); this.input.crouchHeld = false; });
-      if ($('btnProne')) {
-        $('btnProne').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); this.toggleProne(); }, { passive: false });
-        $('btnProne').addEventListener('click', () => this.toggleProne());
+      /* 🧎 앉기 / 엎드리기 — 한 버튼. 짧게 누르면 앉기 토글, 0.35초 길게 누르면 엎드리기 토글 */
+      const crouchBtn = $('btnCrouch');
+      if (crouchBtn) {
+        let cTimer = null, cLong = false;
+        const pressDown = (e) => {
+          if (e && e.cancelable) e.preventDefault();
+          if (this.state !== 'playing' || this.P.dead) return;
+          this.input.crouchHeld = true;
+          cLong = false;
+          clearTimeout(cTimer);
+          cTimer = setTimeout(() => {
+            cLong = true;
+            if (!this.devOn('fly')) this.toggleProne();
+          }, 350);
+        };
+        const pressUp = (e) => {
+          if (e && e.cancelable) e.preventDefault();
+          clearTimeout(cTimer);
+          this.input.crouchHeld = false;
+          this._crouchTapAt = performance.now();
+          if (!cLong && !this.devOn('fly')) this.toggleCrouch();
+          cLong = false;
+        };
+        crouchBtn.addEventListener('touchstart', pressDown, { passive: false });
+        crouchBtn.addEventListener('touchend', pressUp, { passive: false });
+        crouchBtn.addEventListener('touchcancel', pressUp, { passive: false });
+        crouchBtn.addEventListener('mousedown', pressDown);
+        crouchBtn.addEventListener('mouseup', pressUp);
+        crouchBtn.addEventListener('mouseleave', () => { clearTimeout(cTimer); this.input.crouchHeld = false; cLong = false; });
+        /* 터치 뒤 따라오는 click 이 한 번 더 토글하지 않게 (키보드·자동화 click 은 통과) */
+        crouchBtn.addEventListener('click', () => {
+          if (performance.now() - (this._crouchTapAt || 0) < 450) return;
+          if (!this.devOn('fly')) this.toggleCrouch();
+        });
+      }
+      /* 🛷 슬라이드 — 전용 버튼 (1.5초 쿨타임 · 기력 5) */
+      const slideBtn = $('btnSlide');
+      if (slideBtn) {
+        const doSlide = (e) => {
+          if (e && e.cancelable) e.preventDefault();
+          if (this.state !== 'playing' || this.P.dead) return;
+          if (!this.devOn('fly')) this.startSlide(true);
+        };
+        slideBtn.addEventListener('touchstart', doSlide, { passive: false });
+        slideBtn.addEventListener('click', () => doSlide());
       }
       const leanTap = (dir) => {
         if (this.state !== 'playing' || this.P.dead) return;
@@ -3582,31 +3689,23 @@
     syncStanceUI() {
       const b = $('btnCrouch');
       if (b) {
-        const sp = b.querySelector('span');
         b.classList.toggle('on', !!this.P.crouch);
-        b.classList.remove('prone');
-        if (sp) sp.textContent = '▼';
-      }
-      const bp = $('btnProne');
-      if (bp) {
-        const sp2 = bp.querySelector('span');
-        bp.classList.toggle('on', !!this.P.prone);
-        if (sp2) sp2.textContent = '▬';
+        b.classList.toggle('prone', !!this.P.prone);
       }
       this.syncLeanUI();
     }
-    /* 웅크리기 — 한 번 누르면 서기↔앉기, 320ms 안에 두 번 누르면 달리지 않아도 슬라이드 */
-    crouchTap() {
+    /* 앉기 토글 — 버튼 짧게 · 키보드 C/Ctrl */
+    toggleCrouch() {
       if (this.state !== 'playing' || this.P.dead) return;
-      const now = performance.now();
-      const dbl = (now - (this._crouchTapT || 0)) < 320;
-      this._crouchTapT = now;
       const P = this.P;
-      if (dbl && this.startSlide(true)) return;
       if (P.prone) { P.prone = false; P.crouch = false; }
       else if (P.crouch) { P.crouch = false; }
       else { P.slide.t = 0; P.crouch = true; }
       this.syncStanceUI();
+    }
+    /* 예전 이름 — 키보드·기존 호출부가 그대로 쓴다 (이제 더블탭 슬라이드는 없다) */
+    crouchTap() {
+      this.toggleCrouch();
     }
     /* 엎드리기 — 전용 버튼/키 */
     toggleProne() {
@@ -3619,6 +3718,8 @@
     startSlide(force) {
       const P = this.P;
       if (P.dead || !P.onGround) return false;
+      /* 이미 미끄러지는 중이면 다시 시작하지 않는다 */
+      if (P.slide.t > 0.05) return false;
       /* 🕒 슬라이드가 끝난 뒤 1.5초는 다시 미끄러지지 않는다 */
       if (P.slideCd > 0) return false;
       if (!force && P.ads) return false;
@@ -3643,6 +3744,7 @@
       P.slide.dz = dz;
       P.sprint = false; P.crouch = false; P.prone = false;
       if ($('btnSprint')) $('btnSprint').classList.remove('on');
+      if ($('btnSlide')) $('btnSlide').classList.add('on');
       this.audio.ui();
       this.syncStanceUI();
       return true;
@@ -6204,7 +6306,10 @@
       if (P.slide.t > 0) {
         P.slide.t = Math.max(0, P.slide.t - dt);
         /* 🕒 미끄러짐이 막 끝나면 1.5초 쉬다가 다시 슬라이드 */
-        if (P.slide.t === 0) P.slideCd = 1.5;
+        if (P.slide.t === 0) {
+          P.slideCd = 1.5;
+          if ($('btnSlide')) $('btnSlide').classList.remove('on');
+        }
         const k = P.slide.t / 0.85;
         const slideSpd = 3.4 + 8.0 * k * k;
         tx = P.slide.dx * slideSpd;

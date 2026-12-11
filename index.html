@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=267">
+<link rel="stylesheet" href="css/style.css?v=268">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -159,8 +159,8 @@
     <div class="tbtn ads" id="btnAds"><span>조준</span></div>
     <div class="tbtn reload" id="btnReload"><span>⟳</span></div>
     <div class="tbtn jump" id="btnJump"><span>점프</span></div>
-    <div class="tbtn crouch" id="btnCrouch"><span>▼</span></div>
-    <div class="tbtn prone" id="btnProne"><span>▬</span></div>
+    <div class="tbtn crouch" id="btnCrouch"><span>앉기<small>엎드리기</small></span></div>
+    <div class="tbtn slide" id="btnSlide"><span>슬라이드</span></div>
     <div class="tbtn sprint" id="btnSprint"><span>달리기</span></div>
     <div class="tbtn leanl" id="btnLeanL"><span>◀</span></div>
     <div class="tbtn leanr" id="btnLeanR"><span>▶</span></div>
@@ -174,7 +174,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.11</span>
+      <span class="ver" id="verTag">ALPHA v1.8.12</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -198,7 +198,6 @@
         <button class="lb-tb attend" id="btnAttend" type="button">🎄 출석</button>
         <button class="lb-tb mail" id="btnMail" type="button">📬 우편함<i class="mail-dot on hidden" id="mailDot"></i></button>
         <button class="lb-tb shop" id="btnShop" type="button">🛒 상점</button>
-        <button class="lb-tb hidden" id="btnDevMail" data-dev-only="1" type="button">📤 우편 발송</button>
         <button class="lb-tb" id="btnSettings" type="button">⚙ 설정</button>
         <button class="lb-tb" id="btnLog" type="button">📋 업데이트 로그</button>
         <button class="lb-tb back" id="btnLobbyBack" type="button">← 메인으로</button>
@@ -213,7 +212,7 @@
     <button class="lb-gear" id="lbSettingsBtn" type="button" aria-label="설정" title="설정"><span aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="7.2" stroke="currentColor" stroke-width="2.6"/><path d="M24 6.4v5.4M24 36.2v5.4M6.4 24h5.4M36.2 24h5.4M11.4 11.4l3.8 3.8M32.8 32.8l3.8 3.8M36.6 11.4l-3.8 3.8M15.2 32.8l-3.8 3.8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span></button>
     <!-- 📬 우편함 (친구 왼쪽) -->
     <button class="lb-gear lb-mail" id="lbMailBtn" type="button" aria-label="우편함" title="우편함">
-      <span aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.6 17.4c0-2.3 1.9-4.2 4.2-4.2h24.4c2.3 0 4.2 1.9 4.2 4.2v17.2c0 2.3-1.9 4.2-4.2 4.2H11.8c-2.3 0-4.2-1.9-4.2-4.2V17.4Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M7.9 18.2 22.4 27a3.2 3.2 0 0 0 3.2 0l14.5-8.8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.9 34.2 19.4 24.4" stroke="currentColor" stroke-width="2.1" opacity=".55" stroke-linecap="round"/><path d="M40.1 34.2 28.6 24.4" stroke="currentColor" stroke-width="2.1" opacity=".55" stroke-linecap="round"/></svg></span><i class="mail-dot hidden" id="mailDotLobby"></i>
+      <span aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.6 17.4c0-2.3 1.9-4.2 4.2-4.2h24.4c2.3 0 4.2 1.9 4.2 4.2v17.2c0 2.3-1.9 4.2-4.2 4.2H11.8c-2.3 0-4.2-1.9-4.2-4.2V17.4Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M7.9 18.2 22.4 27a3.2 3.2 0 0 0 3.2 0l14.5-8.8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.9 34.2 19.4 24.4" stroke="currentColor" stroke-width="2.1" opacity=".55" stroke-linecap="round"/><path d="M40.1 34.2 28.6 24.4" stroke="currentColor" stroke-width="2.1" opacity=".55" stroke-linecap="round"/></svg></span><i class="mail-bang hidden" id="mailDotLobby" aria-hidden="true">!</i>
     </button>
     <button class="lb-gear lb-friends" id="lbFriendsBtn" type="button" aria-label="친구" title="친구 · 1:1 채팅"><span aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="18.4" cy="17.2" r="6.4" stroke="currentColor" stroke-width="2.6"/><path d="M7.4 37.6c1.5-6.1 5.9-9.4 11-9.4s9.5 3.3 11 9.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="33.6" cy="19.4" r="4.6" stroke="currentColor" stroke-width="2.3"/><path d="M30.2 29.2c4.2-.7 8.2 2.1 9.4 7.4" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></span><i class="friend-dot hidden" id="friendsDot"></i></button>
     <button class="lb-play" id="lbPlayBtn" type="button" aria-expanded="false">플레이</button>
@@ -381,6 +380,17 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.12</div>
+          <ul>
+            <li>📬 <b>우편함</b>을 <b>카테고리 탭</b>으로 나눴습니다 — <b>수신 대기</b>(안 받은 우편 · 개수 표시) · <b>수신 완료</b>(받은 우편 보관)</li>
+            <li>📤 개발자 모드의 <b>우편 발송</b>이 우편함 안 <b>[📤 우편 발송]</b> 탭으로 들어왔습니다 — 탭을 누르면 비번 확인 후 바로 발송 화면이 열립니다 (로비 위에 따로 숨겨 두었던 [우편 발송] 버튼은 없앴습니다)</li>
+            <li>❗ 로비 우편함 버튼에 안 받은 우편이 있으면 <b>오른쪽 아래 빨간 원 안 느낌표(!)</b>가 뜹니다</li>
+            <li>🧎 <b>앉기 · 엎드리기</b>를 한 버튼으로 합쳤습니다 — <b>짧게 누르면 앉기</b>, <b>0.35초 길게 누르면 엎드리기</b> (오른쪽 아래 ▬ 버튼은 없어졌습니다)</li>
+            <li>🛷 <b>슬라이드</b>를 전용 버튼으로 뺐습니다 — 슬라이드 버튼을 눌러야만 미끄러지고(쿨타임 1.5초 · 기력 5), 앉기와는 따로 동작합니다. HUD 편집기에서 위치·크기를 바꿀 수 있습니다</li>
+            <li>📐 기본 HUD 버튼 자리를 다시 잡아 <b>서로 겹치던 문제</b>를 고쳤습니다 — 달리기 ↔ 재장전, 왼쪽 기울이기(◀ ▶) ↔ 미니맵이 더 이상 겹치지 않습니다</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.11</div>
           <ul>
@@ -921,16 +931,46 @@
     </div>
   </section>
 
-  <!-- ============ MAILBOX ============ -->
+  <!-- ============ MAILBOX (수신 대기 · 수신 완료 · 우편 발송 탭) ============ -->
   <section class="screen" id="mailModal">
     <div class="panel wide mail-panel">
       <header><h2>📬 우편함</h2><button class="x" id="mailClose" type="button">✕</button></header>
+      <div class="mail-tabs" id="mailTabs">
+        <button class="inv-tab on" data-mailtab="pending" type="button">수신 대기<b class="mail-tab-n hidden" id="mailPendingN">0</b></button>
+        <button class="inv-tab" data-mailtab="claimed" type="button">수신 완료</button>
+        <button class="inv-tab hidden" data-mailtab="send" id="mailTabSend" data-dev-only="1" type="button">📤 우편 발송</button>
+      </div>
       <div id="mailGuest" class="mail-guest hidden">
         <p>우편함은 로그인하면 열립니다. 로그인하고 보상을 받아 가세요!</p>
         <button class="go" id="mailGoLogin" type="button">로그인 하러 가기</button>
       </div>
       <div id="mailList" class="mail-list"></div>
-      <div class="attend-foot">
+      <!-- 📤 관리자 우편 발송 (개발자 모드에서만 탭이 보인다) -->
+      <div id="mailSendPane" class="mail-send hidden">
+        <div class="mail-send-head">
+          <b>📤 우편 발송 <span class="dev-tag">DEV</span></b>
+          <button class="devmail-back" id="devMailX" type="button">← 수신 대기</button>
+        </div>
+        <input type="text" id="devMailTo" class="acct-in" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="받는 사람 아이디 (비우면 전체)">
+        <input type="text" id="devMailTitle" class="acct-in" maxlength="40" placeholder="제목">
+        <textarea id="devMailBody" class="acct-in devmail-body" maxlength="300" placeholder="내용"></textarea>
+        <input type="number" id="devMailCoins" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="크리스마스 코인 (골드 아님 · 0 또는 비우면 없음)">
+        <input type="number" id="devMailGold" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="골드 코인 (0 또는 비우면 없음)">
+        <select id="devMailSkin" class="acct-in devmail-sel" aria-label="무기·스킨 보상">
+          <option value="">🎁 없음 (코인만)</option>
+          <option value="awp">🎯 AWP</option>
+          <option value="snowball">❄️ 스노우볼 건</option>
+          <option value="santa">🎅 산타 스킨</option>
+          <option value="xmas">🎄 크리스마스 M4A1</option>
+          <option value="m4-woodland">🎨 M4A1 우드랜드 카모</option>
+          <option value="m4-snow">🎨 M4A1 설원 카모</option>
+          <option value="m4-navy">🎨 M4A1 네이비 지오메트릭</option>
+          <option value="m4-digital">🎨 M4A1 디지털 카모</option>
+        </select>
+        <button class="go" id="devMailSend" type="button">보내기</button>
+        <p class="acct-msg" id="devMailMsg">보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와요.</p>
+      </div>
+      <div class="attend-foot" id="mailFoot">
         <span class="attend-note" id="mailNote">받기 버튼을 누르면 코인·골드·무기·스킨이 바로 들어와요.</span>
         <button class="go alt" id="mailRefresh" type="button">🔄 새로고침</button>
       </div>
@@ -959,8 +999,8 @@
       <div class="tbtn ads ed-btn" data-id="btnAds"><span>조준</span></div>
       <div class="tbtn reload ed-btn" data-id="btnReload"><span>⟳</span></div>
       <div class="tbtn jump ed-btn" data-id="btnJump"><span>점프</span></div>
-      <div class="tbtn crouch ed-btn" data-id="btnCrouch"><span>▼</span></div>
-      <div class="tbtn prone ed-btn" data-id="btnProne"><span>▬</span></div>
+      <div class="tbtn crouch ed-btn" data-id="btnCrouch"><span>앉기<small>엎드리기</small></span></div>
+      <div class="tbtn slide ed-btn" data-id="btnSlide"><span>슬라이드</span></div>
       <div class="tbtn sprint ed-btn" data-id="btnSprint"><span>달리기</span></div>
       <div class="tbtn leanl ed-btn" data-id="btnLeanL"><span>◀</span></div>
       <div class="tbtn leanr ed-btn" data-id="btnLeanR"><span>▶</span></div>
@@ -969,33 +1009,6 @@
         <span class="edz-lab">배율</span>
         <span class="edz-track"><i class="edz-fill"></i><b class="edz-knob"></b></span>
         <span class="edz-val">2.0×</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ DEV: 관리자 우편 발송 (개발자 모드 전용) ============ -->
-  <section class="screen" id="devMailModal">
-    <div class="panel">
-      <header><h2>📤 우편 발송 <small class="dev-tag">DEV</small></h2><button class="x" id="devMailX" type="button">✕</button></header>
-      <div class="devmail-form">
-        <input type="text" id="devMailTo" class="acct-in" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="받는 사람 아이디 (비우면 전체)">
-        <input type="text" id="devMailTitle" class="acct-in" maxlength="40" placeholder="제목">
-        <textarea id="devMailBody" class="acct-in devmail-body" maxlength="300" placeholder="내용"></textarea>
-        <input type="number" id="devMailCoins" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="크리스마스 코인 (골드 아님 · 0 또는 비우면 없음)">
-        <input type="number" id="devMailGold" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="골드 코인 (0 또는 비우면 없음)">
-        <select id="devMailSkin" class="acct-in devmail-sel" aria-label="무기·스킨 보상">
-          <option value="">🎁 없음 (코인만)</option>
-          <option value="awp">🎯 AWP</option>
-          <option value="snowball">❄️ 스노우볼 건</option>
-          <option value="santa">🎅 산타 스킨</option>
-          <option value="xmas">🎄 크리스마스 M4A1</option>
-          <option value="m4-woodland">🎨 M4A1 우드랜드 카모</option>
-          <option value="m4-snow">🎨 M4A1 설원 카모</option>
-          <option value="m4-navy">🎨 M4A1 네이비 지오메트릭</option>
-          <option value="m4-digital">🎨 M4A1 디지털 카모</option>
-        </select>
-        <button class="go" id="devMailSend" type="button">보내기</button>
-        <p class="acct-msg" id="devMailMsg">보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와요.</p>
       </div>
     </div>
   </section>
@@ -1205,14 +1218,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=267"></script>
-<script src="js/map_anyang.js?v=267"></script>
-<script src="js/world.js?v=267"></script>
-<script src="js/soldier.js?v=267"></script>
-<script src="js/viewmodel.js?v=267"></script>
-<script src="js/net.js?v=267"></script>
-<script src="js/db.js?v=267"></script>
-<script src="js/game.js?v=267"></script>
+<script src="js/util.js?v=268"></script>
+<script src="js/map_anyang.js?v=268"></script>
+<script src="js/world.js?v=268"></script>
+<script src="js/soldier.js?v=268"></script>
+<script src="js/viewmodel.js?v=268"></script>
+<script src="js/net.js?v=268"></script>
+<script src="js/db.js?v=268"></script>
+<script src="js/game.js?v=268"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

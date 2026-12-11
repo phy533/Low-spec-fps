@@ -629,19 +629,24 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   background:rgba(14,17,22,.55);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.75);
   font-family:var(--mono);font-size:9px;letter-spacing:.06em;touch-action:none}
 .tbtn.on{background:rgba(255,194,71,.28);border-color:var(--amber);color:#fff}
-.tbtn.crouch.prone{background:rgba(255,194,71,.42);border-color:var(--amber);color:#fff;font-size:14px}
+.tbtn.crouch.prone{background:rgba(255,194,71,.42);border-color:var(--amber);color:#fff}
 .tbtn span{white-space:nowrap}
+/* 앉기 / 엎드리기 — 한 버튼 (두 줄) */
+.tbtn.crouch span{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.05}
+.tbtn.crouch span small{font-size:7.5px;font-weight:700;opacity:.75;letter-spacing:0}
+.tbtn.crouch.prone span small{opacity:1}
 .tbtn.fire{right:calc(16px + var(--safeR));bottom:calc(16px + var(--safeB));width:86px;height:86px;
   background:rgba(255,75,75,.16);border-color:rgba(255,75,75,.45);font-size:10px}
 .tbtn.fire.on{background:rgba(255,75,75,.4)}
-.tbtn.ads{right:calc(110px + var(--safeR));bottom:calc(26px + var(--safeB));width:58px;height:58px}
-.tbtn.reload{right:calc(74px + var(--safeR));bottom:calc(112px + var(--safeB));width:50px;height:50px;font-size:17px}
-.tbtn.jump{right:calc(16px + var(--safeR));bottom:calc(110px + var(--safeB));width:50px;height:50px}
-.tbtn.crouch{right:calc(134px + var(--safeR));bottom:calc(92px + var(--safeB));width:46px;height:46px;font-size:12px}
-.tbtn.prone{right:calc(186px + var(--safeR));bottom:calc(96px + var(--safeB));width:46px;height:46px;font-size:14px}
-.tbtn.prone.on{background:rgba(255,194,71,.42);border-color:var(--amber);color:#fff}
-.tbtn.leanl{left:calc(14px + var(--safeL));bottom:calc(162px + var(--safeB));width:46px;height:46px;font-size:13px}
-.tbtn.leanr{left:calc(14px + var(--safeL));bottom:calc(108px + var(--safeB));width:46px;height:46px;font-size:13px}
+.tbtn.ads{right:calc(110px + var(--safeR));bottom:calc(24px + var(--safeB));width:58px;height:58px}
+.tbtn.slide{right:calc(176px + var(--safeR));bottom:calc(28px + var(--safeB));width:56px;height:40px;border-radius:10px;font-size:10.5px;font-weight:800}
+.tbtn.slide.on{border-color:var(--amber);color:var(--amber);background:rgba(245,158,11,.22)}
+.tbtn.reload{right:calc(16px + var(--safeR));bottom:calc(108px + var(--safeB));width:50px;height:50px;font-size:17px}
+.tbtn.jump{right:calc(72px + var(--safeR));bottom:calc(110px + var(--safeB));width:50px;height:50px}
+.tbtn.crouch{right:calc(130px + var(--safeR));bottom:calc(106px + var(--safeB));width:52px;height:52px;font-size:9px}
+/* 앉기 버튼은 미니맵 옆·아래로 살짝 더 들여 폭을 비운다 */
+.tbtn.leanl{left:calc(12px + var(--safeL));top:calc(148px + var(--safeT) + clamp(92px,21vh,136px));width:44px;height:44px;font-size:13px}
+.tbtn.leanr{left:calc(60px + var(--safeL));top:calc(148px + var(--safeT) + clamp(92px,21vh,136px));width:44px;height:44px;font-size:13px}
 .tbtn.leanl.on,.tbtn.leanr.on{border-color:#7dd3fc;color:#dbeafe;background:rgba(125,211,252,.26)}
 
 /* ---------- scoreboard ---------- */
@@ -806,7 +811,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .dev-cmd-list b{color:#9fd4ff;font-weight:700}
 .dev-btn{padding:6px 9px;font-family:var(--mono);font-size:11px;color:#cbd5e1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:4px;text-align:left;cursor:pointer}
 .dev-btn.on{color:#0b0e14;background:#fbbf24;border-color:#fbbf24;font-weight:700}
-.tbtn.sprint{right:calc(94px + var(--safeR));bottom:calc(132px + var(--safeB));width:56px;height:40px;border-radius:10px;font-size:11px;font-weight:700}
+.tbtn.sprint{right:calc(190px + var(--safeR));bottom:calc(112px + var(--safeB));width:56px;height:40px;border-radius:10px;font-size:11px;font-weight:700}
 .tbtn.sprint.on{border-color:var(--amber);color:var(--amber);background:rgba(245,158,11,.22)}
 #hudEditor{z-index:45;background:rgba(6,8,12,.92)}
 .ed-bar{position:absolute;top:calc(12px + var(--safeT));left:calc(14px + var(--safeL));right:calc(14px + var(--safeR));
@@ -884,7 +889,25 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 
 /* 우편함 */
 .panel.mail-panel{width:min(94vw,clamp(520px,74vh,760px))}
-.mail-list{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;padding-right:2px;margin-top:2px}
+/* 📬 우편함 카테고리 탭 — 인벤토리 탭과 같은 모양 */
+.mail-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 12px}
+.mail-tabs .inv-tab{padding:0 clamp(12px,2.4vw,22px);display:inline-flex;align-items:center;gap:7px}
+.mail-tab-n{font-style:normal;font-family:var(--mono);font-size:10.5px;font-weight:900;line-height:1;
+  min-width:17px;padding:2px 5px;border-radius:9px;background:var(--amber);color:#161200;text-align:center}
+.inv-tab.on .mail-tab-n{background:rgba(20,16,4,.35);color:#fff6d8}
+/* 📤 우편 발송 탭 내용 (개발자 모드) — 두 칸 배치로 한 화면에 */
+.mail-send{display:grid;grid-template-columns:1fr 1fr;gap:7px;max-width:660px;padding:2px 2px 6px}
+.mail-send-head{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.mail-send-head b{font-size:12.5px;letter-spacing:.05em;color:#f2f7fc}
+.mail-send .acct-in{height:34px;font-size:12.5px;padding:0 10px}
+.mail-send .devmail-body{grid-column:1/-1;height:64px;min-height:64px;padding:7px 10px;line-height:1.5;resize:none}
+.mail-send .go{height:34px;margin:0;font-size:12px;letter-spacing:.04em}
+.mail-send .acct-msg{grid-column:1/-1;margin:0;font-size:11px;line-height:1.5}
+.devmail-back{margin-left:auto;font-family:var(--mono);font-size:10.5px;font-weight:800;letter-spacing:.06em;
+  color:var(--dim);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:3px;
+  padding:6px 10px;cursor:pointer}
+.devmail-back:hover{border-color:var(--line2);color:#dfe8f1}
+.mail-list{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;padding-right:2px;margin-top:2px}
 .mail-card{padding:11px 12px;background:rgba(10,12,16,.85);border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:5px}
 .mail-card.unread{border-left-color:var(--amber);background:rgba(30,24,10,.55)}
 .mail-card.claimed{opacity:.62}
@@ -1344,7 +1367,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 /* 📬 우편함 — 친구 버튼 왼쪽 */
 .lb-gear.lb-mail{right:calc(var(--edge) + var(--safeR) + (var(--gear) + clamp(6px,1.1vh,10px)) * 2);color:#e9f1f8}
 .lb-gear.lb-mail.has-unread{border-color:rgba(255,75,75,.8);color:#fff}
-.lb-gear.lb-mail .mail-dot{top:calc(var(--gear) * 0.10);right:calc(var(--gear) * 0.10);
-  width:calc(var(--gear) * 0.30);height:calc(var(--gear) * 0.30);min-width:7px;min-height:7px}
+.lb-gear.lb-mail .mail-bang{position:absolute;right:calc(var(--gear) * -0.04);bottom:calc(var(--gear) * -0.04);
+  width:calc(var(--gear) * 0.40);height:calc(var(--gear) * 0.40);min-width:14px;min-height:14px;border-radius:50%;
+  display:grid;place-items:center;z-index:2;font-style:normal;font-family:var(--mono);
+  font-size:calc(var(--gear) * 0.26);font-weight:900;line-height:1;color:#fff;background:var(--red);
+  border:2px solid rgba(8,7,7,.75);box-shadow:0 1px 5px rgba(0,0,0,.55),0 0 0 1px rgba(255,90,90,.35);
+  animation:mailPulse 1.6s ease-in-out infinite}
 /* ← 메인으로 — 왼쪽 위 */
 .lb-gear.lb-back{left:calc(var(--edge) + var(--safeL));right:auto;color:#e9f1f8}
