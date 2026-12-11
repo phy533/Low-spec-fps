@@ -246,7 +246,8 @@ input,select{font-family:inherit}
   background:rgba(7,9,12,.74);border:1px solid rgba(246,198,75,.32);border-radius:3px;
   font-family:var(--mono);line-height:1.15;transition:box-shadow .18s ease,border-color .18s ease,transform .18s ease}
 .cash-chip.hidden{display:none}
-.cash-chip .cash-ico{font-size:10px;line-height:1}
+.cash-chip .cash-ico{display:flex;flex:0 0 auto}
+.cash-chip .cash-ico svg{width:12px;height:12px;display:block}
 .cash-chip b{font-size:14px;font-weight:800;color:#ffe6a1;text-shadow:0 1px 2px #000}
 .cash-chip .cash-lbl{margin-left:auto;font-size:8px;letter-spacing:.14em;color:var(--dim2)}
 .cash-chip.gain{border-color:var(--amber);box-shadow:0 0 0 1px rgba(255,194,71,.35),0 0 14px rgba(255,194,71,.28);transform:translateY(-1px)}

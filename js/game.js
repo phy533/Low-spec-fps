@@ -84,7 +84,14 @@
     '<path d="M12 7.4 v9.2 M9.2 10.1 h5.6 M9.2 13.6 h4.6" stroke="#8a5c00" stroke-width="1.35" stroke-linecap="round" fill="none"/>' +
     '<circle cx="18.6" cy="6.6" r="1.1" fill="#fff6d8" opacity=".9"/>' +
     '</svg>';
-  const coinHTML = (n) => COIN_SVG + ' ' + n;
+  /* 💵 인게임 재화 아이콘 (초록 지폐) */
+  const CASH_SVG = '<svg class="cash-ico-ico" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;vertical-align:-2px">' +
+    '<rect x="2" y="6.2" width="20" height="11.6" rx="2" fill="#2f9e63" stroke="#17613c" stroke-width="1.3"/>' +
+    '<rect x="4.5" y="8.4" width="15" height="7.2" rx="1" fill="none" stroke="#b9f0d0" stroke-width="0.9" opacity=".85"/>' +
+    '<circle cx="12" cy="12" r="2.2" fill="#e6fff0"/>' +
+    '<path d="M12 10.5v3M11 11.3h2M11 12.7h1.7" stroke="#17613c" stroke-width="0.75" stroke-linecap="round"/></svg>';
+  const CASH_HTML = (n) => CASH_SVG + ' ' + n;
+    const coinHTML = (n) => COIN_SVG + ' ' + n;
   const goldHTML = (n) => GOLD_SVG + ' ' + n;
 
   /* 🎄 14일 크리스마스 출석 보상 */
@@ -1122,7 +1129,7 @@
       const body = $('igsBody');
       if (!body) return;
       const have = this.cash;
-      if ($('igsCash')) $('igsCash').innerHTML = '💵 ' + have;
+      if ($('igsCash')) $('igsCash').innerHTML = CASH_HTML(have);
       body.innerHTML = this.gameShopItems().map((it) => {
         const short = have < it.price;
         const notes = [];
@@ -1132,7 +1139,7 @@
             '<div class="shop-shot"><div class="igs-thumb ' + it.cls + '">' + this.shopThumb(it.id) + '</div></div>' +
             '<div class="shop-mid">' +
               '<div class="shop-line"><b class="shop-name">' + it.name + '</b>' +
-                '<span class="shop-price' + (short ? ' short' : '') + '">💵 ' + it.price + '</span></div>' +
+                '<span class="shop-price' + (short ? ' short' : '') + '">' + CASH_HTML(it.price) + '</span></div>' +
               '<p class="shop-desc">' + it.desc + '</p>' +
               '<div class="shop-foot">' +
                 '<button class="go" data-buy="' + it.id + '" type="button">' + it.price + '에 사기</button>' +
