@@ -555,7 +555,7 @@
     /* 인벤토리 M4A1 상세에 보이는 스킨 목록 — 기본 · 크리스마스(보유/개발) · 카모 */
     m4SkinList() {
       const out = [{ id: 'default', name: '기본', img: 'assets/inv-m4a1.png', owned: true }];
-      if (this.skinAllowed('xmas')) out.push({ id: 'xmas', name: '크리스마스 스킨', img: 'assets/inv-santa.png', owned: true });
+      if (this.skinAllowed('xmas')) out.push({ id: 'xmas', name: '🎄 크리스마스 M4A1', img: 'assets/inv-m4-xmas.png', owned: true });
       const defs = this.camoDefs();
       Object.keys(defs).forEach((id) => {
         out.push({ id, name: defs[id].name, img: 'assets/inv-m4-' + id + '.png', owned: this.m4SkinOwned(id) });
@@ -989,7 +989,9 @@
       if (tab === 'gun') {
         const cur = this.weapon || 'm4a1';
         const skinLbl = this.m4SkinLabel();
-        cards.push({ kind: 'gun', id: 'm4a1', name: 'M4A1', img: 'assets/inv-m4a1.png', on: cur === 'm4a1', sub: skinLbl === '기본' ? '' : skinLbl });
+        cards.push({ kind: 'gun', id: 'm4a1', name: 'M4A1',
+          img: this.settings.skin === 'xmas' && this.skinAllowed('xmas') ? 'assets/inv-m4-xmas.png' : 'assets/inv-m4a1.png',
+          on: cur === 'm4a1', sub: skinLbl === '기본' ? '' : skinLbl });
         /* 🎯 AWP — 사기 전에는 잠금 카드로 보이고, 누르면 일반 상점으로 간다 */
         const awpOk = this.weaponAllowed('awp');
         const awpSkinTxt = this.awpSkinId() === 'xmas' ? '🎄 크리스마스' : '';
@@ -4411,7 +4413,7 @@
     makeLobbyGun(xmas) {
       const g = new THREE.Group();
       const P = xmas
-        ? { body: 0xa41d20, dark: 0x14361f, hg: 0x1f5233, metal: 0xc9a13c, mag: 0xf1ece0, grip: 0x17402a, ac: 0xe0b83f }
+        ? { body: 0xa41d20, dark: 0x14361f, hg: 0x1f5233, metal: 0xc9a13c, mag: 0xc9202a, grip: 0x17402a, ac: 0xe0b83f }
         : { body: 0x23262b, dark: 0x181a1e, hg: 0x2a2f36, metal: 0x2c3037, mag: 0x2e333a, grip: 0x15171a, ac: 0x454b54 };
       const M = (hex) => U.flat(hex);
       const add = (geo, mat, x, y, z) => {
@@ -4461,6 +4463,21 @@
           r.position.set(0, 0.005, 0.60 + i * 0.03);
           g.add(r);
         }
+        /* 🍬 탄창 지팡이 사탕 줄무늬 */
+        for (let i = 0; i < 4; i++) {
+          const sb = add(new THREE.BoxGeometry(0.040, 0.011, 0.064), U.flat(i % 2 ? 0xf4f1e8 : 0xc9202a), 0, -0.055 - i * 0.030, 0.052);
+          sb.rotation.x = 0.18;
+        }
+        /* 🎄 별 참 */
+        const charm = new THREE.Group();
+        charm.position.set(0.032, 0.010, 0.0);
+        g.add(charm);
+        for (let i = 0; i < 3; i++) {
+          const t = new THREE.Mesh(new THREE.TorusGeometry(0.005, 0.0015, 4, 8), U.flat(0xe8b93c));
+          t.position.set(0, -0.012 - i * 0.013, 0); t.rotation.y = Math.PI / 2; charm.add(t);
+        }
+        const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.016, 0), U.flat(0xe8b93c));
+        st.position.set(0, -0.068, 0); st.scale.set(1, 1.25, 0.45); charm.add(st);
       }
       return g;
     }
