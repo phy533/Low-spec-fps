@@ -852,6 +852,8 @@
 
       /* 단층 상가 — 두 큰 건물 사이 좁은 길을 기준으로 가운데 정렬 (z -8..6) */
       this.shop(-44, -40.2, -8, 6);
+      /* 🛒 상점 NPC — 단층 상가 안, 출입구 쪽을 바라보고 카운터 뒤에 선다 */
+      this.shopKeeper(-42.55, 0);
 
       /* ---- 엄폐물 ---- */
       // 모래주머니 진지
@@ -1600,6 +1602,41 @@
       this.scene.add(aw);
       const sign = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 3.2), U.glow(0xd9b064));
       sign.position.set(x1 + 0.1, 3.55, (z0 + z1) / 2); this.scene.add(sign);
+    }
+
+    /* ============================================================
+       🛒 상점 NPC (아레나 단층 상가)
+       ============================================================ */
+    shopKeeper(x, z) {
+      /* 기존 나무 카운터(shop() 의 x1-0.9 상자) 위 소품 — 금전 등록기 · 진열 상자 */
+      this.box(0.26, 0.24, 0.32, -41.10, 1.12, z - 0.62, this.texMat('metal', 1, 1));
+      this.box(0.24, 0.16, 0.26, -41.10, 1.08, z + 0.55, this.texMat('wood', 1, 1));
+      /* 사람 — 초록 제복 병사 모델을 그대로 세워 팔을 내리고 카운터를 본다 */
+      let sol = null;
+      if (LSF.Soldier) {
+        sol = new LSF.Soldier('green');
+        sol.baseY = 0;
+        sol.group.position.set(x, 0, z);
+        sol.group.rotation.y = Math.PI / 2;   /* +x(출입구) 쪽을 바라본다 */
+        sol.setAim(false);
+        sol.animate(0.016, 0, false);
+        sol.setHP(100);
+        sol.setName('🛒 상점 NPC', '#ffe9a8', null, 'rgba(9,15,21,.82)');
+        sol.tag.scale.set(0.9, 0.225, 1);
+        sol.tag.position.set(0, 2.12, 0);
+        if (sol.rifle) sol.rifle.visible = false;
+        this.scene.add(sol.group);
+      }
+      /* 출입구 위 간판 — 멀리서도 상점인 걸 알아보게 */
+      if (LSF.nameSprite) {
+        const sign = LSF.nameSprite('🛒 상점', '#ffe6a1', null, 'rgba(9,15,21,.86)');
+        sign.scale.set(2.1, 0.52, 1);
+        sign.position.set(-39.9, 3.05, z);
+        sign.rotation.y = Math.PI / 2;   /* 동쪽(거리)을 향한다 */
+        this.scene.add(sign);
+      }
+      this.shopSpot = { x, z };
+      this.shopNpc = sol;
     }
 
     /* ============================================================

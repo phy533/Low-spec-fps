@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=260">
+<link rel="stylesheet" href="css/style.css?v=261">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -45,6 +45,10 @@
           <div class="wname" id="wname">M4A1 <em>· 연사</em></div>
           <div class="ammo"><b id="ammoNum">30</b><span id="ammoRes">/120</span></div>
           <div class="wsub" id="ammoLab">5.56×45mm · 장전됨</div>
+        </div>
+        <!-- 💵 인게임 전용 재화 — 판이 바뀌면 0부터 -->
+        <div class="cash-chip hidden" id="cashChip" title="인게임 재화 · 1킬 +5 · 웨이브 클리어 +10">
+          <span class="cash-ico">💵</span><b id="cashNum">0</b><span class="cash-lbl">인게임</span>
         </div>
       </div>
 
@@ -114,6 +118,11 @@
     <div id="respawn" class="hidden"><b>사망</b><span id="respawnT">3.0</span><small>재배치까지</small></div>
     <div id="pickHint"></div>
 
+    <!-- 🛒 상점 NPC 상호작용 — 가까이 가면 뜬다 -->
+    <div id="shopPrompt" class="hidden">
+      <button id="btnShopOpen" type="button"><span class="sp-ico">🛒</span><b>상점 열기</b><kbd>B</kbd></button>
+    </div>
+
     <div id="devBar" class="hidden">
       <div class="dev-top-row">
         <button id="devCmdBtn" type="button">⌨ 명령어</button>
@@ -160,7 +169,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.6</span>
+      <span class="ver" id="verTag">ALPHA v1.8.7</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -325,6 +334,21 @@
           <button class="inv-tab" data-invtab="char" type="button">캐릭터</button>
         </div>
         <div class="inv-grid" id="invGrid"></div>
+
+        <!-- 🔫 M4A1 상세 · 스킨 고르기 (소총 탭에서 M4A1 을 누르면 열린다) -->
+        <div class="inv-detail hidden" id="invGunDetail">
+          <div class="igd-head">
+            <button class="igd-back" id="igdBack" type="button" aria-label="목록으로">←</button>
+            <div class="igd-shot"><img id="igdShot" src="assets/inv-m4a1.png" alt="M4A1" draggable="false"></div>
+            <div class="igd-info">
+              <b id="igdName">M4A1</b>
+              <small id="igdSub">돌격소총 · 5.56×45mm</small>
+              <button class="go igd-equip" id="igdEquip" type="button">장착하기</button>
+            </div>
+          </div>
+          <div class="igd-sec">M4A1 스킨 <span id="igdSkinCount"></span></div>
+          <div class="igd-skins" id="igdSkins"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -334,6 +358,19 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.7</div>
+          <ul>
+            <li>🛒 <b>보급 상점</b> — 아레나 <b>단층 상가</b> 안에 <b>상점 NPC</b>가 섰습니다. 가까이 가면 <b>[상점 열기]</b> 버튼이 뜨고, 누르면 상점 창이 열립니다</li>
+            <li>💵 <b>인게임 전용 재화</b> — 판이 시작될 때마다 <b>0</b>부터. 적 <b>1킬 +5</b>, <b>웨이브 클리어 +10</b>으로 모아 HUD 왼쪽에 표시됩니다 (로비 코인과 별개)</li>
+            <li>🧰 <b>메드킷 50</b> (체력 +30) · 🥤 <b>드링크 40</b> (기력 +35) · 🔫 <b>탄약 30</b> (지금 든 총의 <b>탄창 1개</b>만큼 예비탄 — M4A1 +30 · AWP +5 · 스노우볼 건 +3)</li>
+            <li>🎯 <b>웨이브전 탄약 제한</b> — 예비탄 무한(∞)을 없애고 <b>M4A1 30/120 · AWP 5/40 · 스노우볼 건 3/60</b>으로 시작합니다. 장전할 때마다 예비탄이 줄어들고, 다 쓰면 상점에서 보급하세요</li>
+            <li>🏃 <b>슬라이드</b> — 기력 <b>5</b>를 쓰고(5 미만이면 불가), 미끄러짐이 끝나면 <b>1.5초 쿨타임</b> 뒤에 다시 슬라이드합니다</li>
+            <li>🎨 <b>M4A1 카모 스킨 4종</b> — <b>우드랜드 카모 · 설원 카모 · 네이비 지오메트릭 · 디지털 카모</b>를 추가했습니다. <b>일반 상점</b>에서 각 <b>20 골드 코인</b>에 사면 바로 입습니다</li>
+            <li>🔫 <b>인벤토리 소총 탭</b>에서 <b>M4A1</b>을 누르면 상세 창이 열려 <b>[장착하기]</b> 버튼과 <b>스킨 고르기</b>(기본·크리스마스·산 카모)를 바로 쓸 수 있습니다</li>
+            <li>🎛 <b>버튼 위치 편집</b>에서 AWP <b>배율 조정 슬라이더</b>도 옮기고 크기를 바꿀 수 있습니다 (조준하지 않아도 편집기에 미리보기가 보입니다)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.6</div>
           <ul>
@@ -868,6 +905,12 @@
       <div class="tbtn sprint ed-btn" data-id="btnSprint"><span>달리기</span></div>
       <div class="tbtn leanl ed-btn" data-id="btnLeanL"><span>◀</span></div>
       <div class="tbtn leanr ed-btn" data-id="btnLeanR"><span>▶</span></div>
+      <!-- 🎯 AWP 배율 조정 슬라이더 — 조준하지 않아도 편집기에서 항상 보이는 미리보기 -->
+      <div class="ed-zoom ed-btn" data-id="awpZoom">
+        <span class="edz-lab">배율</span>
+        <span class="edz-track"><i class="edz-fill"></i><b class="edz-knob"></b></span>
+        <span class="edz-val">2.0×</span>
+      </div>
     </div>
   </section>
 
@@ -915,7 +958,22 @@
     </div>
   </section>
 
-  <!-- ============ 🛒 일반 코인 상점 (내용은 비워 둔다) ============ -->
+  <!-- ============ 🛒 인게임 보급 상점 (아레나 상점 NPC · 판마다 0부터 모으는 재화) ============ -->
+  <section class="screen igs-screen" id="inGameShopModal" aria-hidden="true">
+    <div class="panel igs-panel" role="dialog" aria-modal="true" aria-labelledby="igsTitle">
+      <header>
+        <h2 id="igsTitle">🛒 보급 상점</h2>
+        <div class="panel-chips">
+          <span class="inv-gold-chip igs-cash" id="igsCash" title="인게임 재화">💵 0</span>
+          <button class="x" id="igsClose" type="button">✕</button>
+        </div>
+      </header>
+      <div class="shop-body igs-body" id="igsBody"></div>
+      <p class="igs-note">인게임에서만 쓰는 재화예요 · <b>1킬 +5</b> · <b>웨이브 클리어 +10</b></p>
+    </div>
+  </section>
+
+  <!-- ============ 🛒 일반 코인 상점 (M4A1 카모 스킨) ============ -->
   <section class="screen" id="goldShopModal">
     <div class="panel wide">
       <header>
@@ -925,7 +983,8 @@
           <button class="x" id="goldShopClose" type="button">✕</button>
         </div>
       </header>
-      <div class="panel-blank" aria-hidden="true"></div>
+      <div class="shop-body" id="goldShopBody"></div>
+      <p class="igs-note">산 스킨은 <b>인벤토리 · 소총 · M4A1</b> 에서 바로 입을 수 있어요</p>
     </div>
   </section>
 
@@ -1076,14 +1135,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=260"></script>
-<script src="js/map_anyang.js?v=260"></script>
-<script src="js/world.js?v=260"></script>
-<script src="js/soldier.js?v=260"></script>
-<script src="js/viewmodel.js?v=260"></script>
-<script src="js/net.js?v=260"></script>
-<script src="js/db.js?v=260"></script>
-<script src="js/game.js?v=260"></script>
+<script src="js/util.js?v=261"></script>
+<script src="js/map_anyang.js?v=261"></script>
+<script src="js/world.js?v=261"></script>
+<script src="js/soldier.js?v=261"></script>
+<script src="js/viewmodel.js?v=261"></script>
+<script src="js/net.js?v=261"></script>
+<script src="js/db.js?v=261"></script>
+<script src="js/game.js?v=261"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

@@ -19,6 +19,49 @@
     return m;
   }
 
+  /* ============================================================
+     🎨 M4A1 카모 스킨 — assets/m4-*.jpg 패턴을 총 몸체에 입힌다
+     (테스처·재질은 모든 모델이 같이 쓰도록 한 번만 만든다)
+     ============================================================ */
+  const CAMO_SKINS = {
+    woodland: { file: 'assets/m4-woodland.jpg', name: '우드랜드 카모' },
+    snow:     { file: 'assets/m4-snow.jpg',     name: '설원 카모' },
+    navy:     { file: 'assets/m4-navy.jpg',     name: '네이비 지오메트릭' },
+    digital:  { file: 'assets/m4-digital.jpg',  name: '디지털 카모' }
+  };
+  const camoTexCache = {};
+  const camoMatCache = {};
+  function camoTexture(name) {
+    const c = CAMO_SKINS[name];
+    if (!c) return null;
+    if (!camoTexCache[name]) {
+      const t = new THREE.TextureLoader().load(c.file);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      t.repeat.set(0.18, 0.18);
+      t.offset.set(0.4, 0.4);
+      t.needsUpdate = true;
+      camoTexCache[name] = t;
+    }
+    return camoTexCache[name];
+  }
+  /* 기본 부품색(baseHex)을 밝기로 살리면서 패턴을 곱한 재질 */
+  function camoMaterial(name, baseHex) {
+    const key = name + ':' + baseHex;
+    if (camoMatCache[key]) return camoMatCache[key];
+    const tex = camoTexture(name);
+    if (!tex) return null;
+    const base = new THREE.Color(baseHex);
+    const lum = 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b;
+    const lighten = clamp(0.42 + lum * 1.05, 0.42, 0.82);
+    const col = base.clone().lerp(new THREE.Color(0xffffff), lighten);
+    const m = new THREE.MeshLambertMaterial({ map: tex, color: col });
+    camoMatCache[key] = m;
+    return m;
+  }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
   class ViewModel {
     constructor() {
       this.scene = new THREE.Scene();
@@ -835,14 +878,30 @@
        CHRISTMAS SKIN
        ============================================================ */
     setSkin(name) {
-      const xmas = name !== 'default';
-      this.skin = xmas ? 'xmas' : 'default';
       this._initSkinMats();
+      const camo = !!CAMO_SKINS[name];
+      const xmas = name === 'xmas';
+      this.skin = camo ? name : (xmas ? 'xmas' : 'default');
       for (let i = 0; i < this._skinTargets.length; i++) {
         const t = this._skinTargets[i];
-        t.mesh.material = xmas ? t.fest : t.base;
+        if (camo) {
+          /* 장갑·소매는 패턴을 입히지 않고 원래 검정 그대로 */
+          if (this._isArmMesh(t.mesh) || t.big < 0.028) { t.mesh.material = t.base; continue; }
+          t.mesh.material = camoMaterial(name, t.hex) || t.base;
+        } else {
+          t.mesh.material = xmas ? t.fest : t.base;
+        }
       }
       if (this.xmasDeco) this.xmasDeco.visible = xmas;
+    }
+    /* 팔·손 메시인가 — 카모는 총 몸체에만 입히고 장갑·소매는 그대로 */
+    _isArmMesh(o) {
+      let p = o;
+      while (p) {
+        if (p === this.leftArmGroup || p === this.rightArmGroup) return true;
+        p = p.parent;
+      }
+      return false;
     }
     _initSkinMats() {
       if (this._skinTargets) return;
@@ -872,7 +931,15 @@
         if (!o.isMesh || o.userData.noSkin) return;
         const hex = (o.material && o.material.color) ? o.material.color.getHex() : null;
         const fest = hex !== null ? festMats[hex] : null;
-        if (fest) this._skinTargets.push({ mesh: o, base: o.material, fest });
+        if (!fest) return;
+        /* 카모는 큰 몸체 판에만 입힌다 — 2mm 디테일에까지 패턴이 눌어붙으면 지저분하다 */
+        let big = 0;
+        try {
+          if (o.geometry && !o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          const bb = o.geometry && o.geometry.boundingBox;
+          if (bb) big = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
+        } catch (e) { big = 0; }
+        this._skinTargets.push({ mesh: o, base: o.material, fest, hex, big: big });
       });
     }
     buildXmasDeco() {
@@ -1470,4 +1537,8 @@
 
   LSF.ViewModel = ViewModel;
   LSF.SIGHT = { y: SIGHT_Y, z: SIGHT_Z };
+  /* 🎨 M4A1 카모 스킨 — 게임 쪽(로비 총·상점·인벤토리)에서도 같은 재질을 쓴다 */
+  LSF.CAMO_SKINS = CAMO_SKINS;
+  LSF.camoTexture = camoTexture;
+  LSF.camoMaterial = camoMaterial;
 })();

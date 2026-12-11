@@ -205,6 +205,9 @@ input,select{font-family:inherit}
   filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
 .inv-name{flex:0 0 auto;max-width:100%;font-size:clamp(10px,1.7vh,12px);font-weight:800;letter-spacing:.02em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6edf4}
+.inv-skin-tag{position:absolute;left:4px;bottom:4px;max-width:calc(100% - 8px);font-family:var(--mono);
+  font-size:8px;font-weight:800;color:#ffd465;background:rgba(20,16,6,.82);border:1px solid rgba(255,194,71,.35);
+  border-radius:2px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inv-on-tag{position:absolute;top:4px;right:4px;font-family:var(--mono);font-size:8.5px;font-weight:800;letter-spacing:.06em;
   padding:2px 5px;border-radius:2px;color:#161200;background:var(--amber)}
 .inv-empty{grid-column:1/-1;font-size:12px;color:var(--dim);padding:14px 2px}
@@ -237,6 +240,117 @@ input,select{font-family:inherit}
   padding:3px 8px;border-radius:2px;color:#161200;background:var(--amber)}
 .shop-state.owned{color:#cfe6ff;background:rgba(95,200,255,.14);border:1px solid rgba(95,200,255,.35)}
 .shop-note{font-family:var(--mono);font-size:10px;color:var(--dim2)}
+
+/* ---- 💵 인게임 재화 (HUD 왼쪽 탄약 박스 아래) ---- */
+.cash-chip{display:flex;align-items:center;gap:5px;width:100%;padding:2px 8px 3px;
+  background:rgba(7,9,12,.74);border:1px solid rgba(246,198,75,.32);border-radius:3px;
+  font-family:var(--mono);line-height:1.15;transition:box-shadow .18s ease,border-color .18s ease,transform .18s ease}
+.cash-chip.hidden{display:none}
+.cash-chip .cash-ico{font-size:10px;line-height:1}
+.cash-chip b{font-size:14px;font-weight:800;color:#ffe6a1;text-shadow:0 1px 2px #000}
+.cash-chip .cash-lbl{margin-left:auto;font-size:8px;letter-spacing:.14em;color:var(--dim2)}
+.cash-chip.gain{border-color:var(--amber);box-shadow:0 0 0 1px rgba(255,194,71,.35),0 0 14px rgba(255,194,71,.28);transform:translateY(-1px)}
+.cash-chip.spend b{color:#ffc9a3}
+
+/* ---- 🛒 상점 NPC 상호작용 버튼 ---- */
+#shopPrompt{position:absolute;left:50%;bottom:calc(92px + var(--safeB));transform:translateX(-50%);z-index:18;pointer-events:auto}
+#shopPrompt.hidden{display:none}
+#btnShopOpen{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;
+  background:rgba(16,12,4,.9);border:1px solid rgba(255,194,71,.62);color:#fff3d6;
+  box-shadow:0 8px 20px rgba(0,0,0,.5);touch-action:manipulation}
+#btnShopOpen:active{background:rgba(58,44,10,.95);border-color:var(--amber)}
+#btnShopOpen .sp-ico{font-size:14px;line-height:1}
+#btnShopOpen b{font-size:12.5px;letter-spacing:.06em;font-weight:800}
+#btnShopOpen kbd{font-family:var(--mono);font-size:9px;font-weight:800;color:#1a1403;background:var(--amber);
+  border-radius:3px;padding:2px 5px;letter-spacing:.04em}
+@media (max-height:430px){ #shopPrompt{bottom:calc(74px + var(--safeB))} }
+
+/* ---- 🛒 인게임 보급 상점 (로비 상점과 같은 카드 · 팝업) ---- */
+#inGameShopModal{background:radial-gradient(120% 100% at 50% 45%,rgba(9,13,19,.34),rgba(4,6,9,.62) 68%,rgba(3,4,6,.74) 100%)}
+#inGameShopModal .igs-panel{width:min(94vw, 620px);max-height:88vh;padding:clamp(10px,1.8vh,16px) clamp(12px,2vw,18px) clamp(8px,1.4vh,14px)}
+#inGameShopModal .shop-body{gap:8px;padding:10px 1px 2px}
+#inGameShopModal .shop-card{max-width:none;padding:9px 11px;gap:11px}
+#inGameShopModal .shop-shot{width:clamp(58px,15vh,78px);height:clamp(58px,15vh,78px)}
+#inGameShopModal .shop-name{font-size:clamp(12.5px,2.2vh,15px)}
+#inGameShopModal .shop-desc{font-size:clamp(10px,1.7vh,11.5px)}
+#inGameShopModal .shop-foot{padding-top:0}
+.igs-thumb{width:100%;height:100%;display:grid;place-items:center}
+.igs-thumb svg{width:78%;height:78%;display:block}
+.igs-thumb.med{background:radial-gradient(120% 120% at 50% 18%,rgba(34,197,94,.26),rgba(9,11,15,.35) 72%)}
+.igs-thumb.drink{background:radial-gradient(120% 120% at 50% 18%,rgba(14,165,233,.28),rgba(9,11,15,.35) 72%)}
+.igs-thumb.ammo{background:radial-gradient(120% 120% at 50% 18%,rgba(246,198,75,.26),rgba(9,11,15,.35) 72%)}
+.igs-note{flex:0 0 auto;margin:10px 0 0;font-family:var(--mono);font-size:9.5px;letter-spacing:.03em;color:var(--dim2);text-align:center}.igs-note b{color:var(--amber);font-weight:800}
+.igs-cash.gain{box-shadow:0 0 0 1px rgba(255,194,71,.45),0 0 14px rgba(255,194,71,.3)}
+
+/* ---- 🛒 일반 상점 — M4A1 카모 스킨 카드 ---- */
+#goldShopModal .panel{padding:clamp(10px,1.8vh,16px) clamp(12px,2vw,18px)}
+#goldShopModal .shop-body{gap:8px;padding:8px 1px 2px}
+#goldShopModal .shop-card{max-width:none;padding:8px 10px;gap:11px}
+#goldShopModal .shop-shot{width:clamp(58px,16vh,82px);height:clamp(58px,16vh,82px);background:radial-gradient(120% 120% at 50% 18%,rgba(246,198,75,.16),rgba(9,11,15,.35) 72%)}
+#goldShopModal .shop-name{font-size:clamp(12.5px,2.2vh,15px)}
+#goldShopModal .shop-desc{font-size:clamp(10px,1.7vh,11.5px)}
+#goldShopModal .shop-foot{padding-top:0}
+#goldShopModal .shop-price .coin-ico{width:13px;height:13px}
+
+/* ---- 🔫 인벤토리 M4A1 상세 · 스킨 고르기 ---- */
+.inv-detail{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:9px;padding-top:6px}
+.inv-detail.hidden{display:none}
+.igd-head{flex:0 0 auto;display:flex;align-items:center;gap:11px;padding:9px 10px;
+  background:rgba(9,11,15,.85);border:1px solid var(--line);border-radius:5px}
+.igd-back{flex:0 0 auto;width:32px;height:32px;border:1px solid var(--line);border-radius:4px;color:var(--dim);font-size:15px;line-height:1}
+.igd-back:hover{border-color:var(--amber);color:var(--amber)}
+.igd-shot{flex:0 0 auto;width:clamp(66px,17vh,92px);height:clamp(66px,17vh,92px);display:grid;place-items:center;
+  border:1px solid rgba(255,255,255,.08);border-radius:4px;
+  background:radial-gradient(120% 120% at 50% 18%,rgba(255,255,255,.08),rgba(9,11,15,.4) 72%)}
+.igd-shot img{width:100%;height:100%;object-fit:contain;display:block}
+.igd-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.igd-info b{font-size:clamp(14px,2.5vh,18px);letter-spacing:.06em;color:#fff}
+.igd-info small{font-family:var(--mono);font-size:10px;color:var(--dim)}
+.igd-equip{width:auto;min-width:118px;height:clamp(30px,6.8vh,38px);padding:0 16px;margin:0;
+  font-size:clamp(11px,1.8vh,12.5px);letter-spacing:.06em}
+.igd-equip.on{background:rgba(16,20,26,.9);color:var(--amber);border:1px solid rgba(255,194,71,.55);clip-path:none}
+.igd-sec{flex:0 0 auto;font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;color:var(--dim)}
+.igd-sec span{color:var(--amber);letter-spacing:.04em}
+.igd-skins{flex:1 1 auto;min-height:0;overflow-y:auto;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;padding-bottom:2px}
+.igd-skin{position:relative;display:flex;flex-direction:column;gap:3px;padding:6px;text-align:left;
+  background:rgba(9,11,15,.85);border:1px solid var(--line);border-radius:5px;transition:.15s}
+.igd-skin img{width:100%;aspect-ratio:1/1;object-fit:contain;display:block;pointer-events:none}
+.igd-skin span{font-size:clamp(9.5px,1.6vh,11px);font-weight:800;letter-spacing:.01em;color:#e6edf4;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.igd-skin i{font-style:normal;font-family:var(--mono);font-size:8.5px;color:var(--dim2)}
+.igd-skin:hover{border-color:var(--line2)}
+.igd-skin.on{border-color:var(--amber);background:rgba(34,28,12,.65);box-shadow:0 0 0 1px rgba(255,194,71,.3)}
+.igd-skin.on i{color:var(--amber)}
+.igd-skin.lock{opacity:.55}
+.igd-skin.lock i{color:#ff9f9f}
+@media (max-height:470px){
+  .igd-skins{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
+  .igd-skin{padding:5px}
+}
+/* 낮은 화면(844×390) — 일반 상점 4장이 한 화면에 다 보이게 */
+@media (max-height:470px){
+  #goldShopModal .panel{padding:8px 12px 7px;max-height:96vh}
+  #goldShopModal .shop-body{gap:5px;padding:6px 1px 0}
+  #goldShopModal .shop-card{padding:5px 9px;gap:9px}
+  #goldShopModal .shop-shot{width:46px;height:46px}
+  #goldShopModal .shop-line{gap:8px}
+  #goldShopModal .shop-name{font-size:12px}
+  #goldShopModal .shop-price{font-size:10px;padding:2px 7px}
+  #goldShopModal .shop-desc{font-size:9.5px;line-height:1.3}
+  #goldShopModal .shop-foot{gap:6px}
+  #goldShopModal .shop-foot .go{height:23px;padding:0 11px;font-size:10px}
+  #goldShopModal .shop-note{font-size:9px}
+  #goldShopModal .igs-note{font-size:9px;margin-top:4px}
+}
+@media (max-height:440px){
+  #inGameShopModal .igs-panel{padding:8px 12px 7px;max-height:94vh}
+  #inGameShopModal .shop-body{gap:6px;padding:7px 1px 0}
+  #inGameShopModal .shop-card{padding:6px 9px;gap:9px}
+  #inGameShopModal .shop-shot{width:54px;height:54px}
+  #inGameShopModal .shop-foot .go{height:26px;padding:0 12px;font-size:10.5px}
+  .igs-note{font-size:9px;margin-top:6px}
+}
 .log-list{display:flex;flex-direction:column;gap:10px}
 .log-item{background:rgba(10,12,16,.8);border:1px solid var(--line);border-left:2px solid var(--amber);padding:10px 12px}
 .log-ver{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--amber);margin-bottom:5px}
@@ -661,7 +775,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .tbtn.sprint.on{border-color:var(--amber);color:var(--amber);background:rgba(245,158,11,.22)}
 #hudEditor{z-index:45;background:rgba(6,8,12,.92)}
 .ed-bar{position:absolute;top:calc(12px + var(--safeT));left:calc(14px + var(--safeL));right:calc(14px + var(--safeR));
-  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;z-index:3;
   background:rgba(15,19,26,.92);border:1px solid rgba(255,255,255,.14);border-radius:6px;font-size:12px;color:var(--dim)}
 .ed-actions{display:flex;gap:6px}
 .ed-act{padding:6px 12px;font-size:12px;font-weight:700;color:#cbd5e1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:4px;cursor:pointer}
@@ -669,6 +783,19 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .ed-stage{position:absolute;inset:0;pointer-events:none}
 .ed-btn{pointer-events:auto!important;touch-action:none;border-style:dashed!important;border-color:var(--amber)!important;cursor:move;transform-origin:center center}
 .ed-btn.sel{border-style:solid!important;border-color:#fff!important;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 0 16px rgba(255,194,71,.55)}
+/* 🎯 편집기 안의 AWP 배율 슬라이더 미리보기 (오른쪽 가운데 · 조준 안 해도 보임) */
+.ed-zoom{position:absolute;right:calc(6px + var(--safeR));top:50%;margin-top:-58px;z-index:1;
+  width:64px;height:116px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  border-radius:10px;background:rgba(7,10,14,.86);border:1px dashed var(--amber)!important;color:#ffd465}
+.edz-lab{font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;color:#cfe0ee;opacity:.85}
+.edz-track{position:relative;width:13px;height:62px;border-radius:7px;
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.2)}
+.edz-track i{position:absolute;left:0;right:0;bottom:0;height:34%;border-radius:7px;
+  background:linear-gradient(180deg,#ffd465,#ff9f1c);opacity:.85}
+.edz-track b{position:absolute;left:50%;bottom:34%;width:20px;height:11px;margin-left:-10px;margin-bottom:-5px;
+  border-radius:6px;background:#f4f8fc;border:1px solid rgba(10,14,18,.55)}
+.edz-val{font-family:var(--mono);font-size:8.5px;font-weight:800;color:#ffd465}
+@media (max-height:430px){ .ed-zoom{top:38%;margin-top:-54px;height:108px} .edz-track{height:54px} }
 .ed-scale{position:absolute;left:calc(14px + var(--safeL));right:calc(14px + var(--safeR));top:calc(60px + var(--safeT));
   display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(15,19,26,.92);
   border:1px solid rgba(255,255,255,.14);border-radius:6px;font-size:12px;color:var(--dim);z-index:2}
