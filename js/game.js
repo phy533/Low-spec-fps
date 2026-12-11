@@ -512,8 +512,8 @@
       if (id !== 'xmas') return true;
       return !!this.profile.xmasSkinUnlocked || !!this.devUnlocked;
     }
-    /* 🎄 크리스마스 AWP 스킨 (한정 · 크리스마스 상점 80코인) */
-    awpXmasPrice() { return 80; }
+    /* 🎄 크리스마스 AWP 스킨 (한정 · 크리스마스 상점 100코인) */
+    awpXmasPrice() { return 100; }
     awpSkinAllowed() { return !!this.profile.awpXmasUnlocked || !!this.devUnlocked; }
     awpSkinId() { return (this.settings.awpSkin === 'xmas' && this.awpSkinAllowed()) ? 'xmas' : 'default'; }
     awpSkinLabel() { return this.awpSkinId() === 'xmas' ? '🎄 크리스마스 AWP' : '기본 AWP'; }
@@ -1119,7 +1119,7 @@
         foot = '<button class="go" data-shop-buy="santa" type="button">' + price + '코인에 사기</button>' +
           (short ? '<span class="shop-note">' + (price - have) + '코인 더 모으면 살 수 있어요</span>' : '');
       }
-      /* 🎄 크리스마스 AWP — 80 크리스마스 코인 (AWP 를 먼저 보유해야 한다) */
+      /* 🎄 크리스마스 AWP — 100 크리스마스 코인 (AWP 를 먼저 보유해야 한다) */
       const aPrice = this.awpXmasPrice();
       const aOwned = this.awpSkinAllowed();
       const aOn = this.awpSkinId() === 'xmas';
@@ -1180,7 +1180,7 @@
       this.toast('🎅 산타 스킨을 샀어요! 바로 입었어요', 2600);
       return true;
     }
-    /* 🎄 크리스마스 AWP 구매 — 80 크리스마스 코인 차감 + 해금 + 바로 장착 */
+    /* 🎄 크리스마스 AWP 구매 — 100 크리스마스 코인 차감 + 해금 + 바로 장착 */
     buyAwpXmas() {
       const price = this.awpXmasPrice();
       if (this.profile.awpXmasUnlocked) return this.equipAwpSkin('xmas');

@@ -17,12 +17,8 @@
 <meta property="og:url" content="https://phy533.github.io/Low-spec-fps/">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<!-- 🔤 웹폰트 통일 — 안드로이드·삼성 폰에서도 같은 글씨체(Noto Sans KR)·이모지(Noto Color Emoji)로 보이게 -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=270">
+<link rel="stylesheet" href="css/style.css?v=271">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -40,7 +36,7 @@
     </ul>
   </div>
   <noscript>
-    <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:#07080a;color:#e9eef2;font-family:'Noto Sans KR','Noto Color Emoji',system-ui,-apple-system,'Malgun Gothic',sans-serif;text-align:center;line-height:1.7">
+    <div style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:#07080a;color:#e9eef2;font-family:system-ui,-apple-system,'Malgun Gothic',sans-serif;text-align:center;line-height:1.7">
       <div style="max-width:560px">
         <h1 style="font-size:20px;margin:0 0 10px">저사양 FPS by Pickle</h1>
         <p style="margin:0 0 14px;color:#aab6c2;font-size:13px">Three.js(WebGL)로 만든 무료 브라우저 3D FPS입니다. 이 게임은 JavaScript가 필요합니다 — Chrome·Edge·Safari에서 JavaScript를 켜고 다시 열어 주세요.</p>
@@ -417,9 +413,8 @@
             <li>📤 개발자 모드의 <b>우편 발송</b>이 우편함 안 <b>[📤 우편 발송]</b> 탭으로 들어왔습니다 — 탭을 누르면 비번 확인 후 바로 발송 화면이 열립니다 (로비 위에 따로 숨겨 두었던 [우편 발송] 버튼은 없앴습니다)</li>
             <li>❗ 로비 우편함 버튼에 안 받은 우편이 있으면 <b>오른쪽 아래 빨간 원 안 느낌표(!)</b>가 뜹니다</li>
             <li>🧎 <b>앉기 · 엎드리기</b> 버튼 하나를 누를 때마다 자세가 <b>서기 → 앉기 → 엎드리기 → 서기</b> 순서로 바뀝니다 (길게 누르기는 없앴습니다 · 버튼 글씨가 다음 동작을 알려 줍니다)</li>
-            <li>🔤 글씨체·이모지를 <b>Noto Sans KR · Noto Color Emoji</b> 웹폰트로 통일했습니다 — 안드로이드·삼성 폰에서도 컴퓨터 화면과 똑같이 보입니다</li>
             <li>📐 버튼 위치 편집에서 <b>AWP 배율 슬라이더</b>를 옮기고 키운 자리가 실제 조준 화면과 똑같이 나오도록 맞췄습니다</li>
-            <li>🎄 <b>크리스마스 AWP</b>가 나왔습니다 — 크리스마스 상점에서 <b>80코인</b>. 진홍 스톡 · 솔잎 리시버 · 금색 트림 · 지팡이 사탕 줄무늬, 반짝이는 전구와 흔들리는 별 참, 축제색 <b>.338 예광탄과 탄피</b>까지 (인벤토리 소총 탭에서 기본 AWP ↔ 크리스마스 AWP)</li>
+            <li>🎄 <b>크리스마스 AWP</b>가 나왔습니다 — 크리스마스 상점에서 <b>100코인</b>. 진홍 스톡 · 솔잎 리시버 · 금색 트림 · 지팡이 사탕 줄무늬, 반짝이는 전구와 흔들리는 별 참, 축제색 <b>.338 예광탄과 탄피</b>까지 (인벤토리 소총 탭에서 기본 AWP ↔ 크리스마스 AWP)</li>
             <li>🎄 <b>크리스마스 M4A1</b>도 한정 스킨답게 강화했습니다 — 전구 반짝임 · 금색 트림 · 사탕 줄무늬 탄창 · 흔들리는 별 참 · 축제색 불꽃과 예광탄·탄피</li>
             <li>🎯 AWP <b>.338 탄피</b>는 이제 발사 순간이 아니라 <b>노리쇠를 끝까지 당기는 순간</b>에 튀어나옵니다 (발사 0.25초 뒤 · 장전 첫 노리쇠 당김도 같음)</li>
             <li>🔫 설정에 <b>발사 중 시점 회전</b>을 넣었습니다(기본 꺼짐) — 켜면 <b>발사 버튼을 누른 채로 끌어도</b> 사격을 계속하면서 그 손으로 시점을 돌립니다</li>
@@ -1263,14 +1258,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=270"></script>
-<script src="js/map_anyang.js?v=270"></script>
-<script src="js/world.js?v=270"></script>
-<script src="js/soldier.js?v=270"></script>
-<script src="js/viewmodel.js?v=270"></script>
-<script src="js/net.js?v=270"></script>
-<script src="js/db.js?v=270"></script>
-<script src="js/game.js?v=270"></script>
+<script src="js/util.js?v=271"></script>
+<script src="js/map_anyang.js?v=271"></script>
+<script src="js/world.js?v=271"></script>
+<script src="js/soldier.js?v=271"></script>
+<script src="js/viewmodel.js?v=271"></script>
+<script src="js/net.js?v=271"></script>
+<script src="js/db.js?v=271"></script>
+<script src="js/game.js?v=271"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

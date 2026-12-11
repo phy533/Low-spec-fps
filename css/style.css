@@ -4,9 +4,8 @@
   --line:#272d36; --line2:#39424e;
   --txt:#e8edf3; --dim:#8b96a4; --dim2:#5d6773;
   --amber:#ffc247; --amber2:#ff9f1c; --red:#ff4b4b; --green:#65e08a; --blue:#5fc8ff;
-  /* 🔤 웹폰트(Noto Sans KR·Noto Color Emoji)를 index.html에서 불러온다 — 안드로이드·삼성 폰에서도 같은 글씨체·이모지 */
-  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Roboto Mono","Noto Color Emoji","Noto Sans KR",monospace;
-  --sans:"Noto Sans KR","Noto Color Emoji",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+  --sans:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,-apple-system,sans-serif;
   --safeT:env(safe-area-inset-top,0px); --safeB:env(safe-area-inset-bottom,0px);
   --safeL:env(safe-area-inset-left,0px); --safeR:env(safe-area-inset-right,0px);
   /* 📐 화면 크기에 비례하는 UI — 폰 가로 · 태블릿 · 데스크톱이 같은 비율로 보인다 */
