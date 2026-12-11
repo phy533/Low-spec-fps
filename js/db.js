@@ -120,14 +120,15 @@
       return rpc('fps_admin_verify_mail_pin', { p_pin: String(pin || '') });
     },
 
-    /* 개발자 모드 전용 — 관리자 PIN이 서버에서 검증된다 */
-    adminSendMail: function (pin, target, title, body, coins, skin) {
+    /* 개발자 모드 전용 — 관리자 PIN이 서버에서 검증된다 (코인 · 골드 · 무기/스킨) */
+    adminSendMail: function (pin, target, title, body, coins, gold, skin) {
       return rpc('fps_admin_send_mail', {
         p_pin: String(pin || ''),
         p_target_username: String(target || ''),
         p_title: String(title || ''),
         p_body: String(body || ''),
         p_coins: Math.max(0, Math.floor(Number(coins) || 0)),
+        p_gold: Math.max(0, Math.floor(Number(gold) || 0)),
         p_skin: skin ? String(skin) : null
       });
     },

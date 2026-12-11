@@ -39,11 +39,12 @@
     snowball: { mag: 3,  reserve: 60 }
   };
   /* 💵 인게임 상점 — 판마다 0부터 모으는 전용 재화 */
-  const SHOP_PRICES = { med: 50, drink: 40, ammo: 30 };
+  const SHOP_PRICES = { med: 50, drink: 40 };
   const CASH_KILL = 5;        // 적 1킬
   const CASH_WAVE = 10;       // 웨이브 클리어
   const SHOP_RANGE = 3.2;     // NPC 상호작용 거리(m)
-  const M4_SKIN_PRICE = 20;   // 🎨 M4A1 카모 스킨 — 일반 상점 가격(골드 코인)
+  const M4_SKIN_PRICE = 100;  // 🎨 M4A1 카모 스킨 — 일반 상점 가격(골드 코인)
+  const AWP_PRICE = 1000;     // 🎯 AWP — 일반 상점 가격(골드 코인)
   const LEAN_ANGLE = 0.314;  // ≈ 18°
   const ROOM_CHARS = '0123456789';
 
@@ -56,7 +57,7 @@
   const gfxOf = (id) => GFX[id] || GFX.mid;
 
   /* 🖼 인벤토리·상점 카드 사진(assets/*.png) 캐시 버스터 — index.html 의 ?v= 와 같이 올린다 */
-  const ASSET_V = 262;
+  const ASSET_V = 265;
 
   /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
   const COIN_SVG = '<svg class="coin-ico" viewBox="0 0 32 32" aria-hidden="true">' +
@@ -94,6 +95,22 @@
     const coinHTML = (n) => COIN_SVG + ' ' + n;
   const goldHTML = (n) => GOLD_SVG + ' ' + n;
 
+  /* 📬 우편으로 보낼 수 있는 무기·스킨 (서버 fps_admin_send_mail 허용 목록과 같다) */
+  const MAIL_SKINS = [
+    { id: '', name: '없음 (코인만)', icon: '🎁' },
+    { id: 'awp', name: 'AWP', icon: '🎯' },
+    { id: 'snowball', name: '스노우볼 건', icon: '❄️' },
+    { id: 'santa', name: '산타 스킨', icon: '🎅' },
+    { id: 'xmas', name: '크리스마스 M4A1', icon: '🎄' },
+    { id: 'm4-woodland', name: 'M4A1 우드랜드 카모', icon: '🎨' },
+    { id: 'm4-snow', name: 'M4A1 설원 카모', icon: '🎨' },
+    { id: 'm4-navy', name: 'M4A1 네이비 지오메트릭', icon: '🎨' },
+    { id: 'm4-digital', name: 'M4A1 디지털 카모', icon: '🎨' }
+  ];
+  const mailSkin = (id) => MAIL_SKINS.find((s) => s.id === String(id || '')) || null;
+  const mailSkinName = (id) => { const s = mailSkin(id); return s ? s.name : String(id || ''); };
+  const mailSkinIcon = (id) => { const s = mailSkin(id); return (s && s.icon) || '🎁'; };
+
   /* 🎄 14일 크리스마스 출석 보상 */
   const ATTEND = [
     { kind: 'coin', n: 5 },
@@ -112,6 +129,16 @@
     { kind: 'skin', n: 0 }
   ];
   const ATTEND_MAX = ATTEND.length;
+
+  /* 📅 30일 일반 출석 보상 — 골드 코인 (하루 +10씩 늘어나고, 7·14·21·30일은 특별 보상)
+     특별 보상은 지금은 정해 둔 잠정값(300/500/700/1000) — 나중에 숫자만 바꿔 정하면 된다. */
+  const NORMAL_ATTEND_MAX = 30;
+  const NORMAL_SPECIAL = { 7: 300, 14: 500, 21: 700, 30: 1000 };
+  const NORMAL_ATTEND = [];
+  for (let d = 1; d <= NORMAL_ATTEND_MAX; d++) {
+    const sp = NORMAL_SPECIAL[d] || 0;
+    NORMAL_ATTEND.push({ day: d, gold: sp || (100 + (d - 1) * 10), special: sp > 0 });
+  }
 
   /* 🗺 맵 카드 (사진 미리보기) — assets/ 안의 실제 맵 썸네일을 보여 준다.
      · 안양역은 개발자 모드에서만 열린다 (data-dev-map). */
@@ -223,13 +250,14 @@
 
       this.settings = {
         sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', charSkin: 'default', btnPos: {}, map: 'arena',
-        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid', awpZoom: 2.0
+        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid', awpZoom: 2.0, minimap: true
       };
       this.profile = {
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
         deaths: 0, wins: 0,
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
-        snowballUnlocked: false, santaUnlocked: false, m4Skins: []
+        snowballUnlocked: false, santaUnlocked: false, m4Skins: [],
+        awpUnlocked: false, normalAttendDays: 0, normalLastAttend: ''
       };
       /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
@@ -448,6 +476,7 @@
       if ($('shopCoins')) $('shopCoins').innerHTML = coinHTML(c);
       if ($('shopGold')) $('shopGold').innerHTML = goldHTML(g);
       if ($('goldShopGold')) $('goldShopGold').innerHTML = goldHTML(g);
+      if ($('attendGold')) $('attendGold').innerHTML = goldHTML(g);
     }
     addCoins(n, quiet) {
       const add = Math.floor(Number(n) || 0);
@@ -456,6 +485,15 @@
       try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
       this.syncCoinChips();
       if (!quiet) this.flashCoins(add);
+    }
+    /* 🪙 골드 코인 더하기 (일반 출석·우편 보상) */
+    addGold(n, quiet) {
+      const add = Math.floor(Number(n) || 0);
+      if (!add) return;
+      this.profile.goldCoins = this.goldCoins() + add;
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
+      this.syncCoinChips();
+      if (!quiet) this.toast('🪙 +' + add + ' 골드', 1400);
     }
     flashCoins(add) {
       const c = $('coinChip');
@@ -518,22 +556,21 @@
        ============================================================ */
     /* 이 무기를 지금 들 수 있는지 — 눈싸움 모드에서는 누구나, 개발자 모드에서도 */
     weaponAllowed(id) {
-      if (id === 'awp') return !!this.devUnlocked || this._sbForce === 'awp';
+      if (id === 'awp') return !!this.devUnlocked || this._sbForce === 'awp' || !!this.profile.awpUnlocked;
       if (id !== 'snowball') return true;
       return this.mode === 'sb' || this._sbForce || !!this.profile.snowballUnlocked || !!this.devUnlocked;
     }
     /* 지금 들고 있는 무기의 성능표 */
     wpn() { return WEAPONS[this.weapon] || WEAPONS.m4a1; }
-    /* 🌊 웨이브전(싱글·협동)인가 — 예비탄이 유한하고 상점을 쓸 수 있는 판 */
+    /* 🌊 웨이브전(싱글·협동)인가 — 아레나 상점을 쓸 수 있는 판 */
     isWaveMode() { return this.mode === 'solo' || this.mode === 'coop'; }
+    /* 예비탄이 무제한인 판 (웨이브전·샌드박스) — HUD 에 ∞ 로 보인다 */
+    unlimitedReserve() { return this.mode === 'sandbox' || this.isWaveMode(); }
     /* 이 무기의 웨이브전 탄약표 (없으면 성능표 그대로) */
     waveAmmo(W) { return WAVE_AMMO[(W || this.wpn()).id] || null; }
-    /* 판 시작·재배치 때 채울 예비탄 — 웨이브전이면 120/40/60, 그 외는 기존 값 */
-    startReserve(W) {
-      const wa = this.waveAmmo(W);
-      return (wa && this.isWaveMode()) ? wa.reserve : W.reserve;
-    }
-    /* 예비탄 상한 — 상점 탄약을 이 이상 쌓지 않는다 */
+    /* 판 시작·재배치 때 채울 예비탄 — 예비탄은 무제한 */
+    startReserve(W) { return W.reserve; }
+    /* 예비탄 상한 (예비탄 무제한인 판에서는 의미 없음) */
     maxReserve(W) {
       const wa = this.waveAmmo(W);
       return wa ? wa.reserve : W.reserve;
@@ -548,6 +585,8 @@
       if (this.mode === 'sb' || this._sbForce) w = 'snowball';
       if (!this.weaponAllowed(w)) w = 'm4a1';
       const changed = this.weapon !== w;
+      /* 무기가 바뀌면 에땁 장전 지연 시작 예약도 버린다 */
+      if (changed) { this._reloadId = (this._reloadId || 0) + 1; clearTimeout(this._reloadDelayT); }
       this.weapon = w;
       if (this.vm && this.vm.setWeapon) this.vm.setWeapon(w);
       const W = this.wpn();
@@ -640,12 +679,13 @@
     equipWeapon(id) {
       const want = id === 'awp' ? 'awp' : (id === 'snowball' ? 'snowball' : 'm4a1');
       if (want === 'awp' && !this.weaponAllowed('awp')) {
-        this.toast('🎯 AWP 는 개발자 모드에서 시험할 수 있어요', 2400);
+        this.toast('🎯 AWP 는 일반 상점에서 ' + AWP_PRICE + '코인에 살 수 있어요', 2600);
+        this.openGoldShop();
         return false;
       }
       if (want === 'snowball' && !this.weaponAllowed('snowball')) {
         this.toast('❄️ 스노우볼 건은 7일 출석 보상으로 열려요!', 2600);
-        this.openAttendance('invModal');
+        this.openAttendance('invModal', 'xmas');
         return false;
       }
       if (this.mode === 'sb') {
@@ -677,6 +717,8 @@
     applyCharSkin() {
       const L = this.lobby;
       const id = this.charSkinId();
+      /* 🎅 1인칭 팔(내 시점 소매·털 단)도 같이 갈아입는다 — M4A1 · AWP · 스노우볼 건 모두 */
+      if (this.vm && this.vm.setCharSkin) this.vm.setCharSkin(id);
       if (L && L.self && L.self.setSkin) L.self.setSkin(id);
       if (L && L.mates) {
         for (const [, ent] of L.mates) {
@@ -774,7 +816,7 @@
       const defs = this.camoDefs();
       const have = this.goldCoins();
       const price = M4_SKIN_PRICE;
-      body.innerHTML = Object.keys(defs).map((id) => {
+      body.innerHTML = this.goldShopAwpCard(have) + (Object.keys(defs).map((id) => {
         const d = defs[id];
         const equipped = this.settings.skin === id;
         const owned = this.m4SkinsOwned().indexOf(id) >= 0;
@@ -799,9 +841,59 @@
               '<div class="shop-foot">' + foot + '</div>' +
             '</div>' +
           '</div>';
-      }).join('') || '<p class="inv-empty">지금은 살 수 있는 스킨이 없어요</p>';
+      }).join('') || '<p class="inv-empty">지금은 살 수 있는 스킨이 없어요</p>');
     }
-    /* 카모 스킨 구매 — 20 골드 코인 + 보유 저장 + 바로 장착 */
+    /* 🎯 일반 상점 맨 위 — AWP (1000 골드 코인) 카드 */
+    goldShopAwpCard(have) {
+      const owned = !!this.profile.awpUnlocked;
+      const on = this.weapon === 'awp';
+      const short = have < AWP_PRICE;
+      let foot;
+      if (on) {
+        foot = '<span class="shop-state">장착 중</span>' +
+          '<button class="go ghost" data-awp-unequip="1" type="button">M4A1 로</button>';
+      } else if (owned) {
+        foot = '<span class="shop-state owned">보유 중</span>' +
+          '<button class="go" data-awp-equip="1" type="button">장착하기</button>';
+      } else {
+        foot = '<button class="go" data-awp-buy="1" type="button">' + AWP_PRICE + '코인에 사기</button>' +
+          (short ? '<span class="shop-note">' + (AWP_PRICE - have) + '코인 더 모으면 살 수 있어요</span>' : '');
+      }
+      return '<div class="shop-card awp' + (on ? ' on' : '') + '">' +
+          '<div class="shop-shot awp"><img src="assets/inv-awp.png?v=' + ASSET_V + '" alt="AWP" draggable="false"></div>' +
+          '<div class="shop-mid">' +
+            '<div class="shop-line"><b class="shop-name">AWP <i class="shop-tag">저격총</i></b>' +
+              '<span class="shop-price' + ((!owned && short) ? ' short' : '') + '">' + goldHTML(AWP_PRICE) + '</span></div>' +
+            '<p class="shop-desc">볼트액션 저격총 — 사면 <b>인벤토리 · 소총</b> 에 영구 해금, 조준하면 1×~4× 스코프</p>' +
+            '<div class="shop-foot">' + foot + '</div>' +
+          '</div>' +
+        '</div>';
+    }
+    /* 🎯 AWP 구매 — 1000 골드 코인 차감 + 해금 + 바로 장착 (로컬 · 서버 동기화) */
+    buyAwp() {
+      if (this.profile.awpUnlocked) return this.equipWeapon('awp');
+      const have = this.goldCoins();
+      if (have < AWP_PRICE) {
+        this.toast('골드 코인이 모자라요 · AWP 는 ' + AWP_PRICE + '코인, 지금 ' + have + '코인이에요', 2800);
+        this.audio.ui();
+        return false;
+      }
+      this.profile.goldCoins = have - AWP_PRICE;
+      this.profile.awpUnlocked = true;
+      this.settings.weapon = 'awp';
+      this._equipLockUntil = Date.now() + 20000;
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
+      this.saveSettings();
+      this.applyWeapon();
+      this.syncCoinChips();
+      this.queueCloudSync(600);
+      this.renderGoldShop();
+      this.refreshWardrobeUI();
+      this.audio.kill();
+      this.toast('🎯 AWP 를 샀어요! 인벤토리 · 소총 에서 언제든 바꿀 수 있어요', 3000);
+      return true;
+    }
+    /* 카모 스킨 구매 — 100 골드 코인 + 보유 저장 + 바로 장착 */
     buyM4Skin(id) {
       const defs = this.camoDefs();
       if (!defs[id]) return false;
@@ -856,7 +948,13 @@
         const cur = this.weapon || 'm4a1';
         const skinLbl = this.m4SkinLabel();
         cards.push({ kind: 'gun', id: 'm4a1', name: 'M4A1', img: 'assets/inv-m4a1.png', on: cur === 'm4a1', sub: skinLbl === '기본' ? '' : skinLbl });
-        cards.push({ kind: 'gun', id: 'awp', name: 'AWP', img: 'assets/inv-awp.png', on: cur === 'awp' });
+        /* 🎯 AWP — 사기 전에는 잠금 카드로 보이고, 누르면 일반 상점으로 간다 */
+        const awpOk = this.weaponAllowed('awp');
+        cards.push({
+          kind: 'gun', id: 'awp', name: 'AWP', img: 'assets/inv-awp.png',
+          on: cur === 'awp' && awpOk, locked: !awpOk,
+          sub: awpOk ? '' : '🔒 ' + AWP_PRICE + '코인'
+        });
         if (this.weaponAllowed('snowball')) {
           cards.push({ kind: 'gun', id: 'snowball', name: '스노우볼 건', img: 'assets/inv-snowball.png', on: cur === 'snowball' });
         }
@@ -877,13 +975,14 @@
       }
       for (const c of cards) {
         const d = document.createElement('div');
-        d.className = 'inv-card' + (c.on ? ' on' : '');
+        d.className = 'inv-card' + (c.on ? ' on' : '') + (c.locked ? ' locked' : '');
         d.setAttribute('role', 'button');
         d.setAttribute('tabindex', '0');
         d.setAttribute(c.kind === 'gun' ? 'data-inv-gun' : 'data-inv-char', c.id);
         d.innerHTML = '<img class="inv-shot" src="' + c.img + '?v=' + ASSET_V + '" alt="' + c.name + '" draggable="false">' +
           '<span class="inv-name">' + c.name + '</span>' +
           (c.sub ? '<span class="inv-skin-tag">' + c.sub + '</span>' : '') +
+          (c.locked ? '<span class="inv-on-tag lock">🔒</span>' : '') +
           (c.on ? '<span class="inv-on-tag">장착 중</span>' : '');
         grid.appendChild(d);
       }
@@ -1084,18 +1183,13 @@
     }
     /* 상점 품목 — 가격과 지금 상태(가득 참)까지 */
     gameShopItems() {
-      const W = this.wpn();
-      const maxRes = this.maxReserve(W);
       return [
         { id: 'med', name: '메드킷', price: SHOP_PRICES.med, cls: 'med',
           desc: '체력 +30 — 사면 바로 사용합니다',
           full: this.P.hp >= MAXHP, fullNote: '체력이 가득' },
         { id: 'drink', name: '드링크', price: SHOP_PRICES.drink, cls: 'drink',
           desc: '기력 +35 — 사면 바로 마십니다',
-          full: this.P.stamina >= 100, fullNote: '기력이 가득' },
-        { id: 'ammo', name: '탄약', price: SHOP_PRICES.ammo, cls: 'ammo',
-          desc: W.name + ' 예비탄 +' + W.mag + ' (탄창 1개) · 최대 ' + maxRes + '발',
-          full: this.P.reserve >= maxRes, fullNote: '탄약이 가득' }
+          full: this.P.stamina >= 100, fullNote: '기력이 가득' }
       ];
     }
     shopThumb(kind) {
@@ -1165,7 +1259,6 @@
       if (!this.shopOpen) return false;
       const price = SHOP_PRICES[kind];
       if (!price) return false;
-      const W = this.wpn();
       if (this.cash < price) return this.shopDeny('재화가 부족해요 · ' + price + ' 필요 (지금 ' + this.cash + ')');
       if (kind === 'med') {
         if (this.P.hp >= MAXHP) return this.shopDeny('체력이 이미 가득 차 있어요');
@@ -1177,13 +1270,6 @@
         this.P.stamina = Math.min(100, this.P.stamina + 35);
         if ($('stamNum')) $('stamNum').textContent = Math.round(this.P.stamina);
         this.pushFeed('🥤 드링크! 기력 +35', 'wave');
-      } else {
-        const max = this.maxReserve(W);
-        if (this.P.reserve >= max) return this.shopDeny('탄약이 가득 찼어요');
-        const got = Math.min(W.mag, max - this.P.reserve);
-        this.P.reserve += got;
-        this.updateAmmo();
-        this.pushFeed('🔫 ' + W.name + ' 예비탄 +' + got, 'wave');
       }
       this.addCash(-price);
       this.renderGameShop();
@@ -1385,69 +1471,141 @@
     }
 
     /* ============================================================
-       🎄 크리스마스 출석 보상 (14일 · 하루 1회)
+       🎁 출석 보상 — 📅 일반 출석(30일 · 골드 코인) + 🎄 크리스마스 출석(14일)
+       · 탭으로 나눠서 보여 주고, 하루에 각각 한 번씩 받을 수 있다
        ============================================================ */
     claimedDays() { return clamp(Math.floor(Number(this.profile.claimedDays) || 0), 0, ATTEND_MAX); }
     canClaimToday() {
       if (this.claimedDays() >= ATTEND_MAX) return false;
       return this.profile.lastClaimDate !== todayKey();
     }
-    openAttendance(back) {
+    /* 📅 일반 출석 (30일) */
+    attendTab() { return this._attendTab === 'xmas' ? 'xmas' : 'normal'; }
+    normalAttendDays() {
+      return clamp(Math.floor(Number(this.profile.normalAttendDays) || 0), 0, NORMAL_ATTEND_MAX);
+    }
+    canClaimNormalToday() {
+      if (this.normalAttendDays() >= NORMAL_ATTEND_MAX) return false;
+      return String(this.profile.normalLastAttend || '') !== todayKey();
+    }
+    setAttendTab(tab) {
+      this._attendTab = tab === 'xmas' ? 'xmas' : 'normal';
+      this.renderAttendance();
+      this.audio.ui();
+    }
+    openAttendance(back, tab) {
       this._attendBack = back || 'lobbyScreen';
+      if (tab) this._attendTab = tab === 'xmas' ? 'xmas' : 'normal';
+      else if (!this._attendTab) this._attendTab = this.canClaimNormalToday() ? 'normal' : 'xmas';
       this.renderAttendance();
       this.showScreen('attendModal');
       this.audio.ui();
     }
     renderAttendance() {
+      const tab = this.attendTab();
+      const xmas = tab === 'xmas';
+      const tabs = document.querySelectorAll('#attendTabs [data-attendtab]');
+      tabs.forEach((b) => b.classList.toggle('on', b.getAttribute('data-attendtab') === tab));
+      const sub = $('attendSub');
+      if (sub) {
+        sub.innerHTML = xmas
+          ? '하루에 한 번 출석 체크! <b>7일</b>을 채우면 <b>❄️ 스노우볼 건</b>, <b>14일</b>을 채우면 <b>M4A1 크리스마스 스킨</b>이 열려요.'
+          : '매일 한 번 출석하면 <b>골드 코인</b>이 쌓여요 — 하루마다 +10골드, <b>7·14·21·30일</b>은 특별 보상!';
+      }
       const grid = $('attendGrid');
-      const claimed = this.claimedDays();
-      const canClaim = this.canClaimToday();
+      const claimed = xmas ? this.claimedDays() : this.normalAttendDays();
+      const canClaim = xmas ? this.canClaimToday() : this.canClaimNormalToday();
+      const max = xmas ? ATTEND_MAX : NORMAL_ATTEND_MAX;
       if (grid) {
         grid.innerHTML = '';
-        for (let i = 0; i < ATTEND_MAX; i++) {
+        for (let i = 0; i < max; i++) {
           const day = i + 1;
-          const r = ATTEND[i];
           const done = day <= claimed;
           const isToday = canClaim && day === claimed + 1;
           const el = document.createElement('div');
-          el.className = 'attend-day' + (done ? ' done' : isToday ? ' today' : ' locked') +
-            (r.kind === 'skin' ? ' final' : '') + (r.kind === 'weapon' ? ' weapon' : '');
-          const icon = r.kind === 'skin' ? (done ? '🎁' : '🎄')
-            : (r.kind === 'weapon' ? '❄️' : COIN_SVG);
-          const txt = r.kind === 'skin' ? 'M4A1 크리스마스 스킨'
-            : (r.kind === 'weapon' ? '스노우볼 건' : (r.n + ' 코인'));
-          el.innerHTML = '<small>' + (isToday ? 'TODAY' : 'DAY ' + day) + '</small>' +
-            '<i>' + icon + '</i><span>' + txt + '</span>' +
-            (done ? '<em class="chk">✓</em>' : '');
+          if (xmas) {
+            const r = ATTEND[i];
+            el.className = 'attend-day' + (done ? ' done' : isToday ? ' today' : ' locked') +
+              (r.kind === 'skin' ? ' final' : '') + (r.kind === 'weapon' ? ' weapon' : '');
+            const icon = r.kind === 'skin' ? (done ? '🎁' : '🎄')
+              : (r.kind === 'weapon' ? '❄️' : COIN_SVG);
+            const txt = r.kind === 'skin' ? 'M4A1 크리스마스 스킨'
+              : (r.kind === 'weapon' ? '스노우볼 건' : (r.n + ' 코인'));
+            el.innerHTML = '<small>' + (isToday ? 'TODAY' : 'DAY ' + day) + '</small>' +
+              '<i>' + icon + '</i><span>' + txt + '</span>' +
+              (done ? '<em class="chk">✓</em>' : '');
+          } else {
+            const r = NORMAL_ATTEND[i];
+            el.className = 'attend-day' + (done ? ' done' : isToday ? ' today' : ' locked') +
+              (r.special ? ' special' : '');
+            el.innerHTML = '<small>' + (isToday ? 'TODAY' : 'DAY ' + day) + '</small>' +
+              '<i>' + (r.special ? '🎁' : GOLD_SVG) + '</i>' +
+              '<span>' + (r.special ? '특별 보상<br>' + r.gold + ' 골드' : r.gold + ' 골드') + '</span>' +
+              (r.special && !done ? '<b class="soon">예정</b>' : '') +
+              (done ? '<em class="chk">✓</em>' : '');
+            if (r.special) el.title = day + '일 특별 보상 · ' + r.gold + ' 골드 (보상 내용은 정하는 중)';
+          }
           grid.appendChild(el);
         }
       }
       const bar = $('attendBar'), cnt = $('attendCount');
-      if (bar) bar.style.width = Math.round((claimed / ATTEND_MAX) * 100) + '%';
-      if (cnt) cnt.textContent = claimed + ' / ' + ATTEND_MAX + '일';
+      if (bar) bar.style.width = Math.round((claimed / max) * 100) + '%';
+      if (cnt) cnt.textContent = claimed + ' / ' + max + '일';
       const note = $('attendNote'), btn = $('attendClaim');
       if (note) {
-        if (claimed >= ATTEND_MAX) note.textContent = '🎉 14일 완주! M4A1 크리스마스 스킨을 받았어요.';
-        else if (!canClaim) note.textContent = '오늘은 이미 출석했어요. 내일 또 오시면 DAY ' + (claimed + 1) + ' 보상!';
-        else note.innerHTML = '오늘 출석하시면 DAY ' + (claimed + 1) +
-          (ATTEND[claimed].kind === 'skin' ? ' · M4A1 크리스마스 스킨 해금!'
-            : ATTEND[claimed].kind === 'weapon' ? ' · ❄️ 스노우볼 건 해금!'
-            : ' · ' + coinHTML(ATTEND[claimed].n) + ' 코인!');
+        if (claimed >= max) {
+          note.textContent = xmas ? '🎉 14일 완주! M4A1 크리스마스 스킨을 받았어요.'
+            : '🎉 30일 완주! 30일 특별 보상까지 다 받았어요.';
+        } else if (!canClaim) {
+          note.textContent = '오늘은 이미 출석했어요. 내일 또 오시면 DAY ' + (claimed + 1) + ' 보상!';
+        } else if (xmas) {
+          note.innerHTML = '오늘 출석하시면 DAY ' + (claimed + 1) +
+            (ATTEND[claimed].kind === 'skin' ? ' · M4A1 크리스마스 스킨 해금!'
+              : ATTEND[claimed].kind === 'weapon' ? ' · ❄️ 스노우볼 건 해금!'
+                : ' · ' + coinHTML(ATTEND[claimed].n) + ' 코인!');
+        } else {
+          const r = NORMAL_ATTEND[claimed];
+          note.innerHTML = '오늘 출석하시면 DAY ' + (claimed + 1) + ' · ' +
+            (r.special ? '🎁 <b>특별 보상</b> ' : '') + goldHTML(r.gold) + ' 골드!';
+        }
       }
       if (btn) {
         btn.disabled = !canClaim;
-        btn.textContent = claimed >= ATTEND_MAX ? '완주 완료' : (canClaim ? '오늘 출석하기' : '내일 또 오기');
+        btn.textContent = claimed >= max ? '완주 완료' : (canClaim ? '오늘 출석하기' : '내일 또 오기');
       }
       this.syncAttendPill();
     }
     syncAttendPill() {
       const b = $('btnAttend');
       if (!b) return;
-      const c = this.claimedDays();
-      b.classList.toggle('ready', this.canClaimToday());
-      b.textContent = '🎄 출석 ' + c + '/' + ATTEND_MAX + (c >= ATTEND_MAX ? ' ✓' : '');
+      const n = this.normalAttendDays();
+      b.classList.toggle('ready', this.canClaimNormalToday() || this.canClaimToday());
+      b.textContent = '📅 출석 ' + n + '/' + NORMAL_ATTEND_MAX + (n >= NORMAL_ATTEND_MAX ? ' ✓' : '');
+      b.title = '📅 일반 출석 ' + n + '/' + NORMAL_ATTEND_MAX + ' · 🎄 크리스마스 출석 ' +
+        this.claimedDays() + '/' + ATTEND_MAX;
     }
+    /* 출석 받기 — 지금 보고 있는 탭의 출석을 받는다 */
     claimAttendance() {
+      if (this.attendTab() === 'xmas') return this.claimXmasAttendance();
+      return this.claimNormalAttendance();
+    }
+    /* 📅 일반 출석 — 골드 코인 지급 */
+    claimNormalAttendance() {
+      if (!this.canClaimNormalToday()) { this.renderAttendance(); return; }
+      const day = this.normalAttendDays() + 1;
+      const r = NORMAL_ATTEND[day - 1];
+      this.profile.normalAttendDays = day;
+      this.profile.normalLastAttend = todayKey();
+      this.addGold(r.gold, true);
+      this.saveSettings();
+      this.syncAttendPill();
+      this.renderAttendance();
+      if (r.special) this.audio.kill(); else this.audio.ui();
+      this.toast((r.special ? '🎁 DAY ' + day + ' 특별 보상!' : '📅 DAY ' + day + ' 출석!') +
+        ' 🪙 +' + r.gold + ' 골드', 3200);
+    }
+    /* 🎄 크리스마스 출석 — 코인 · 스노우볼 건 · M4A1 크리스마스 스킨 */
+    claimXmasAttendance() {
       if (!this.canClaimToday()) { this.renderAttendance(); return; }
       const day = this.claimedDays() + 1;
       const r = ATTEND[day - 1];
@@ -1575,7 +1733,8 @@
         bestWave: 0, bestScore: 0, totalKills: 0, gamesPlayed: 0, coins: 0,
         deaths: 0, wins: 0,
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
-        snowballUnlocked: false, santaUnlocked: false, m4Skins: [], owner: ''
+        snowballUnlocked: false, santaUnlocked: false, m4Skins: [], owner: '',
+        awpUnlocked: false, normalAttendDays: 0, normalLastAttend: ''
       };
       if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
       this.settings.skin = 'default';
@@ -1603,7 +1762,10 @@
         wins: Math.max(0, Math.floor(Number(this.profile.wins) || 0)),
         games: Math.max(0, Math.floor(Number(this.profile.gamesPlayed) || 0)),
         best_wave: Math.max(0, Math.floor(Number(this.profile.bestWave) || 0)),
-        best_score: Math.max(0, Math.floor(Number(this.profile.bestScore) || 0))
+        best_score: Math.max(0, Math.floor(Number(this.profile.bestScore) || 0)),
+        /* 📅 일반 출석 (30일) — 크리스마스 출석과 따로 저장 */
+        normal_attend_days: this.normalAttendDays(),
+        normal_last_attend: String(this.profile.normalLastAttend || '')
       };
       /* 닉네임은 진짜로 지어 둔 경우에만 (새 기기에서 '플레이어'로 덮어쓰지 않게) */
       if (this.settings.name && this.settings.name !== '플레이어') st.display_name = this.settings.name;
@@ -1618,13 +1780,16 @@
       if (this.profile.xmasSkinUnlocked) owned.push('xmas');
       if (this.profile.snowballUnlocked) owned.push('snowball');
       if (this.profile.santaUnlocked) owned.push('santa');
+      if (this.profile.awpUnlocked) owned.push('awp');
       this.m4SkinsOwned().forEach((id) => { if (this.camoDefs()[id]) owned.push('m4-' + id); });
       if (owned.length > 1) {
         st.skins = owned;
         if (this.settings.skin === 'xmas' && this.profile.xmasSkinUnlocked) st.skin = 'xmas';
       }
       /* 들고 있는 무기 (서버가 아직 무기 칸을 모르면 무시된다 — 기기 설정에 남는다) */
-      st.equipped_weapon = this.settings.weapon === 'snowball' ? 'snowball' : 'm4a1';
+      const heldW = this.settings.weapon;
+      st.equipped_weapon = (heldW === 'awp' && this.weaponAllowed('awp')) ? 'awp'
+        : (heldW === 'snowball' && this.weaponAllowed('snowball') ? 'snowball' : 'm4a1');
       /* 🎅 캐릭터 스킨 (서버가 아직 모르는 칸이면 그냥 무시된다 — 기기 설정에 남는다) */
       st.char_skin = this.charSkinId();
       return st;
@@ -1642,6 +1807,8 @@
         this.profile.claimedDays = 0; this.profile.lastClaimDate = '';
         this.profile.xmasSkinUnlocked = false; this.profile.snowballUnlocked = false;
         this.profile.santaUnlocked = false; this.profile.m4Skins = [];
+        this.profile.awpUnlocked = false;
+        this.profile.normalAttendDays = 0; this.profile.normalLastAttend = '';
         if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
         this.settings.skin = 'default';
         this.settings.charSkin = 'default';
@@ -1668,6 +1835,15 @@
       this.profile.xmasSkinUnlocked = skins.indexOf('xmas') >= 0;
       this.profile.snowballUnlocked = skins.indexOf('snowball') >= 0;
       this.profile.santaUnlocked = skins.indexOf('santa') >= 0;
+      /* 🎯 AWP 보유 (일반 상점 1000골드 구매) */
+      this.profile.awpUnlocked = skins.indexOf('awp') >= 0;
+      /* 📅 일반 출석 — 서버가 모르는 예전 기록이면 이 기기 값을 지킨다 */
+      const naDays = int(p.normal_attend_days, this.normalAttendDays());
+      this.profile.normalAttendDays = clamp(Math.max(naDays, this.normalAttendDays()), 0, NORMAL_ATTEND_MAX);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(p.normal_last_attend || ''))) {
+        const curN = String(this.profile.normalLastAttend || '');
+        if (String(p.normal_last_attend) > curN) this.profile.normalLastAttend = String(p.normal_last_attend);
+      }
       /* 🎨 M4A1 카모 스킨 보유 목록 (서버 owned_skins) */
       const camoOwned = this.m4SkinsOwned().slice();
       skins.forEach((s) => {
@@ -1681,7 +1857,8 @@
       if (!lockEquip) {
         /* 🎯 개발자 모드에서 고른 AWP 는 서버 값(m4a1)에 덮이지 않는다 */
         const localAwp = this.settings.weapon === 'awp';
-        if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked && !localAwp) this.settings.weapon = 'snowball';
+        if (p.equipped_weapon === 'awp' && this.profile.awpUnlocked && !localAwp) this.settings.weapon = 'awp';
+        else if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked && !localAwp) this.settings.weapon = 'snowball';
         else if (p.equipped_weapon === 'm4a1' && !localAwp) this.settings.weapon = 'm4a1';
         /* 진짜로 보유한 스킨만 서버 값을 따른다 (개발자 모드·기기 전용 스킨은 그대로) */
         const es = String(p.equipped_skin || '');
@@ -1751,7 +1928,7 @@
           $('acctSaved').textContent = this.cloud.busy ? '저장 중…' : (this.cloud.lastOk ? '☁ 서버에 저장됨' : '서버 연결 중…');
         }
         this.syncCoinChips();
-        if ($('acctAttend')) $('acctAttend').textContent = this.claimedDays() + ' / ' + ATTEND_MAX;
+        if ($('acctAttend')) $('acctAttend').textContent = this.normalAttendDays() + '/30 · ' + this.claimedDays() + '/14';
         if ($('acctKills')) $('acctKills').textContent = Math.max(0, Math.floor(Number(this.profile.totalKills) || 0)).toLocaleString();
         if ($('acctWave')) $('acctWave').textContent = Math.max(0, Math.floor(Number(this.profile.bestWave) || 0));
       }
@@ -1919,7 +2096,7 @@
       if (!mails.length) {
         list.innerHTML = '<div class="mail-empty">' +
           (loading ? '우편함을 확인하는 중…' : '아직 우편이 없어요.<br>이벤트 보상이 오면 여기로 도착해요!') + '</div>';
-        if (note) note.textContent = '받기 버튼을 누르면 코인·스킨이 바로 들어와요.';
+        if (note) note.textContent = '받기 버튼을 누르면 코인·골드·무기·스킨이 바로 들어와요.';
         return;
       }
       list.innerHTML = '';
@@ -1928,7 +2105,8 @@
         el.className = 'mail-card' + (m.claimed ? ' claimed' : ' unread');
         const rewards = [];
         if (Number(m.coins) > 0) rewards.push('<span class="mail-reward">🪙 +' + Number(m.coins) + ' 코인</span>');
-        if (m.skin) rewards.push('<span class="mail-reward skin">🎄 ' + (m.skin === 'xmas' ? '크리스마스 스킨' : escapeHtml(m.skin)) + '</span>');
+        if (Number(m.gold_coins) > 0) rewards.push('<span class="mail-reward gold">' + goldHTML(Number(m.gold_coins)) + ' 골드</span>');
+        if (m.skin) rewards.push('<span class="mail-reward skin">' + mailSkinIcon(m.skin) + ' ' + escapeHtml(mailSkinName(m.skin)) + '</span>');
         const hasR = rewards.length > 0;
         el.innerHTML =
           '<div class="mail-head"><b>' + escapeHtml(m.title || '우편') + '</b>' +
@@ -1959,7 +2137,8 @@
         if (res.profile) this.applyCloudProfile(res.profile, true);
         const bits = [];
         if (Number(res.coins_added) > 0) bits.push('🪙 +' + Number(res.coins_added) + ' 코인');
-        if (res.skin_added) bits.push('🎄 스킨');
+        if (Number(res.gold_added) > 0) bits.push('🪙 +' + Number(res.gold_added) + ' 골드');
+        if (res.skin_added) bits.push(mailSkinIcon(res.skin_added) + ' ' + mailSkinName(res.skin_added));
         this.toast('📬 "' + (res.title || '우편') + '" 받았어요!' + (bits.length ? ' ' + bits.join(' · ') : ''), 3200);
         this.audio.kill();
         this.cloud.unread = Math.max(0, Math.floor(Number(this.cloud.unread) || 0) - 1);
@@ -2031,8 +2210,18 @@
         msg.className = 'acct-msg';
         msg.textContent = '받는 사람을 비우면 전체에게 갑니다. 보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와요.';
       }
+      this.fillDevMailSkinOptions();
       this.showScreen('devMailModal');
       this.audio.ui();
+    }
+    /* 우편으로 보낼 무기·스킨 선택지를 게임에 있는 것으로 가득 채운다 */
+    fillDevMailSkinOptions() {
+      const sel = $('devMailSkin');
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = MAIL_SKINS.map((s) =>
+        '<option value="' + s.id + '">' + (s.icon ? s.icon + ' ' : '') + s.name + '</option>').join('');
+      if (cur) sel.value = cur;
     }
     sendDevMail() {
       if (!this.devUnlocked || this._devMailBusy) return;
@@ -2040,16 +2229,19 @@
       const title = String(($('devMailTitle') && $('devMailTitle').value) || '').trim();
       const body = String(($('devMailBody') && $('devMailBody').value) || '').trim();
       const coins = Math.max(0, Math.floor(Number(($('devMailCoins') && $('devMailCoins').value) || 0)));
-      const skin = ($('devMailSkin') && $('devMailSkin').checked) ? 'xmas' : '';
+      const gold = Math.max(0, Math.floor(Number(($('devMailGold') && $('devMailGold').value) || 0)));
+      const skinSel = $('devMailSkin');
+      const skin = skinSel ? String(skinSel.value || '') : '';
       const pin = this.devMailPin();
       const msg = $('devMailMsg'), btn = $('devMailSend');
       const setMsg = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
       if (!pin) { setMsg('비번이 필요해요 — 닫고 [📤 우편 발송]을 다시 눌러 주세요', 'err'); return; }
       if (!title) { setMsg('제목을 입력해 주세요', 'err'); return; }
+      if (!coins && !gold && !skin) { setMsg('보상을 하나는 넣어 주세요 (코인·골드·무기/스킨)', 'err'); return; }
       this._devMailBusy = true;
       if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
       setMsg('보내는 중…');
-      LSF.DB.adminSendMail(pin, to, title, body, coins, skin).then((res) => {
+      LSF.DB.adminSendMail(pin, to, title, body, coins, gold, skin).then((res) => {
         this._devMailBusy = false;
         if (btn) { btn.disabled = false; btn.textContent = '보내기'; }
         if (!res || !res.ok) {
@@ -2065,7 +2257,8 @@
         if ($('devMailTitle')) $('devMailTitle').value = '';
         if ($('devMailBody')) $('devMailBody').value = '';
         if ($('devMailCoins')) $('devMailCoins').value = '';
-        if ($('devMailSkin')) $('devMailSkin').checked = false;
+        if ($('devMailGold')) $('devMailGold').value = '';
+        if (skinSel) skinSel.value = '';
         this.refreshMail(true);
       }).catch(() => {
         this._devMailBusy = false;
@@ -2139,6 +2332,13 @@
       go('btnAttend', () => { this.enterFullscreen(); this.audio.ui(); this.openAttendance(); });
       go('attendClose', () => { this.showScreen(this._attendBack || 'lobbyScreen'); this.audio.ui(); });
       go('attendClaim', () => this.claimAttendance());
+      const attendTabs = $('attendTabs');
+      if (attendTabs) {
+        attendTabs.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-attendtab]');
+          if (b) this.setAttendTab(b.getAttribute('data-attendtab'));
+        });
+      }
       go('btnInv', () => { this.enterFullscreen(); this.openInventory(); });
       go('btnShop', () => { this.enterFullscreen(); this.audio.ui(); this.openShop(); });
       go('shopClose', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
@@ -2147,6 +2347,9 @@
       const goldBody = $('goldShopBody');
       if (goldBody) {
         goldBody.addEventListener('click', (e) => {
+          if (e.target.closest('[data-awp-buy]')) { this.buyAwp(); return; }
+          if (e.target.closest('[data-awp-equip]')) { this.equipWeapon('awp'); this.renderGoldShop(); return; }
+          if (e.target.closest('[data-awp-unequip]')) { this.equipWeapon('m4a1'); this.renderGoldShop(); return; }
           const b = e.target.closest('[data-gold-buy]');
           if (b) { this.buyM4Skin(b.getAttribute('data-gold-buy')); return; }
           const eq = e.target.closest('[data-gold-equip]');
@@ -2529,6 +2732,11 @@
         $('shakeTog').classList.toggle('on', this.settings.shake);
         this.saveSettings();
       });
+      go('minimapTog', () => {
+        this.settings.minimap = !this.settings.minimap;
+        this.syncMinimapUI();
+        this.saveSettings();
+      });
       go('adsModeTog', () => {
         this.settings.adsMode = this.settings.adsMode === 'toggle' ? 'hold' : 'toggle';
         const isToggle = this.settings.adsMode === 'toggle';
@@ -2620,6 +2828,7 @@
       $('soundTog').classList.toggle('on', this.settings.sound);
       $('shakeTog').textContent = this.settings.shake ? '켜짐' : '꺼짐';
       $('shakeTog').classList.toggle('on', this.settings.shake);
+      this.syncMinimapUI();
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
       this.syncGfxUI();
@@ -3503,21 +3712,24 @@
       this.maybeAutoAttendance();
     }
 
-    /* 🎄 로비에 들어오면 오늘 출석을 아직 안 받았을 때 출석 팝업을 저절로 띄운다.
-       · 로비에 들어올 때마다 한 번 · 오늘 출석을 받으면 다시 뜨지 않는다
+    /* 🎁 로비에 들어오면 오늘 아직 안 받은 출석(일반·크리스마스)이 있을 때 출석 팝업을 저절로 띄운다.
+       · 로비에 들어올 때마다 한 번 · 받을 게 없으면 뜨지 않는다
        · ✕ 로 닫으면 로비에 머무는 동안 다시 열지 않는다 */
     maybeAutoAttendance() {
       if (this._attendAutoShown) return;
-      if (!this.isLoggedIn() || !this.canClaimToday()) return;
+      if (!this.isLoggedIn()) return;
+      if (!this.canClaimNormalToday() && !this.canClaimToday()) return;
       this._attendAutoShown = true;
       clearTimeout(this._attendAutoT);
       this._attendAutoT = setTimeout(() => {
-        if (this.state !== 'lobby' || !this.canClaimToday()) return;
+        if (this.state !== 'lobby') return;
+        const nOK = this.canClaimNormalToday(), xOK = this.canClaimToday();
+        if (!nOK && !xOK) return;
         const open = document.querySelector('.screen.on');
         if (open && open.id !== 'lobbyScreen') return;
         const pm = $('playModal');
         if (pm && pm.classList.contains('on')) return;
-        this.openAttendance('lobbyScreen');
+        this.openAttendance('lobbyScreen', nOK ? 'normal' : 'xmas');
       }, 420);
     }
 
@@ -4583,8 +4795,9 @@
       this.freezeAI = false;
       this.sandboxWaves = false;
       this.input.jumpHeld = false; this.input.crouchHeld = false;
-      /* 데브 전용 AWP 를 들고 있었으면 기본 총으로 돌린다 (일반 플레이어 상태로 시험할 수 있게) */
-      if (this.settings.weapon === 'awp' && !this._sbForce) {
+      /* 데브 전용 AWP 를 들고 있었으면 기본 총으로 돌린다 (일반 플레이어 상태로 시험할 수 있게)
+         — 일반 상점에서 산 AWP 는 그대로 들고 있게 둔다 */
+      if (this.settings.weapon === 'awp' && !this._sbForce && !this.profile.awpUnlocked) {
         this.settings.weapon = 'm4a1';
         this.weapon = 'm4a1';
         try { this.applyWeapon(); } catch (e) {}
@@ -4718,6 +4931,7 @@
       if ($('btnSprint')) $('btnSprint').classList.remove('on');
       this.P.dead = false; this.P.respawnT = 0;
       this.P.reloading = false; this.P.reloadT = 0;
+      this._reloadId = (this._reloadId || 0) + 1; clearTimeout(this._reloadDelayT);
       this.P.crouch = false; this.P.prone = false; this.P.slide.t = 0; this.P.slideCd = 0;
       this.P.lean = 0; this.P.leanA = 0; this.leanTap = 0; this.leanKeyL = false; this.leanKeyR = false;
       this.P.ads = false; this.P.pitch = 0;
@@ -6027,8 +6241,8 @@
         const prog = 1 - Math.max(0, P.reloadT) / WRD.reload;
         if (!WRD.snow && !this._magDropped && prog >= 0.17) { this._magDropped = true; this.dropMagazine(); }
         if (P.reloadT <= 0) {
-          if (this.mode === 'sandbox') {
-            /* 🛠 샌드박스는 예전처럼 무한 */
+          if (this.unlimitedReserve()) {
+            /* 🛠 샌드박스 · 웨이브전은 예비탄 무제한 — 장전하면 한 탄창이 그대로 찼다 */
             P.ammo = WRD.mag;
           } else {
             /* 🎯 웨이브전·대전 모두 예비탄에서 한 탄창만큼 당겨 온다 */
@@ -6440,7 +6654,7 @@
         }
       }
 
-      if (P.ammo === 0 && (this.mode === 'sandbox' || P.reserve > 0)) {
+      if (P.ammo === 0 && (this.unlimitedReserve() || P.reserve > 0)) {
         /* 🎯 저격총은 5발째 탄피가 나가고 노리쇠가 열린 것을 잠깐 보여 준 다음 장전 */
         this.reload(W.sniper ? 0.45 : 0);
       }
@@ -6450,8 +6664,8 @@
       const P = this.P;
       const W = this.wpn();
       if (P.reloading || P.dead || this.state !== 'playing') return;
-      if (this.mode !== 'sandbox' && P.ammo >= W.mag) return;
-      if (this.mode !== 'sandbox' && P.reserve <= 0) return;
+      if (!this.unlimitedReserve() && P.ammo >= W.mag) return;
+      if (!this.unlimitedReserve() && P.reserve <= 0) return;
       const d = Math.max(0, Number(delay) || 0);
       P.reloading = true;
       P.reloadT = W.reload + d;
@@ -6461,13 +6675,18 @@
       $('ammoLab').textContent = '장전 중…';
       this.vm.setADS(false);
       this.input.ads = false;
+      /* 🎬 지연 시작(에땁 노리쇠) 중에 무기가 바뀌거나 장전이 취소되면 시작하지 않는다 */
+      const rid = (this._reloadId = (this._reloadId || 0) + 1);
+      const wid = this.weapon;
       const start = () => {
+        if (rid !== this._reloadId) return;
+        if (!this.P.reloading || this.weapon !== wid) return;
         this.vm.reload();
         if (W.sniper) this.audio.reloadAwp(W.reload);
         else if (W.snow) this.audio.reloadSnow(W.reload);
         else this.audio.reload();
       };
-      if (d > 0) setTimeout(start, d * 1000);
+      if (d > 0) this._reloadDelayT = setTimeout(start, d * 1000);
       else start();
     }
 
@@ -6481,10 +6700,10 @@
         return;
       }
       $('ammoNum').textContent = this.P.ammo;
-      $('ammoRes').textContent = this.mode === 'sandbox' ? '/∞' : '/' + this.P.reserve;
+      $('ammoRes').textContent = this.unlimitedReserve() ? '/∞' : '/' + this.P.reserve;
       $('ammoBox').classList.toggle('low', this.P.ammo <= 6);
-      /* 예비탄까지 다 쓴 상태 — 상점에서 보급하라고 알려 준다 */
-      if ($('ammoBox')) $('ammoBox').classList.toggle('empty', this.mode !== 'sandbox' && this.P.ammo <= 0 && this.P.reserve <= 0);
+      /* 예비탄까지 다 쓴 상태 (예비탄 무제한인 판에서는 해당 없음) */
+      if ($('ammoBox')) $('ammoBox').classList.toggle('empty', !this.unlimitedReserve() && this.P.ammo <= 0 && this.P.reserve <= 0);
     }
 
     /* ============================================================
@@ -8072,6 +8291,7 @@
       this.updateShopNpc(dt);
       this.onSnapshotTick(dt);
       this.world.updateSnow(dt, this.P.pos.x, this.P.pos.z);
+      this.updateMinimap(dt);
       this.vm.update(dt, Math.min(1, Math.hypot(this.P.vel.x, this.P.vel.z) / 4.0), this.mouseDX || 0, this.mouseDY || 0);
       this.mouseDX = 0; this.mouseDY = 0;
 
@@ -8082,8 +8302,8 @@
         const WH = this.wpn();
         if (this.P.reloading) {
           $('ammoLab').textContent = (WH.snow ? '눈덩이 뭉치는 중… ' : '장전 중… ') + Math.max(0, this.P.reloadT).toFixed(1) + 's';
-        } else if (this.P.reserve <= 0 && this.mode !== 'sandbox' && this.P.ammo <= (WH.snow ? 2 : (WH.sniper ? 1 : 6))) {
-          $('ammoLab').textContent = '예비탄 없음 · 🛒 상점';
+        } else if (this.P.reserve <= 0 && !this.unlimitedReserve() && this.P.ammo <= (WH.snow ? 2 : (WH.sniper ? 1 : 6))) {
+          $('ammoLab').textContent = '예비탄 없음';
         } else if (this.P.ammo <= (WH.snow ? 2 : (WH.sniper ? 1 : 6))) {
           $('ammoLab').textContent = this.P.ammo === 0 ? (WH.snow ? '눈덩이 없음 · R' : '탄창 비었음 · R') : '탄약 부족';
         } else {
@@ -8096,6 +8316,135 @@
           $('teamR').textContent = best;
         }
       }
+    }
+
+    /* ============================================================
+       🗺 미니맵 — 내 주변 벽·건물 + 적(빨강) + 팀원(파랑)
+       · 대전(PvP·눈싸움)에서는 적 플레이어 위치를 절대 보여 주지 않는다
+       · 설정에서 끄면 HUD 에서 사라진다 (기본 켜짐 · localStorage 저장)
+       ============================================================ */
+    mmRadius() { return 26; }          // 지도에 보이는 반경(m)
+    buildMinimapBase() {
+      const w = this.world;
+      const cols = (w && w.colliders) ? w.colliders : [];
+      let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+      const walls = [];
+      for (const c of cols) {
+        if (!c) continue;
+        const hgt = c.maxY - c.minY;
+        const fw = c.maxX - c.minX, fd = c.maxZ - c.minZ;
+        if (hgt < 0.7 || fw < 0.08 || fd < 0.08) continue;   // 바닥·턱·아주 가는 것 제외
+        if (fw > 90 || fd > 90) continue;                    // 거대 지형 판 제외
+        if (c.kind === 'medkit' || c.kind === 'pickup') continue;
+        walls.push(c);
+        if (c.minX < minX) minX = c.minX;
+        if (c.maxX > maxX) maxX = c.maxX;
+        if (c.minZ < minZ) minZ = c.minZ;
+        if (c.maxZ > maxZ) maxZ = c.maxZ;
+      }
+      if (!walls.length) { minX = -60; maxX = 60; minZ = -60; maxZ = 60; }
+      const pad = 8;
+      minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
+      const PPM = 3;                                        // 1m = 3px (미리 그려 둔다)
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(64, Math.ceil((maxX - minX) * PPM));
+      cv.height = Math.max(64, Math.ceil((maxZ - minZ) * PPM));
+      const g = cv.getContext('2d');
+      if (!g) { this._mmBase = null; return; }
+      g.fillStyle = '#101922';
+      g.fillRect(0, 0, cv.width, cv.height);
+      for (const c of walls) {
+        const tall = (c.maxY - c.minY) > 1.5;
+        g.fillStyle = tall ? 'rgba(186,202,220,.95)' : 'rgba(120,136,154,.8)';
+        g.fillRect((c.minX - minX) * PPM, (c.minZ - minZ) * PPM,
+          Math.max(1, (c.maxX - c.minX) * PPM), Math.max(1, (c.maxZ - c.minZ) * PPM));
+      }
+      this._mmBase = { cv: cv, minX: minX, minZ: minZ, PPM: PPM };
+    }
+    syncMinimapUI() {
+      const on = !!this.settings.minimap;
+      const el = $('minimap');
+      if (el) el.classList.toggle('hidden', !on);
+      const b = $('minimapTog');
+      if (b) { b.textContent = on ? 'ON' : 'OFF'; b.classList.toggle('on', on); }
+    }
+    updateMinimap(dt) {
+      const el = $('minimap');
+      if (!el) return;
+      const on = !!this.settings.minimap;
+      el.classList.toggle('hidden', !on);
+      if (!on) return;
+      const now = performance.now();
+      if (this._mmT && now - this._mmT < 65) return;    // 약 15fps 면 충분하다
+      this._mmT = now;
+      const cv = $('minimapCv');
+      if (!cv || !this.P) return;
+      if (!this._mmBase || this._mmMap !== this.mapId) { this.buildMinimapBase(); this._mmMap = this.mapId; }
+      const base = this._mmBase;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const sizeCss = cv.clientWidth || 112;
+      const px = Math.max(48, Math.round(sizeCss * dpr));
+      if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
+      const g = cv.getContext('2d');
+      if (!g) return;
+      const R = this.mmRadius();
+      g.clearRect(0, 0, px, px);
+      g.fillStyle = '#0a0f14';
+      g.fillRect(0, 0, px, px);
+      if (base) {
+        const sx = (this.P.pos.x - base.minX) * base.PPM - R * base.PPM;
+        const sz = (this.P.pos.z - base.minZ) * base.PPM - R * base.PPM;
+        try { g.drawImage(base.cv, sx, sz, R * 2 * base.PPM, R * 2 * base.PPM, 0, 0, px, px); } catch (e) {}
+      }
+      const toMap = (x, z) => [(x - this.P.pos.x) / (R * 2) * px + px / 2, (z - this.P.pos.z) / (R * 2) * px + px / 2];
+      const dot = (x, z, r, fill, stroke) => {
+        const m = toMap(x, z);
+        if (m[0] < -r || m[0] > px + r || m[1] < -r || m[1] > px + r) return;
+        g.beginPath();
+        g.arc(m[0], m[1], r, 0, Math.PI * 2);
+        g.fillStyle = fill;
+        g.fill();
+        if (stroke) { g.lineWidth = Math.max(1, px / 90); g.strokeStyle = stroke; g.stroke(); }
+      };
+      /* 🔴 AI 적 — 웨이브전(싱글·협동)·샌드박스에서만 */
+      if (this.isWaveMode() || this.mode === 'sandbox') {
+        for (const e of this.enemies.values()) {
+          if (!e || e.alive === false || e.dead) continue;
+          dot(e.pos.x, e.pos.z, px * 0.019, '#ff4d4d', 'rgba(0,0,0,.55)');
+        }
+      }
+      /* 🟦 팀원 — 협동에서만 (대전에서는 적이므로 그리지 않는다) */
+      if (this.mode === 'coop') {
+        for (const r of this.remotes.values()) {
+          if (!r || r.dead || !r.pos) continue;
+          dot(r.pos.x, r.pos.z, px * 0.019, '#4fd1ff', 'rgba(0,0,0,.55)');
+        }
+      }
+      /* ⬆ 내 위치 · 바라보는 방향 (항상 가운데) */
+      const yaw = this.P.yaw || 0;
+      const ang = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+      g.save();
+      g.translate(px / 2, px / 2);
+      g.rotate(ang);
+      const s = px * 0.048;
+      g.beginPath();
+      g.moveTo(s, 0);
+      g.lineTo(-s * 0.75, s * 0.7);
+      g.lineTo(-s * 0.35, 0);
+      g.lineTo(-s * 0.75, -s * 0.7);
+      g.closePath();
+      g.fillStyle = '#ffd465';
+      g.fill();
+      g.lineWidth = Math.max(1, px / 90);
+      g.strokeStyle = 'rgba(0,0,0,.6)';
+      g.stroke();
+      g.restore();
+      /* 테두리 링 */
+      g.beginPath();
+      g.arc(px / 2, px / 2, px / 2 - 1, 0, Math.PI * 2);
+      g.lineWidth = Math.max(1, px / 70);
+      g.strokeStyle = 'rgba(255,194,71,.28)';
+      g.stroke();
     }
 
     renderMenuScene(dt) {
@@ -8194,10 +8543,18 @@
       invuln: (on) => { game.P.hp = MAXHP; },
       /* ❄️ 무기·눈싸움 확인용 */
       setWeapon: (k) => {
-        game.settings.weapon = k === 'snowball' ? 'snowball' : 'm4a1';
+        game.settings.weapon = k === 'snowball' ? 'snowball' : (k === 'awp' ? 'awp' : 'm4a1');
         game.applyWeapon();
         return game.weapon;
       },
+      /* 🪙 검증용 — 골드 코인 채우기 */
+      goldAdd: (n) => { game.addGold(n, true); game.saveSettings(true); return game.goldCoins(); },
+      /* 🎁 출석 검증용 */
+      attendInfo: () => ({
+        tab: game.attendTab(), normalDays: game.normalAttendDays(), normalLast: game.profile.normalLastAttend || '',
+        normalReady: game.canClaimNormalToday(), xmasDays: game.claimedDays(), xmasReady: game.canClaimToday(),
+        gold: game.goldCoins(), coins: game.coins()
+      }),
       unlockSnowball: () => { game.profile.snowballUnlocked = true; game.settings.weapon = 'snowball'; game.applyWeapon(); return game.weapon; },
       /* 🎨 스킨·무기 장착 확인용 */
       equipSkin: (id) => { const ok = game.equipSkin(id); return Object.assign({ ok }, window.__lsf.skinInfo()); },
@@ -8220,7 +8577,8 @@
           skin: game.settings.skin, vmSkin: game.vm.skin,
           weapon: game.weapon, settingsWeapon: game.settings.weapon, lobbyWeapon: game.lobbyWeapon(),
           xmasUnlocked: !!game.profile.xmasSkinUnlocked, snowballUnlocked: !!game.profile.snowballUnlocked,
-          santaUnlocked: !!game.profile.santaUnlocked, coins: game.coins(), charSkin: game.charSkinId(), invTab: game._invTab || 'gun',
+          santaUnlocked: !!game.profile.santaUnlocked, awpUnlocked: !!game.profile.awpUnlocked,
+          gold: game.goldCoins(), coins: game.coins(), charSkin: game.charSkinId(), invTab: game._invTab || 'gun',
           vmGun: game.vm.gun ? game.vm.gun.visible : null,
           vmSnow: game.vm.snowGun ? game.vm.snowGun.visible : null,
           vmDeco: game.vm.xmasDeco ? game.vm.xmasDeco.visible : null,
@@ -8287,8 +8645,8 @@
         dist: +game.shopDist().toFixed(2), mapId: game.mapId, mode: game.mode,
         hp: Math.round(game.P.hp), stamina: Math.round(game.P.stamina),
         ammo: game.P.ammo, reserve: game.P.reserve, weapon: game.weapon,
-        prices: { med: SHOP_PRICES.med, drink: SHOP_PRICES.drink, ammo: SHOP_PRICES.ammo },
-        waveAmmo: WAVE_AMMO
+        prices: { med: SHOP_PRICES.med, drink: SHOP_PRICES.drink },
+        waveAmmo: WAVE_AMMO, unlimitedReserve: game.unlimitedReserve()
       }),
       toShop: (dx, dz) => {
         const sp = game.world && game.world.shopSpot;

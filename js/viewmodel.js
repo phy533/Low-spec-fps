@@ -61,6 +61,13 @@
     return m;
   }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  /* 🎅 1인칭 팔 메시 표시 — 캐릭터 스킨(산타)에 따라 소매·손목 털 색만 바꾼다 */
+  function tagArm(m, part, baseMat) {
+    if (!m) return m;
+    m.userData.armPart = part;
+    m.userData.armBase = baseMat;
+    return m;
+  }
 
   class ViewModel {
     constructor() {
@@ -103,6 +110,7 @@
       this.buildAwp();
       this.lean = 0;
       this.skin = 'default';
+      this.charSkin = 'default';   // 🎅 캐릭터 스킨 (1인칭 팔 색)
       this.weapon = 'm4a1';
       this.poseHipM4 = { x: 0.205, y: -0.24, z: -0.35, rx: 0.03, ry: 0.075, rz: -0.05 };
       this.adsM4 = { x: 0, y: -SIGHT_Y, z: -0.18 };
@@ -145,8 +153,8 @@
 
       const leftArmGroup = new THREE.Group();
       // Rigid forearm + cuff locked to palm/wrist (zero separate wrist bending!)
-      addLocalSeg(leftArmGroup, [-0.194, -0.204, 0.355], [-0.020, -0.010, 0.020], 0.054, 0.038, sleeve);
-      addLocalSeg(leftArmGroup, [-0.062, -0.056, 0.100], [-0.020, -0.010, 0.020], 0.042, 0.039, cuffMat);
+      tagArm(addLocalSeg(leftArmGroup, [-0.194, -0.204, 0.355], [-0.020, -0.010, 0.020], 0.054, 0.038, sleeve), 'sleeve', sleeve);
+      tagArm(addLocalSeg(leftArmGroup, [-0.062, -0.056, 0.100], [-0.020, -0.010, 0.020], 0.042, 0.039, cuffMat), 'cuff', cuffMat);
 
       const handL = new THREE.Group();
       leftArmGroup.add(handL);
@@ -209,8 +217,8 @@
       };
 
       const arm = new THREE.Group();      // 원점 = 손목
-      addLocalSeg(arm, [0.137, -0.137, 0.180], [0, 0, 0], 0.056, 0.041, sleeve);
-      addLocalSeg(arm, [0.034, -0.034, 0.045], [0, 0, 0], 0.045, 0.042, cuffMat);
+      tagArm(addLocalSeg(arm, [0.137, -0.137, 0.180], [0, 0, 0], 0.056, 0.041, sleeve), 'sleeve', sleeve);
+      tagArm(addLocalSeg(arm, [0.034, -0.034, 0.045], [0, 0, 0], 0.045, 0.042, cuffMat), 'cuff', cuffMat);
 
       const handR = new THREE.Group();
       handR.position.set(-0.014, 0.016, -0.009);
@@ -814,10 +822,12 @@
         this.poseHip = Object.assign({}, this.poseHipM4);
         this.adsPos = Object.assign({}, this.adsM4);
       }
-      this.reloadT = -1;
-      /* 무기가 실제로 바뀴을 때만 노리쇠·탄창·손 상태를 처음으로 돌린다
+      /* 무기가 실제로 바뀔 때만 노리쇠·탄창·손 상태를 처음으로 돌린다
          (서버 동기화가 자주 applyWeapon 을 불러도 사격·장전 동작이 끊기지 않게) */
       if (changed) {
+        /* 🎬 장전 모션은 무기가 바뀔 때만 끊는다 — 같은 무기로 다시 setWeapon 이 와도
+           (클라우드 동기화·스킨 갱신 등) 진행 중인 장전 연출을 그대로 이어 간다 */
+        this.reloadT = -1;
         this.boltT = -1;
         this.boltOpen = 0;
         this.boltHold = false;
@@ -893,6 +903,41 @@
         }
       }
       if (this.xmasDeco) this.xmasDeco.visible = xmas;
+      /* 🎅 팔 메시의 '지금 무기 스킨' 재질을 기억해 두고, 산타 복장이면 그 위에 덮어쓴다 */
+      this._armMeshes().forEach((m) => { m.userData.skinMat = m.material; });
+      this._applySantaArms(this.charSkin === 'santa');
+    }
+    /* 🎅 캐릭터 스킨 — 1인칭 팔(소매·소매 끝 털)에 바로 반영 (M4A1 · AWP · 스노우볼 건 모두) */
+    setCharSkin(id) {
+      this._initSkinMats();
+      this.charSkin = id === 'santa' ? 'santa' : 'default';
+      this._applySantaArms(this.charSkin === 'santa');
+    }
+    _armMeshes() {
+      const out = [];
+      this.scene.traverse((o) => {
+        if (o.isMesh && o.userData && o.userData.armPart) out.push(o);
+      });
+      return out;
+    }
+    _initArmMats() {
+      if (this._santaSleeveMat) return;
+      this._santaSleeveMat = U.flat(0xc2262c);   // 산타 코트 빨강 (3인칭 산타와 같은 색)
+      this._santaCuffMat = U.flat(0xf7fafc);    // 흰 털 소매 단
+    }
+    _applySantaArms(on) {
+      this._initArmMats();
+      this._armMeshes().forEach((m) => {
+        const part = m.userData.armPart;
+        if (part === 'sleeve') {
+          m.material = on ? this._santaSleeveMat : (m.userData.skinMat || m.userData.armBase);
+        } else if (part === 'cuff') {
+          m.material = on ? this._santaCuffMat : (m.userData.skinMat || m.userData.armBase);
+          /* 흰 털 단은 조금 더 두툼하게 보이도록 살짝 부풀린다 */
+          const k = on ? 1.16 : 1;
+          m.scale.set(k, 1, k);
+        }
+      });
     }
     /* 팔·손 메시인가 — 카모는 총 몸체에만 입히고 장갑·소매는 그대로 */
     _isArmMesh(o) {

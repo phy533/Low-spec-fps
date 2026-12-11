@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=264">
+<link rel="stylesheet" href="css/style.css?v=265">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -49,6 +49,10 @@
         <!-- 💵 인게임 전용 재화 — 판이 바뀌면 0부터 -->
         <div class="cash-chip hidden" id="cashChip" title="인게임 재화 · 1킬 +5 · 웨이브 클리어 +10">
           <span class="cash-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="6.2" width="20" height="11.6" rx="2" fill="#2f9e63" stroke="#17613c" stroke-width="1.3"/><rect x="4.5" y="8.4" width="15" height="7.2" rx="1" fill="none" stroke="#b9f0d0" stroke-width="0.9" opacity=".85"/><circle cx="12" cy="12" r="2.2" fill="#e6fff0"/><path d="M12 10.5v3M11 11.3h2M11 12.7h1.7" stroke="#17613c" stroke-width="0.75" stroke-linecap="round"/></svg></span><b id="cashNum">0</b><span class="cash-lbl">인게임</span>
+        </div>
+        <!-- 🗺 미니맵 — 내 주변 지형·적·팀원 (대전에서는 적 위치 숨김) -->
+        <div id="minimap" title="미니맵 · 설정에서 끌 수 있어요">
+          <canvas id="minimapCv" width="220" height="220" aria-label="미니맵"></canvas>
         </div>
       </div>
 
@@ -170,7 +174,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.9</span>
+      <span class="ver" id="verTag">ALPHA v1.8.10</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -309,9 +313,19 @@
   <!-- ============ CHRISTMAS ATTENDANCE ============ -->
   <section class="screen" id="attendModal">
     <div class="panel wide attend-panel">
-      <header><h2>🎄 크리스마스 출석 보상</h2><button class="x" id="attendClose" type="button">✕</button></header>
-      <p class="attend-sub">하루에 한 번 출석 체크! <b>7일</b>을 채우면 <b>❄️ 스노우볼 건</b>, <b>14일</b>을 채우면 <b>M4A1 크리스마스 스킨</b>이 열려요.</p>
-      <div class="attend-progress"><i id="attendBar"></i><b id="attendCount">0 / 14일</b></div>
+      <header>
+        <h2 id="attendTitle">🎁 출석 보상</h2>
+        <div class="panel-chips">
+          <span class="inv-gold-chip" id="attendGold" title="일반 골드 코인">0</span>
+          <button class="x" id="attendClose" type="button">✕</button>
+        </div>
+      </header>
+      <div class="attend-tabs" id="attendTabs">
+        <button class="attend-tab on" data-attendtab="normal" type="button">📅 일반 출석 <i>30일</i></button>
+        <button class="attend-tab" data-attendtab="xmas" type="button">🎄 크리스마스 출석 <i>14일</i></button>
+      </div>
+      <p class="attend-sub" id="attendSub">매일 한 번 출석하면 <b>골드 코인</b>이 쌓여요 — 하루마다 +10골드, <b>7·14·21·30일</b>은 특별 보상!</p>
+      <div class="attend-progress"><i id="attendBar"></i><b id="attendCount">0 / 30일</b></div>
       <div class="attend-grid" id="attendGrid"></div>
       <div class="attend-foot">
         <span class="attend-note" id="attendNote">오늘 출석할 수 있어요!</span>
@@ -359,6 +373,19 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.10</div>
+          <ul>
+            <li>🎯 <b>AWP</b>를 <b>일반 상점</b>에 올렸습니다 — <b>1000 골드 코인</b>. 사면 <b>인벤토리 · 소총</b>에 영구 해금되고, 사기 전에는 잠금 카드로 보입니다</li>
+            <li>🎨 M4A1 카모 스킨 4종 가격을 <b>100 골드 코인</b>으로 조정했습니다</li>
+            <li>📅 <b>일반 출석(30일)</b>이 열렸습니다 — 매일 <b>골드 코인</b>(100골드부터 하루 +10, <b>7·14·21·30일은 특별 보상</b>). 출석 창 위 탭에서 <b>일반 출석 ↔ 크리스마스 출석</b>을 오갈 수 있습니다</li>
+            <li>📬 <b>우편 보상</b>으로 <b>크리스마스 코인 · 골드 코인 · AWP · 스노우볼 건 · 산타 스킨 · 크리스마스 M4A1 · 카모 스킨 4종</b>을 모두 보낼 수 있습니다</li>
+            <li>🎅 <b>산타 스킨</b>을 입으면 <b>1인칭 내 팔</b>도 빨간 코트 소매 + 흰 털 소매 단으로 바뀝니다 (M4A1 · AWP · 스노우볼 건 모두)</li>
+            <li>🗺 <b>미니맵</b> — 화면 왼쪽에 지도·적(빨강)·팀원(파랑)이 보입니다. 설정에서 끌 수 있고, <b>대전에서는 적 위치를 보여 주지 않습니다</b></li>
+            <li>🔁 장전 모션이 <b>중간에 끊기던 문제</b>를 고쳤습니다 (계정 동기화가 장전 도중 들어와도 끝까지 재생)</li>
+            <li>🌊 웨이브전 <b>예비탄을 다시 무제한(∞)</b>으로 되돌리고, 보급 상점에서 <b>탄약</b>을 뺐습니다 (메드킷 · 드링크만)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.9</div>
           <ul>
@@ -789,6 +816,10 @@
         <button class="toggle on" id="shakeTog">ON</button>
       </div>
       <div class="setting row">
+        <span>미니맵<small class="hint-line">왼쪽에 지도·적·팀원을 보여 줍니다 (대전에서는 적 위치를 숨겨요)</small></span>
+        <button class="toggle on" id="minimapTog">ON</button>
+      </div>
+      <div class="setting row">
         <span>정조준 방식</span>
         <button class="toggle on" id="adsModeTog">토글</button>
       </div>
@@ -884,7 +915,7 @@
       </div>
       <div id="mailList" class="mail-list"></div>
       <div class="attend-foot">
-        <span class="attend-note" id="mailNote">받기 버튼을 누르면 코인·스킨이 바로 들어와요.</span>
+        <span class="attend-note" id="mailNote">받기 버튼을 누르면 코인·골드·무기·스킨이 바로 들어와요.</span>
         <button class="go alt" id="mailRefresh" type="button">🔄 새로고침</button>
       </div>
     </div>
@@ -934,8 +965,19 @@
         <input type="text" id="devMailTo" class="acct-in" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="받는 사람 아이디 (비우면 전체)">
         <input type="text" id="devMailTitle" class="acct-in" maxlength="40" placeholder="제목">
         <textarea id="devMailBody" class="acct-in devmail-body" maxlength="300" placeholder="내용"></textarea>
-        <input type="number" id="devMailCoins" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="코인 (0 또는 비우면 없음)">
-        <label class="devmail-check"><input type="checkbox" id="devMailSkin"><span>🎄 크리스마스 스킨도 같이 보내기</span></label>
+        <input type="number" id="devMailCoins" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="크리스마스 코인 (골드 아님 · 0 또는 비우면 없음)">
+        <input type="number" id="devMailGold" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="골드 코인 (0 또는 비우면 없음)">
+        <select id="devMailSkin" class="acct-in devmail-sel" aria-label="무기·스킨 보상">
+          <option value="">🎁 없음 (코인만)</option>
+          <option value="awp">🎯 AWP</option>
+          <option value="snowball">❄️ 스노우볼 건</option>
+          <option value="santa">🎅 산타 스킨</option>
+          <option value="xmas">🎄 크리스마스 M4A1</option>
+          <option value="m4-woodland">🎨 M4A1 우드랜드 카모</option>
+          <option value="m4-snow">🎨 M4A1 설원 카모</option>
+          <option value="m4-navy">🎨 M4A1 네이비 지오메트릭</option>
+          <option value="m4-digital">🎨 M4A1 디지털 카모</option>
+        </select>
         <button class="go" id="devMailSend" type="button">보내기</button>
         <p class="acct-msg" id="devMailMsg">보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와요.</p>
       </div>
@@ -996,7 +1038,7 @@
         </div>
       </header>
       <div class="shop-body" id="goldShopBody"></div>
-      <p class="igs-note">산 스킨은 <b>인벤토리 · 소총 · M4A1</b> 에서 바로 입을 수 있어요</p>
+      <p class="igs-note">산 무기·스킨은 <b>인벤토리</b> 에서 바로 장착할 수 있어요</p>
     </div>
   </section>
 
@@ -1147,14 +1189,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=264"></script>
-<script src="js/map_anyang.js?v=264"></script>
-<script src="js/world.js?v=264"></script>
-<script src="js/soldier.js?v=264"></script>
-<script src="js/viewmodel.js?v=264"></script>
-<script src="js/net.js?v=264"></script>
-<script src="js/db.js?v=264"></script>
-<script src="js/game.js?v=264"></script>
+<script src="js/util.js?v=265"></script>
+<script src="js/map_anyang.js?v=265"></script>
+<script src="js/world.js?v=265"></script>
+<script src="js/soldier.js?v=265"></script>
+<script src="js/viewmodel.js?v=265"></script>
+<script src="js/net.js?v=265"></script>
+<script src="js/db.js?v=265"></script>
+<script src="js/game.js?v=265"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>
