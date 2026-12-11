@@ -935,6 +935,48 @@ window.LSF = window.LSF || {};
       return true;
     }
     resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+    /* ---- 예약 재생 도우미 — 지연(초)·패닝까지 지정해 소리를 겹쳐 쌓는다 ---- */
+    _panNode(pan) {
+      if (pan && this.ctx && this.ctx.createStereoPanner) {
+        const p = this.ctx.createStereoPanner();
+        p.pan.value = Math.max(-1, Math.min(1, pan));
+        return p;
+      }
+      return null;
+    }
+    /* 잡음 한 조각 — delay 초 뒤에 dur 만큼 (빠른 어택 → 지수 감쇠) */
+    _nzAt(delay, dur, vol, type, freq, q, sweep, pan) {
+      if (!this.on || !this.ctx || !this.noiseBuf) return;
+      const t = this.ctx.currentTime + Math.max(0, delay || 0);
+      const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = type || 'bandpass';
+      f.frequency.setValueAtTime(freq, t); f.Q.value = q || 1;
+      if (sweep) f.frequency.exponentialRampToValueAtTime(Math.max(60, sweep), t + dur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0008, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      const p = this._panNode(pan);
+      src.connect(f); f.connect(g);
+      if (p) { g.connect(p); p.connect(this.master); } else g.connect(this.master);
+      src.start(t); src.stop(t + dur + 0.05);
+    }
+    /* 톤 한 조각 — delay 초 뒤에 f0 → f1 로 미끄러지는 소리 */
+    _tnAt(delay, f0, f1, dur, vol, type, pan) {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime + Math.max(0, delay || 0);
+      const o = this.ctx.createOscillator(); o.type = type || 'square';
+      o.frequency.setValueAtTime(Math.max(20, f0), t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0008, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+      const p = this._panNode(pan);
+      o.connect(g);
+      if (p) { g.connect(p); p.connect(this.master); } else g.connect(this.master);
+      o.start(t); o.stop(t + dur + 0.05);
+    }
     _noise(dur, vol, type, freq, q, sweep) {
       if (!this.on || !this.ctx) return;
       const t = this.ctx.currentTime;
@@ -967,44 +1009,68 @@ window.LSF = window.LSF || {};
       this._tone(135, 38, 0.11, 0.34, 'sawtooth');
     }
     enemyShot() { this._noise(0.14, 0.24, 'bandpass', 1700, 1.1, 280); }
-    /* 🎯 AWP 저격총 — 깊게 찢어지는 저음 크랙 + 길게 퍼지는 산울림 */
+    /* 🎯 AWP 저격총 — 묵직하게 터지는 저음 크랙 + 넓게 퍼지는 산울림
+       · 아주 짧은 고역 크랙(방아쇠·약실 폭발) → 넓은 대역의 폭발 본체 → 40Hz 서브 베이스
+       · 그 뒤 벌판을 타고 좌우로 번지는 메아리 3번 */
     awpShot() {
       if (!this.on) return;
       this.init();
-      /* 1) 날카로운 크랙 */
-      this._noise(0.055, 0.95, 'highpass', 2900, 0.8, 1200);
-      this._noise(0.22, 0.85, 'bandpass', 1250, 0.55, 180);
-      /* 2) 가슴을 때리는 깊은 저음 */
-      this._tone(95, 26, 0.30, 0.62, 'sawtooth');
-      this._tone(160, 44, 0.14, 0.35, 'square');
-      /* 3) 벌판을 타고 돌아오는 메아리 (조금 늦게, 두 번) */
-      setTimeout(() => {
-        this._noise(0.42, 0.26, 'lowpass', 900, 0.8, 150);
-        this._tone(70, 30, 0.34, 0.16, 'sine');
-      }, 150);
-      setTimeout(() => {
-        this._noise(0.55, 0.12, 'lowpass', 620, 0.9, 110);
-      }, 430);
+      if (!this.ctx) return;
+      /* 0) 방아쇠가 끊기는 순간의 날카로운 크랙 */
+      this._nzAt(0, 0.030, 0.60, 'highpass', 3400, 0.7, 1500, 0);
+      this._nzAt(0.004, 0.045, 0.34, 'bandpass', 2600, 1.1, 1200, 0);
+      /* 1) 총구 폭발 본체 — 넓은 대역이 빠르게 깎이며 터진다 */
+      this._nzAt(0.006, 0.26, 0.72, 'bandpass', 1450, 0.5, 170, 0);
+      this._nzAt(0.012, 0.13, 0.30, 'lowpass', 900, 0.7, 240, 0);
+      /* 2) 가슴을 때리는 서브 베이스 — 빠른 어택, 길게 꺼지는 저음 */
+      this._tnAt(0, 88, 34, 0.42, 0.50, 'sine', 0);
+      this._tnAt(0.008, 150, 46, 0.16, 0.18, 'triangle', 0);
+      /* 3) 약실·볼트가 함께 울리는 짧은 금속 잔향 */
+      this._tnAt(0.02, 2400, 1500, 0.06, 0.06, 'square', 0);
+      /* 4) 벌판 메아리 — 좌우로 번지며 세 번 돌아온다 */
+      this._nzAt(0.16, 0.30, 0.24, 'lowpass', 1100, 0.8, 220, -0.55);
+      this._tnAt(0.16, 74, 33, 0.30, 0.12, 'sine', -0.40);
+      this._nzAt(0.36, 0.42, 0.15, 'lowpass', 760, 0.9, 150, 0.55);
+      this._nzAt(0.62, 0.55, 0.08, 'lowpass', 560, 0.9, 110, -0.35);
     }
-    /* 🎯 볼트 노리쇠 — 올림(딸깍) · 뒤로 당김(쇠) · 앞으로 밀기(트윽) · 내림(착) */
-    awpBolt() {
+    /* 🎯 볼트 노리쇠 — 뷰모델 동작과 같은 박자로
+       ① 끝까지 당겨진 '철컥' ② 앞으로 미는 쇠 마찰 ③ 약실에 물리는 '착' ④ 손잡이 잠금
+       opts.push / opts.lock = 지금부터 그 동작까지 걸리는 시간(초) — 장전·사격 뒤 사이클이 서로 다르다 */
+    awpBolt(opts) {
       if (!this.on || !this.ctx) return;
-      const seq = (delay, f0, f1, dur, vol, type, nf, nv) => setTimeout(() => {
-        this._tone(f0, f1, dur, vol, type || 'square');
-        if (nf) this._noise(dur + 0.02, nv, 'bandpass', nf, 1.4, nf * 0.6);
-      }, delay);
-      seq(70, 1100, 620, 0.045, 0.16, 'square', 2600, 0.14);    // 손잡이 올림
-      seq(150, 420, 210, 0.10, 0.20, 'triangle', 1600, 0.16);   // 뒤로 당김
-      seq(400, 300, 240, 0.08, 0.17, 'triangle', 1500, 0.14);   // 앞으로 밀기
-      seq(520, 900, 480, 0.05, 0.15, 'square', 2200, 0.12);     // 내려 잠금
+      opts = opts || {};
+      const push = Math.max(0, opts.push == null ? 0.07 : opts.push);
+      const lock = Math.max(push + 0.05, opts.lock == null ? 0.30 : opts.lock);
+      /* ① 노리쇠가 끝까지 당겨져 손잡이가 걸리는 단단한 금속음 + 탄피 배출 딸깍 */
+      this._tnAt(0, 1500, 780, 0.045, 0.15, 'square');
+      this._nzAt(0, 0.05, 0.22, 'bandpass', 3000, 1.6, 1400);
+      this._tnAt(0.012, 620, 300, 0.05, 0.11, 'triangle');
+      /* ② 노리쇠가 앞으로 미끄러지는 쇠 마찰 */
+      this._nzAt(Math.max(0, push - 0.035), 0.10, 0.15, 'bandpass', 2400, 1.1, 900);
+      /* ③ 약실에 새 탄이 물리는 '착' — 딱딱한 클릭 + 짧은 금속 울림 */
+      this._tnAt(lock, 1100, 520, 0.05, 0.22, 'square');
+      this._nzAt(lock, 0.045, 0.32, 'highpass', 2600, 1.3, 800);
+      this._tnAt(lock + 0.004, 3200, 2600, 0.08, 0.05, 'sine');
+      /* ④ 손잡이를 아래로 내려 잠그는 작은 딸깍 */
+      this._tnAt(lock + 0.07, 780, 420, 0.04, 0.10, 'square');
+      this._nzAt(lock + 0.07, 0.03, 0.11, 'bandpass', 2200, 1.4, 1100);
     }
-    /* 🎯 에땁 장전 — ① 탄창 뽑기 ② 새 탄창 끼우기 ③ 열린 노리쇠 밀기 */
+    /* 🎯 에땁 장전 — ① 탄창 멈치·빈 탄창 빠짐 ② 새 탄창이 올라와 자리 물리는 '착'
+       (노리쇠를 밀고 잠그는 소리는 awpBolt 가 장전 동작 박자에 맞춰 낸다) */
     reloadAwp(dur) {
       dur = dur || 3.4;
-      const ms = (p) => Math.max(0, p * dur * 1000);
-      setTimeout(() => { this._tone(520, 240, 0.06, 0.20, 'triangle'); this._noise(0.10, 0.18, 'bandpass', 1500, 1.4, 700); }, ms(0.11));
-      setTimeout(() => { this._tone(230, 110, 0.10, 0.34, 'triangle'); this._noise(0.08, 0.30, 'bandpass', 2100, 1.5, 1100); }, ms(0.64));
-      setTimeout(() => { this._tone(430, 200, 0.05, 0.22, 'square'); this._noise(0.09, 0.26, 'highpass', 1800, 1.2, 800); }, ms(0.88));
+      const at = (p) => Math.max(0, p * dur);
+      /* ① 탄창 멈치를 누르고 빈 탄창이 툭 빠진다 */
+      this._tnAt(at(0.11), 560, 260, 0.04, 0.17, 'square');
+      this._nzAt(at(0.11), 0.05, 0.19, 'bandpass', 1800, 1.5, 800);
+      this._nzAt(at(0.17), 0.10, 0.13, 'lowpass', 700, 0.9, 260);
+      /* ② 새 탄창을 끌어올려 밀어 넣고, 자리 물리는 묵직한 '착' */
+      this._nzAt(at(0.58), 0.07, 0.12, 'bandpass', 2200, 1.2, 900);
+      this._tnAt(at(0.67), 240, 110, 0.07, 0.30, 'triangle');
+      this._nzAt(at(0.67), 0.06, 0.30, 'bandpass', 2400, 1.6, 1100);
+      this._tnAt(at(0.675), 1900, 1400, 0.05, 0.06, 'square');
+      /* ③ 손바닥으로 탄창을 한 번 쳐 넣는다 */
+      this._nzAt(at(0.72), 0.06, 0.16, 'bandpass', 1500, 1.1, 700);
     }
     /* ❄️ 스노우볼 건 — 공기를 가르는 휙 + 묵직한 퍽 */
     snowShot() {
@@ -1020,29 +1086,24 @@ window.LSF = window.LSF || {};
       this._noise(0.06, 0.20, 'highpass', 3200, 0.8, 2200);
       this._tone(150, 92, 0.06, 0.11, 'triangle');
     }
-    /* 눈덩이 장전 — ① 뒤 T 핸들 당기기, ② 눈덩이 8개 톡톡, ③ 핸들 복귀 (뷰모델 장전 연출과 같은 박자) */
+    /* 눈덩이 장전 — ① 뒤 T 핸들 당기기, ② 눈덩이 3개 톡톡, ③ 핸들 복귀
+       (탄창 3발 · 뷰모델 3단 장전 연출과 같은 박자 — 예전 8발 시절 소리가 남아 있지 않게) */
     reloadSnow(dur) {
-      dur = dur || 2.0;
-      const ms = (p) => Math.max(0, p * dur * 1000);
+      dur = dur || 2.4;
+      const at = (p) => Math.max(0, p * dur);
       /* ① 왼손이 뒤 T 핸들을 잡아 뒤로 땡긴다 */
-      setTimeout(() => {
-        this._tone(430, 200, 0.05, 0.13, 'triangle');
-        this._noise(0.09, 0.16, 'bandpass', 1500, 1.3, 780);
-      }, ms(0.24));
-      /* ② 눈덩이 8개를 하나씩 밀어 넣는 '톡' — 0.34~0.88 구간의 8박자 중앙 */
-      const PR = 0.34, bw = (0.88 - PR) / 8;
-      for (let i = 0; i < 8; i++) {
-        const at = ms(PR + (i + 0.45) * bw);
-        setTimeout(() => {
-          this._tone(320 + i * 12, 205, 0.035, 0.085, 'sine');
-          this._noise(0.045, 0.10, 'bandpass', 1750, 1.2, 900);
-        }, at);
+      this._tnAt(at(0.24), 430, 200, 0.05, 0.13, 'triangle');
+      this._nzAt(at(0.24), 0.09, 0.16, 'bandpass', 1500, 1.3, 780);
+      /* ② 눈덩이 3개를 하나씩 총구에 밀어 넣는 '톡' — 0.34~0.88 구간의 3박자 */
+      const PR = 0.34, NLOAD = 3, bw = (0.88 - PR) / NLOAD;
+      for (let i = 0; i < NLOAD; i++) {
+        const t0 = at(PR + (i + 0.62) * bw);
+        this._tnAt(t0, 320 + i * 12, 205, 0.035, 0.085, 'sine');
+        this._nzAt(t0, 0.045, 0.10, 'bandpass', 1750, 1.2, 900);
       }
       /* ③ 핸들이 앞으로 '착' 복귀 */
-      setTimeout(() => {
-        this._tone(250, 150, 0.06, 0.16, 'square');
-        this._noise(0.07, 0.15, 'highpass', 2100, 1.1, 1200);
-      }, ms(0.90));
+      this._tnAt(at(0.90), 250, 150, 0.06, 0.16, 'square');
+      this._nzAt(at(0.90), 0.07, 0.15, 'highpass', 2100, 1.1, 1200);
     }
     hit() { this._tone(1400, 1000, 0.05, 0.12, 'square'); }
     headshot() { this._tone(2200, 1500, 0.09, 0.16, 'sawtooth'); }

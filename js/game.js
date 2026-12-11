@@ -175,8 +175,8 @@
       this.scene.add(this.camera);
       this.vm = new LSF.ViewModel();
       /* 🎯 에땁 장전할 때 노리쇠를 당기면 '철컥' 소리 + (탄이 남아 있었으면) 약실 탄피 한 발 배출 */
-      this.vm.onAwpBoltPull = (withShell) => {
-        try { this.audio.awpBolt(); } catch (e) {}
+      this.vm.onAwpBoltPull = (withShell, timing) => {
+        try { this.audio.awpBolt(timing); } catch (e) {}
         if (withShell) { try { this.ejectShell('sniper'); } catch (e) {} }
       };
       this.audio = new U.Audio();

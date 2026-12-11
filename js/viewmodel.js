@@ -1646,7 +1646,11 @@
           if (p >= 0.12) {
             this.awpPullDone = true;
             this.boltOpen = 1;
-            if (this.onAwpBoltPull) this.onAwpBoltPull(!!this.awpEjectAtPull);
+            /* 노리쇠를 미는(0.80)·잠그는(0.91) 순간을 소리에 알려 준다 */
+            if (this.onAwpBoltPull) this.onAwpBoltPull(!!this.awpEjectAtPull, {
+              push: (0.80 - p) * this.reloadDur,
+              lock: (0.91 - p) * this.reloadDur
+            });
           }
         } else if (this.boltOpen) {
           rot = 1.45; pull = 0.105;
@@ -1702,7 +1706,8 @@
         /* 🎯 노리쇠가 끝까지 당겨진 순간(아직 뒤에 머무는 t=0.30)에 .338 탄피가 튀어나온다 */
         if (t >= 0.30 && this.awpEjectPending) {
           this.awpEjectPending = false;
-          if (this.onAwpBoltPull) this.onAwpBoltPull(true);
+          /* 사격 뒤 사이클 — 앞으로 미는 0.37 · 잠그는 0.60 박자에 소리를 맞춘다 */
+          if (this.onAwpBoltPull) this.onAwpBoltPull(true, { push: 0.37 - t, lock: 0.60 - t });
         }
         if (t < 0) { /* 반동 여운 — 노리쇠는 그대로 두고 오른손도 그립에 둔다 */ }
         else if (t < 0.10) { rot = 1.45 * sm(t / 0.10); boltK = sm(t / 0.07); }
