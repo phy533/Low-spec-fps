@@ -871,15 +871,13 @@
           foot = '<span class="shop-state owned">보유 중</span>' +
             '<button class="go" data-gold-equip="' + id + '" type="button">장착하기</button>';
         } else {
-          foot = '<button class="go" data-gold-buy="' + id + '" type="button">' + price + '코인에 사기</button>' +
+          foot = '<button class="go buy' + (short ? ' short' : '') + '" data-gold-buy="' + id + '" type="button" aria-label="' + d.name + ' ' + price + '코인에 사기">' + goldHTML(price) + '</button>' +
             (short ? '<span class="shop-note">' + (price - have) + '코인 더 모으면 살 수 있어요</span>' : '');
         }
         return '<div class="shop-card' + (equipped ? ' on' : '') + '">' +
             '<div class="shop-shot"><img src="assets/inv-m4-' + id + '.png?v=' + ASSET_V + '" alt="' + d.name + '" draggable="false"></div>' +
             '<div class="shop-mid">' +
-              '<div class="shop-line"><b class="shop-name">' + d.name + '</b>' +
-                '<span class="shop-price' + ((!owned && short) ? ' short' : '') + '">' + goldHTML(price) + '</span></div>' +
-              '<p class="shop-desc">M4A1 전용 카모 패턴 — 사면 바로 입고, 인벤토리에서 언제든 바꿀 수 있어요</p>' +
+              '<div class="shop-line"><b class="shop-name">' + d.name + '</b></div>' +
               '<div class="shop-foot">' + foot + '</div>' +
             '</div>' +
           '</div>';
@@ -898,15 +896,13 @@
         foot = '<span class="shop-state owned">보유 중</span>' +
           '<button class="go" data-awp-equip="1" type="button">장착하기</button>';
       } else {
-        foot = '<button class="go" data-awp-buy="1" type="button">' + AWP_PRICE + '코인에 사기</button>' +
+        foot = '<button class="go buy' + (short ? ' short' : '') + '" data-awp-buy="1" type="button" aria-label="AWP ' + AWP_PRICE + '코인에 사기">' + goldHTML(AWP_PRICE) + '</button>' +
           (short ? '<span class="shop-note">' + (AWP_PRICE - have) + '코인 더 모으면 살 수 있어요</span>' : '');
       }
       return '<div class="shop-card awp' + (on ? ' on' : '') + '">' +
           '<div class="shop-shot awp"><img src="assets/inv-awp.png?v=' + ASSET_V + '" alt="AWP" draggable="false"></div>' +
           '<div class="shop-mid">' +
-            '<div class="shop-line"><b class="shop-name">AWP <i class="shop-tag">저격총</i></b>' +
-              '<span class="shop-price' + ((!owned && short) ? ' short' : '') + '">' + goldHTML(AWP_PRICE) + '</span></div>' +
-            '<p class="shop-desc">볼트액션 저격총 — 사면 <b>인벤토리 · 소총</b> 에 영구 해금, 조준하면 1×~4× 스코프</p>' +
+            '<div class="shop-line"><b class="shop-name">AWP <i class="shop-tag">저격총</i></b></div>' +
             '<div class="shop-foot">' + foot + '</div>' +
           '</div>' +
         '</div>';
