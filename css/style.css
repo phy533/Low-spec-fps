@@ -136,8 +136,10 @@ input,select{font-family:inherit}
 /* 🎁 특별 보상 칸 (7·14·21·30일) */
 .attend-day.special{border-color:rgba(255,194,71,.55);background:rgba(34,26,8,.78)}
 .attend-day.special small{color:var(--amber)}
-.attend-day.special .soon{position:absolute;right:4px;bottom:4px;font-family:var(--mono);font-size:7.5px;font-weight:800;
-  letter-spacing:.04em;color:#1a1403;background:var(--amber);border-radius:2px;padding:0 3px}
+.attend-day.special span{font-size:8.6px;line-height:1.12;color:#ffe7ae;padding-bottom:8px}
+.attend-day.special i{font-size:17px}
+.attend-day.special .soon{position:absolute;right:4px;bottom:3px;font-family:var(--mono);font-size:7px;font-weight:800;
+  letter-spacing:.03em;color:#1a1403;background:var(--amber);border-radius:2px;padding:0 3px;opacity:.95}
 .attend-day .gold-ico{width:19px;height:19px}
 .attend-day.done.special{border-color:rgba(101,224,138,.55);background:rgba(11,30,19,.8)}
 .attend-sub{font-size:11.5px;color:var(--dim);line-height:1.5;margin:-4px 0 10px}
