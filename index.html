@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=263">
+<link rel="stylesheet" href="css/style.css?v=264">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -129,6 +129,7 @@
         <button id="devToggle" type="button">🛠 DEV</button>
       </div>
       <div id="devMenu">
+        <button class="dev-btn off" id="devOff" type="button">⏻ 데브 모드 끄기</button>
         <button class="dev-btn on" id="devGod" type="button">무적 ON</button>
         <button class="dev-btn on" id="devInf" type="button">무한탄 ON</button>
         <button class="dev-btn" id="devInfStam" type="button">기력무한 OFF</button>
@@ -169,7 +170,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.8</span>
+      <span class="ver" id="verTag">ALPHA v1.8.9</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -359,7 +360,7 @@
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
         <div class="log-item">
-          <div class="log-ver">ALPHA v1.8.8</div>
+          <div class="log-ver">ALPHA v1.8.9</div>
           <ul>
             <li>🔒 <b>계정을 바꿔 로그인할 때 이전 계정 기록이 섞이던 문제</b>를 고쳤습니다 — 로그아웃하면 이 기기의 <b>코인 · 출석 · 전적 · 스킨</b>을 깨끗이 비우고(감도·버튼 위치·그래픽 설정은 그대로), 로그인하면 <b>그 계정의 서버 기록만</b> 불러옵니다</li>
             <li>☁ 회원가입은 항상 <b>0부터</b> 시작하고, 로그인할 때 이 기기 기록을 서버로 올리지 않습니다 — 이제 다른 계정의 코인·처치·최고 웨이브가 새 계정으로 넘어가지 않습니다</li>
@@ -803,6 +804,10 @@
         <span>조작 버튼 배치</span>
         <button class="toggle" id="btnEditHud" type="button">위치 편집</button>
       </div>
+      <div class="setting row hidden" id="devOffRow">
+        <span>개발자 모드<small class="hint-line">끄면 일반 플레이어로 돌아갑니다 · 다시 켜려면 버전 표시를 5번 누르고 PIN</small></span>
+        <button class="toggle" id="devOffSet" type="button">끄기</button>
+      </div>
       <button class="go" id="settingsDone">저장하고 닫기</button>
     </div>
   </section>
@@ -1142,14 +1147,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=263"></script>
-<script src="js/map_anyang.js?v=263"></script>
-<script src="js/world.js?v=263"></script>
-<script src="js/soldier.js?v=263"></script>
-<script src="js/viewmodel.js?v=263"></script>
-<script src="js/net.js?v=263"></script>
-<script src="js/db.js?v=263"></script>
-<script src="js/game.js?v=263"></script>
+<script src="js/util.js?v=264"></script>
+<script src="js/map_anyang.js?v=264"></script>
+<script src="js/world.js?v=264"></script>
+<script src="js/soldier.js?v=264"></script>
+<script src="js/viewmodel.js?v=264"></script>
+<script src="js/net.js?v=264"></script>
+<script src="js/db.js?v=264"></script>
+<script src="js/game.js?v=264"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

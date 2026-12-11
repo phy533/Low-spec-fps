@@ -317,6 +317,7 @@
         this.enterLobby();
         this.syncLobbyModeUI();
         this.syncLobbyStartButton();
+        this.syncDevUI();
         this.toast('🛠 개발자 모드 · 안양역 맵이 열렸어요', 2200);
       };
       const vt = $('verTag');
@@ -1541,6 +1542,7 @@
     accountInit() {
       if (!window.LSF || !LSF.DB) return;
       if (!LSF.DB.signedIn()) { this.cloud.on = false; this.syncAccountUI(); return; }
+      const prevOwner = this.profile.owner || '';
       this.cloud.on = true;
       this.cloud.username = LSF.DB.username();
       this.syncAccountUI();
@@ -1550,6 +1552,8 @@
       } else {
         /* 🔒 이 기기 기록이 다른 계정 것(또는 계정 없던 기록)이면 절대 올리지 않고,
            서버에 저장된 그 계정 값만 받아서 이 기기를 서버 값으로 맞춘다 */
+        /* 🔒 계정을 바꿔 로그인했으면 데브 모드도 꺼진다 (첫 로그인일 때는 그대로 둔다) */
+        if (prevOwner && prevOwner !== this.cloud.username) this.disableDevMode(true);
         LSF.DB.sync({}).then((res) => {
           if (res && res.ok) {
             this.profile.owner = this.cloud.username;
@@ -1853,6 +1857,9 @@
       this.cloud.on = false; this.cloud.username = '';
       this.cloud.mails = []; this.cloud.unread = 0; this.cloud.lastOk = 0;
       clearTimeout(this._cloudT);
+      /* 🔒 로그아웃하면 데브 모드도 같이 꺼진다 — 다음에 로그인한 다른 계정(@putput 등)으로
+         데브 모드·안양역 맵·AWP 권한이 넘어가지 않게 */
+      const hadDev = this.disableDevMode(true);
       /* 🔒 이 기기에 남은 계정 기록(코인·출석·전적·스킨)을 비운다 —
          다른 계정으로 로그인했을 때 예전 계정 기록이 섞여 저장되지 않게 */
       const hadProgress = this.coins() > 0 || this.claimedDays() > 0 || this.profile.totalKills > 0;
@@ -1862,7 +1869,7 @@
       this.setAcctTab('login', true);
       this.toast(hadProgress
         ? '로그아웃했어요. 이 기기의 계정 기록은 비웠고, 서버에는 그대로 남아 있어요'
-        : '로그아웃했어요', 2600);
+        : (hadDev ? '로그아웃했어요 · 데브 모드도 같이 꺼졌어요' : '로그아웃했어요'), 2600);
       this.audio.ui();
     }
 
@@ -2220,6 +2227,12 @@
       }
       go('devToggle', () => { $('devBar').classList.toggle('open'); this.audio.ui(); });
       go('devMap', () => this.devToggleMap());
+      go('devOff', () => { this.disableDevMode(); this.audio.ui(); });
+      go('devOffSet', () => {
+        if (!this.devUnlocked) return;
+        this.disableDevMode();
+        this.audio.ui();
+      });
       go('devGod', () => {
         this.devOpts.god = !this.devOpts.god;
         if (this.devOpts.god) this.P.hp = MAXHP;
@@ -2610,6 +2623,7 @@
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
       this.syncGfxUI();
+      this.syncDevUI();
       if (this.syncAimTog) this.syncAimTog();
       this.applySkin();
       this.updateMenuProfile();
@@ -4546,6 +4560,51 @@
         wv.textContent = this.sandboxWaves ? '웨이브 중지' : '웨이브 시작';
         wv.classList.toggle('on', !!this.sandboxWaves);
       }
+      this.syncDevModeUI();
+    }
+
+    /* 설정 화면의 '개발자 모드 끄기' 칸은 데브 모드가 열려 있을 때만 보인다 */
+    syncDevModeUI() {
+      const row = $('devOffRow');
+      if (row) row.classList.toggle('hidden', !this.devUnlocked);
+    }
+
+    /* 🛠 데브 모드 끄기 — 잠금 해제를 지우고 일반 플레이어 상태로 되돌린다.
+       다시 켜려면 로비 버전 표시를 5번 두드리고 PIN(%~9833186)을 넣는다. */
+    disableDevMode(quiet) {
+      const was = !!this.devUnlocked;
+      this.devUnlocked = false;
+      try {
+        localStorage.removeItem('lsfps_dev_v3');
+        localStorage.removeItem('lsfps_dev');
+        localStorage.removeItem('lsfps_dev_v2');
+      } catch (e) {}
+      this.devOpts = { god: false, infAmmo: false, infStam: false, freezeAi: false, fly: false };
+      this.freezeAI = false;
+      this.sandboxWaves = false;
+      this.input.jumpHeld = false; this.input.crouchHeld = false;
+      /* 데브 전용 AWP 를 들고 있었으면 기본 총으로 돌린다 (일반 플레이어 상태로 시험할 수 있게) */
+      if (this.settings.weapon === 'awp' && !this._sbForce) {
+        this.settings.weapon = 'm4a1';
+        this.weapon = 'm4a1';
+        try { this.applyWeapon(); } catch (e) {}
+      }
+      try { this.applyCharSkin(); } catch (e) {}
+      const bar = $('devBar');
+      if (bar) { bar.classList.add('hidden'); bar.classList.remove('open'); }
+      /* 샌드박스는 데브 전용 모드 — 끄면 일반 로비(싱글 웨이브)로 돌아간다 */
+      if (this.mode === 'sandbox') {
+        if (this.state === 'playing' || this.state === 'paused') this.quitMatch();
+        else this.mode = 'solo';
+      }
+      if (this.lobbyMode === 'sandbox') this.lobbyMode = 'solo';
+      this.syncMapAccess();
+      this.syncLobbyModeUI();
+      this.syncLobbyStartButton();
+      this.syncDevUI();
+      this.updateAmmo();
+      if (!quiet && was) this.toast('데브 모드 OFF · 일반 플레이어로 돌아왔어요', 2600);
+      return was;
     }
 
     execDevCmd(raw) {

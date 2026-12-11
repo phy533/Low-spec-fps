@@ -556,6 +556,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 }
 .dev-btn.nuke{color:#ffd9c2;background:rgba(255,94,44,.18);border-color:rgba(255,120,60,.55);font-weight:700}
 .dev-btn.nuke:active{background:rgba(255,94,44,.4)}
+.dev-btn.off{color:#ffb4a8;background:rgba(120,20,20,.22);border-color:rgba(255,110,90,.45);font-weight:700}
+.dev-btn.off:active{background:rgba(120,20,20,.45)}
 #respawn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;
   background:rgba(5,6,8,.6);border:1px solid rgba(255,75,75,.4);padding:14px 28px}
 #respawn b{display:block;font-size:26px;letter-spacing:.28em;color:var(--red)}
