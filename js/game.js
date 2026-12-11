@@ -57,7 +57,7 @@
   const gfxOf = (id) => GFX[id] || GFX.mid;
 
   /* 🖼 인벤토리·상점 카드 사진(assets/*.png) 캐시 버스터 — index.html 의 ?v= 와 같이 올린다 */
-  const ASSET_V = 265;
+  const ASSET_V = 266;
 
   /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
   const COIN_SVG = '<svg class="coin-ico" viewBox="0 0 32 32" aria-hidden="true">' +
@@ -2077,10 +2077,14 @@
     }
     syncMailDot() {
       const btn = $('btnMail'), dot = $('mailDot');
+      const lb = $('lbMailBtn'), lbDot = $('mailDotLobby');
       const n = this.cloud.on ? Math.max(0, Math.floor(Number(this.cloud.unread) || 0)) : 0;
       if (btn) btn.classList.toggle('has-unread', n > 0);
       if (dot) dot.classList.toggle('hidden', n <= 0);
       if (btn) btn.title = n > 0 ? ('안 받은 우편 ' + n + '통') : '우편함';
+      /* 📬 로비 오른쪽 위 아이콘 우편함 — 같은 빨간 점 */
+      if (lb) { lb.classList.toggle('has-unread', n > 0); lb.title = n > 0 ? ('안 받은 우편 ' + n + '통') : '우편함'; }
+      if (lbDot) lbDot.classList.toggle('hidden', n <= 0);
     }
     renderMail(loading) {
       const list = $('mailList'), guest = $('mailGuest'), note = $('mailNote');
@@ -2559,6 +2563,8 @@
       go('lbShopBtn', () => { this.enterFullscreen(); this.audio.ui(); this.openGoldShop(); });
       /* 👥 친구 · 1:1 쪽지 · 💬 채팅 · 🎯 스코프 슬라이더 (ALPHA v1.8.5) */
       go('lbFriendsBtn', () => this.openFriends('friends'));
+      go('lbMailBtn', () => this.openMail());
+      go('lbBackBtn', () => { this.leaveLobbyToMain(); });
       go('friendsClose', () => this.closeFriends());
       go('frDmBack', () => { this._frWith = null; if ($('frDM')) $('frDM').classList.add('hidden'); this.refreshFriends(true); this.audio.ui(); });
       go('frDmSend', () => this.sendDM());

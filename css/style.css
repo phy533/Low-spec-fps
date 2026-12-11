@@ -1328,3 +1328,21 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 /* 🎯 스코프를 보고 있어도 체력·버튼이 가려지지 않게 HUD 를 스코프 위로 */
 #hud .hud-top{z-index:13}
 #hud .hud-mid{z-index:13}
+
+/* ============================================================
+   🔧 로비 아이콘 버튼 정렬 · 📬 우편함 · ← 메인으로 (v1.8.11)
+   ============================================================ */
+/* 아이콘을 버튼 정중앙에 (line-height·baseline 영향 제거) */
+.lb-gear{padding:0;line-height:0;display:grid;place-items:center}
+.lb-gear > span{display:grid;place-items:center;width:100%;height:100%;line-height:0}
+.lb-gear > span svg{display:block;width:57%;height:57%;overflow:visible}
+.lb-sq{padding:0;line-height:0;display:grid;place-items:center}
+.lb-sq .lb-sq-ico{display:grid;place-items:center;width:100%;height:100%;line-height:0}
+.lb-sq .lb-sq-ico svg{display:block;width:58%;height:58%;overflow:visible}
+/* 📬 우편함 — 친구 버튼 왼쪽 */
+.lb-gear.lb-mail{right:calc(var(--edge) + var(--safeR) + (var(--gear) + clamp(6px,1.1vh,10px)) * 2);color:#e9f1f8}
+.lb-gear.lb-mail.has-unread{border-color:rgba(255,75,75,.8);color:#fff}
+.lb-gear.lb-mail .mail-dot{top:calc(var(--gear) * 0.10);right:calc(var(--gear) * 0.10);
+  width:calc(var(--gear) * 0.30);height:calc(var(--gear) * 0.30);min-width:7px;min-height:7px}
+/* ← 메인으로 — 왼쪽 위 */
+.lb-gear.lb-back{left:calc(var(--edge) + var(--safeL));right:auto;color:#e9f1f8}
