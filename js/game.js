@@ -56,7 +56,7 @@
   const gfxOf = (id) => GFX[id] || GFX.mid;
 
   /* 🖼 인벤토리·상점 카드 사진(assets/*.png) 캐시 버스터 — index.html 의 ?v= 와 같이 올린다 */
-  const ASSET_V = 261;
+  const ASSET_V = 262;
 
   /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
   const COIN_SVG = '<svg class="coin-ico" viewBox="0 0 32 32" aria-hidden="true">' +
