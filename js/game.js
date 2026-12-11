@@ -2638,6 +2638,7 @@
       /* 👥 친구 · 1:1 쪽지 · 💬 채팅 · 🎯 스코프 슬라이더 (ALPHA v1.8.5) */
       go('lbFriendsBtn', () => this.openFriends('friends'));
       go('lbMailBtn', () => this.openMail());
+      go('lbNoteBtn', () => { this.enterFullscreen(); this.openLog(); });
       go('lbBackBtn', () => { this.leaveLobbyToMain(); });
       go('friendsClose', () => this.closeFriends());
       go('frDmBack', () => { this._frWith = null; if ($('frDM')) $('frDM').classList.add('hidden'); this.refreshFriends(true); this.audio.ui(); });
