@@ -156,7 +156,7 @@
       this.reloadDurKar = 0.3;
       this.slash = null;          // 진행 중인 근접 공격 연출
       /* 🔫 데저트 이글 — 허리 자세 / 가늠쇠 조준 자세 */
-      this.poseHipDeagle = { x: 0.170, y: -0.160, z: -0.395, rx: 0.016, ry: 0.105, rz: -0.026 };
+      this.poseHipDeagle = { x: 0.170, y: -0.160, z: -0.395, rx: 0.016, ry: 0.060, rz: -0.026 };
       this.adsDeagle = { x: 0, y: -(DEAGLE_BODY_Y + DEAGLE_SIGHT_Y) * DEAGLE_SCALE, z: -0.300 };
       this.reloadDurDeagle = 2.20;
       this.deagleAmmo = 7;
