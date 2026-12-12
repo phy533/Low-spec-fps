@@ -185,6 +185,15 @@
       /* 🎯 AWP (에땁) — 볼트액션 저격총 3인칭 모델 */
       this.awpRifle = this.buildAwpRifle();
       this.awpRifle.visible = false;
+      /* 🔫 AK-47 — 나무 개머리판·핸드가드 + 검정 강철 + 곡선 탄창 (3인칭) */
+      this.akRifle = this.buildAkRifle();
+      this.akRifle.position.set(0.10, 0.36, 0.18);
+      this.akRifle.visible = false;
+      this.torso.add(this.akRifle);
+      /* 🔪 카람빗 — 오른손에 쥔 역수 그립 (3인칭) */
+      this.knife = this.buildKarambitHand();
+      this.knife.visible = false;
+      this.armR.hand.add(this.knife);
       this.gunKind = 'm4a1';
 
       /* 🎅 캐릭터 스킨 — 기본은 기존 SWAT 복장, 'santa'면 산타 복장으로 갈아입는다 */
@@ -406,12 +415,16 @@
 
     /* 어떤 무기를 들었는지 (3인칭) */
     setGun(kind) {
-      this.gunKind = kind === 'snowball' ? 'snowball' : (kind === 'awp' ? 'awp' : 'm4a1');
+      this.gunKind = (kind === 'snowball' || kind === 'awp' || kind === 'ak47' || kind === 'karambit') ? kind : 'm4a1';
       const sb = this.gunKind === 'snowball';
       const ap = this.gunKind === 'awp';
-      if (this.rifle) this.rifle.visible = !sb && !ap;
+      const ak = this.gunKind === 'ak47';
+      const kn = this.gunKind === 'karambit';
+      if (this.rifle) this.rifle.visible = !sb && !ap && !ak && !kn;
       if (this.snowRifle) this.snowRifle.visible = sb;
       if (this.awpRifle) this.awpRifle.visible = ap;
+      if (this.akRifle) this.akRifle.visible = ak;
+      if (this.knife) this.knife.visible = kn;
     }
 
     setName(n, color, outline, pill) {
@@ -451,6 +464,11 @@
         this.flashAwp.visible = true;
         this.flashAwp.material.rotation = Math.random() * 6.28;
         this.flashAwp.scale.setScalar(U.rand(0.45, 0.75));
+      }
+      if (this.flashAk) {
+        this.flashAk.visible = true;
+        this.flashAk.material.rotation = Math.random() * 6.28;
+        this.flashAk.scale.setScalar(U.rand(0.42, 0.68));
       }
       this.muzzleT = 0.055;
     }
@@ -504,6 +522,92 @@
       return g;
     }
 
+    /* ============================================================
+       🔫 AK-47 3인칭 모델 — 나무 개머리판·손잡이·핸드가드 + 검정 강철
+       리시버·가스튜브·총열·가늠쇠 + 곡선 바나나 탄창
+       ============================================================ */
+    buildAkRifle() {
+      const g = new THREE.Group();
+      const wood = U.flat(0x7c3d1f);
+      const woodDk = U.flat(0x5c2b13);
+      const black = U.flat(0x1a1d20);
+      const black2 = U.flat(0x272c31);
+      const rib = U.flat(0x363c43);
+      const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+      /* 나무 개머리판 */
+      add(boxM(0.044, 0.088, 0.185, wood), 0, -0.010, -0.170);
+      add(boxM(0.048, 0.108, 0.020, woodDk), 0, -0.012, -0.268);
+      add(boxM(0.038, 0.028, 0.100, wood), 0, 0.030, -0.100);
+      /* 리시버 */
+      add(boxM(0.050, 0.070, 0.230, black), 0, 0, 0.030);
+      add(boxM(0.046, 0.016, 0.190, black2), 0, 0.040, 0.030);
+      add(boxM(0.036, 0.018, 0.036, rib), 0, 0.036, -0.082);
+      /* 나무 핸드가드 · 가스튜브 */
+      add(boxM(0.034, 0.030, 0.140, wood), 0, 0.030, 0.235);
+      add(boxM(0.042, 0.050, 0.180, wood), 0, -0.020, 0.235);
+      const gas = add(cylM(0.009, 0.009, 0.190, 8, black2), 0, 0.030, 0.235);
+      gas.rotation.x = Math.PI / 2;
+      add(boxM(0.032, 0.046, 0.028, black2), 0, 0.024, 0.390);
+      /* 총열 · 가늠쇠 · 총구 */
+      const bar = add(cylM(0.0115, 0.0105, 0.360, 8, black), 0, 0.008, 0.520);
+      bar.rotation.x = Math.PI / 2;
+      add(boxM(0.030, 0.044, 0.024, black2), 0, 0.028, 0.640);
+      add(boxM(0.006, 0.026, 0.020, black2), -0.013, 0.050, 0.640);
+      add(boxM(0.006, 0.026, 0.020, black2), 0.013, 0.050, 0.640);
+      const mz = add(cylM(0.014, 0.013, 0.052, 8, black2), 0, 0.008, 0.720);
+      mz.rotation.x = Math.PI / 2;
+      /* 나무 권총 손잡이 · 방아쇠울 */
+      const grip = add(boxM(0.034, 0.100, 0.046, wood), 0, -0.082, -0.010);
+      grip.rotation.x = -0.30;
+      add(boxM(0.016, 0.008, 0.060, black2), 0, -0.048, 0.030);
+      /* 곡선 바나나 탄창 */
+      const mag = new THREE.Group();
+      mag.position.set(0, -0.040, 0.060);
+      g.add(mag);
+      this.akMagMesh = mag;
+      const addM = (m, x, y, z) => { m.position.set(x, y, z); mag.add(m); return m; };
+      addM(boxM(0.036, 0.070, 0.058, black), 0, -0.032, 0.000).rotation.x = -0.10;
+      addM(boxM(0.034, 0.068, 0.056, black), 0, -0.090, 0.014).rotation.x = -0.32;
+      addM(boxM(0.032, 0.062, 0.052, black), 0, -0.142, 0.044).rotation.x = -0.56;
+      addM(boxM(0.034, 0.010, 0.056, rib), 0, -0.176, 0.064).rotation.x = -0.62;
+      /* 오른쪽 노리쇠 손잡이 */
+      add(boxM(0.012, 0.012, 0.050, rib), 0.030, 0.020, 0.010);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), black2), 0.040, 0.020, 0.010);
+      /* 총구 화염 */
+      this.flashAk = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.flash(), color: 0xffcf8e, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false
+      }));
+      this.flashAk.position.set(0, 0.008, 0.755);
+      this.flashAk.scale.setScalar(0.5);
+      this.flashAk.visible = false;
+      g.add(this.flashAk);
+      return g;
+    }
+
+    /* 🔪 카람빗 3인칭 — 오른손에 쥔 갈고리 칼날 + 손가락 고리 */
+    buildKarambitHand() {
+      const g = new THREE.Group();
+      const blade = new THREE.MeshLambertMaterial({ color: 0xcfd8e0 });
+      const handle = U.flat(0x24272b);
+      const steel = U.flat(0xbcc5cd);
+      g.position.set(0.010, -0.045, 0.075);
+      g.rotation.set(0.25, 0, -0.15);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.095, 0.026), handle);
+      grip.position.set(0, 0, 0); g.add(grip);
+      /* 칼날 — 앞으로 휘어 내려오는 짧은 갈고리 */
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.070, 0.024), blade);
+      b1.position.set(0, 0.060, 0.018); b1.rotation.x = -0.55; g.add(b1);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.058, 0.020), blade);
+      b2.position.set(0, 0.082, 0.052); b2.rotation.x = -1.15; g.add(b2);
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.040, 0.016), blade);
+      tip.position.set(0, 0.072, 0.082); tip.rotation.x = -1.70; g.add(tip);
+      /* 손가락 고리 */
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0045, 6, 14), steel);
+      ring.position.set(0, -0.062, 0.002); ring.rotation.y = Math.PI / 2; g.add(ring);
+      return g;
+    }
+
     animate(dt, speed, aiming) {
       this.phase += dt * (2.5 + speed * 1.4);
       const walk = U.clamp(speed / 4.2, 0, 1.2);
@@ -526,12 +630,14 @@
         this.rifle.rotation.x = U.lerp(0.12, 0.0, aim);
         if (this.snowRifle) this.snowRifle.rotation.x = U.lerp(0.12, 0.0, aim);
         if (this.awpRifle) this.awpRifle.rotation.x = U.lerp(0.12, 0.0, aim);
+        if (this.akRifle) this.akRifle.rotation.x = U.lerp(0.12, 0.0, aim);
       }
       if (this.muzzleT > 0) {
         this.muzzleT -= dt;
         if (this.muzzleT <= 0) {
           this.flash.visible = false;
           if (this.flashAwp) this.flashAwp.visible = false;
+          if (this.flashAk) this.flashAk.visible = false;
         }
       }
       if (this.dead) {

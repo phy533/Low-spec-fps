@@ -320,6 +320,15 @@ input,select,textarea{font-family:inherit}
 /* 🎯 AWP 카드 — 일반 상점 맨 위 */
 #goldShopModal .shop-card.awp{border-color:rgba(255,194,71,.42);background:rgba(18,16,9,.9)}
 #goldShopModal .shop-shot.awp{background:radial-gradient(120% 120% at 50% 18%,rgba(255,194,71,.2),rgba(9,11,15,.5) 72%)}
+/* 🔫 AK-47 카드 — 나무 색 */
+#goldShopModal .shop-card.ak{border-color:rgba(196,120,58,.45);background:rgba(20,14,9,.9)}
+#goldShopModal .shop-shot.ak{background:radial-gradient(120% 120% at 50% 18%,rgba(196,120,58,.22),rgba(9,11,15,.5) 72%)}
+/* 🔪 카람빗 카드 — 강철 색 */
+#goldShopModal .shop-card.karambit{border-color:rgba(198,212,226,.4);background:rgba(13,15,19,.9)}
+#goldShopModal .shop-shot.karambit{background:radial-gradient(120% 120% at 50% 18%,rgba(198,212,226,.18),rgba(9,11,15,.5) 72%)}
+/* 🔪 근접 무기는 예비탄 자리를 비우고 '∞' 만 */
+#ammoBox.melee .ammo span{display:none}
+#ammoBox.melee .ammo b{font-size:22px}
 .shop-tag{font-style:normal;font-family:var(--mono);font-size:9px;font-weight:800;letter-spacing:.04em;
   color:#1a1403;background:var(--amber);border-radius:2px;padding:1px 4px;margin-left:5px;vertical-align:1px}
 
@@ -364,7 +373,7 @@ input,select,textarea{font-family:inherit}
   #goldShopModal .panel{padding:8px 12px 7px;max-height:96vh}
   #goldShopModal .shop-body{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:6px;padding:6px 1px 0}
   #goldShopModal .shop-card{padding:6px 10px;gap:12px}
-  #goldShopModal .shop-card.awp{grid-column:1 / -1}
+  #goldShopModal .shop-card.awp{grid-column:auto}
   #goldShopModal .shop-shot{width:92px;height:92px}
   #goldShopModal .shop-line{gap:8px}
   #goldShopModal .shop-name{font-size:12.5px}
@@ -1095,12 +1104,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
    ============================================================ */
 .lb-sq-ico{display:flex;align-items:center;justify-content:center;width:100%;height:100%;
   color:#f3f8fd;filter:drop-shadow(0 2px 5px rgba(0,0,0,.55))}
-.lb-sq-ico svg{display:block;width:58%;height:58%;overflow:visible}
+.lb-sq-ico svg{display:block;width:74%;height:74%;overflow:visible}
 .lb-sq.inv .lb-sq-ico{color:#e9f4ff}
 .lb-sq.shop .lb-sq-ico{color:#f7fafc}
 .lb-sq.xmas .lb-sq-ico{color:#fff7e6}
 .lb-sq.inv:hover .lb-sq-ico{color:#fff}
-@media (max-height:440px){ .lb-sq-ico svg{width:60%;height:60%} }
+@media (max-height:440px){ .lb-sq-ico svg{width:76%;height:76%} }
 
 /* 패널 안 작은 글자·입력도 화면 높이에 비례 */
 .panel .inv-gold-chip{font-size:clamp(12px, 1.9vh, 16px)}
@@ -1204,7 +1213,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   color:#e9f1f8;background:linear-gradient(180deg,rgba(30,39,50,.9),rgba(11,16,22,.93));
   border:1px solid rgba(255,255,255,.36);box-shadow:0 8px 18px rgba(40,66,96,.26),inset 0 1px 0 rgba(255,255,255,.18);
   cursor:pointer;transition:border-color .15s,transform .15s}
-.lb-gear svg{width:57%;height:57%;display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.lb-gear svg{width:74%;height:74%;display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
 .lb-gear:hover{border-color:rgba(255,194,71,.9);color:#fff}
 .lb-gear:active{transform:translateY(1px)}
 
@@ -1408,10 +1417,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 /* 아이콘을 버튼 정중앙에 (line-height·baseline 영향 제거) */
 .lb-gear{padding:0;line-height:0;display:grid;place-items:center}
 .lb-gear > span{display:grid;place-items:center;width:100%;height:100%;line-height:0}
-.lb-gear > span svg{display:block;width:57%;height:57%;overflow:visible}
+.lb-gear > span svg{display:block;width:74%;height:74%;overflow:visible}
 .lb-sq{padding:0;line-height:0;display:grid;place-items:center}
 .lb-sq .lb-sq-ico{display:grid;place-items:center;width:100%;height:100%;line-height:0}
-.lb-sq .lb-sq-ico svg{display:block;width:58%;height:58%;overflow:visible}
+.lb-sq .lb-sq-ico svg{display:block;width:74%;height:74%;overflow:visible}
 /* 📬 우편함 — 친구 버튼 왼쪽 */
 .lb-gear.lb-mail{right:calc(var(--edge) + var(--safeR) + (var(--gear) + clamp(6px,1.1vh,10px)) * 2);color:#e9f1f8}
 .lb-gear.lb-mail.has-unread{border-color:rgba(255,75,75,.8);color:#fff}
@@ -1423,11 +1432,42 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   animation:mailPulse 1.6s ease-in-out infinite}
 /* ← 메인으로 — 왼쪽 위 */
 .lb-gear.lb-back{left:calc(var(--edge) + var(--safeL));right:auto;color:#e9f1f8}
+/* 📅 출석 — 왼쪽 위 네모 타일 (← 메인으로 · 패치노트 아래) */
+.lb-attend-sq{position:absolute;left:calc(var(--edge) + var(--safeL));
+  top:calc(var(--edge) + var(--safeT) + var(--gear) + clamp(8px,1.5vh,14px));z-index:6;
+  width:calc(var(--gear) * 1.30);height:calc(var(--gear) * 1.30);padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border-radius:calc(var(--gear) * 0.24);color:#e9f1f8;
+  background:linear-gradient(180deg,rgba(30,39,50,.9),rgba(11,16,22,.93));
+  border:1px solid rgba(255,255,255,.36);box-shadow:0 8px 18px rgba(40,66,96,.26),inset 0 1px 0 rgba(255,255,255,.18);
+  cursor:pointer;transition:border-color .15s,transform .15s}
+.lb-attend-sq .lb-attend-ico{display:grid;place-items:center;line-height:0}
+.lb-attend-sq .lb-attend-ico svg{display:block;width:calc(var(--gear) * 0.80);height:calc(var(--gear) * 0.80);overflow:visible;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.lb-attend-sq b{font-family:var(--mono);font-size:clamp(8.5px,1.9vh,10.5px);font-weight:800;letter-spacing:.06em;line-height:1;color:#e9f1f8}
+.lb-attend-sq:hover{border-color:rgba(255,194,71,.9);color:#fff}
+.lb-attend-sq:active{transform:translateY(1px)}
+.lb-attend-sq.ready{border-color:rgba(255,194,71,.85);box-shadow:0 0 0 1px rgba(255,194,71,.28),0 8px 18px rgba(40,66,96,.28),inset 0 1px 0 rgba(255,255,255,.2)}
+.lb-attend-sq.ready b{color:#ffd465}
+.lb-attend-sq .attend-bang{position:absolute;top:calc(var(--gear) * -0.10);right:calc(var(--gear) * -0.10);
+  width:calc(var(--gear) * 0.40);height:calc(var(--gear) * 0.40);min-width:14px;min-height:14px;border-radius:50%;
+  display:grid;place-items:center;z-index:2;font-style:normal;font-family:var(--mono);
+  font-size:calc(var(--gear) * 0.26);font-weight:900;line-height:1;color:#2a1c00;background:var(--amber);
+  border:2px solid rgba(8,7,7,.75);box-shadow:0 1px 5px rgba(0,0,0,.55),0 0 8px rgba(255,194,71,.6);
+  animation:mailPulse 1.6s ease-in-out infinite}
+
+/* 🪙 재화 칩 — 우편함 왼쪽에 간격을 두고 */
+.lb-cur{position:absolute;z-index:6;display:flex;align-items:center;gap:clamp(4px,1vh,8px);
+  top:calc(var(--edge) + var(--safeT));height:var(--gear);
+  right:calc(var(--edge) + var(--safeR) + (var(--gear) + clamp(6px,1.1vh,10px)) * 3 + clamp(12px,2.2vh,20px))}
+.lb-cur .coin-chip{display:inline-flex;align-items:center;justify-content:center;gap:3px;
+  height:calc(var(--gear) * 0.64);padding:0 clamp(6px,1.3vh,11px);
+  font-size:clamp(9px,2vh,11.5px);line-height:1;white-space:nowrap}
+.lb-cur .coin-chip .coin-ico{width:clamp(11px,2.4vh,14px);height:clamp(11px,2.4vh,14px);vertical-align:0;margin:0}
 /* 📋 패치노트 — ← 바로 오른쪽 (같은 다크 버튼 모양) */
 .lb-gear.lb-note{left:calc(var(--edge) + var(--safeL) + var(--gear) + clamp(6px,1.1vh,10px));right:auto;
   margin:0;width:auto;min-width:0;height:var(--gear);display:flex;align-items:center;justify-content:center;gap:6px;
   padding:0 clamp(9px,1.7vh,14px);border-radius:calc(var(--gear) * 0.28);color:#e9f1f8}
-.lb-gear.lb-note svg{width:clamp(13px,3.2vh,17px);height:auto;aspect-ratio:1/1;flex:0 0 auto}
+.lb-gear.lb-note svg{width:clamp(15px,3.9vh,21px);height:auto;aspect-ratio:1/1;flex:0 0 auto}
 .lb-gear.lb-note b{font-family:var(--mono);font-size:clamp(9px,2.05vh,11.5px);font-weight:800;
   letter-spacing:.04em;line-height:1;white-space:nowrap}
 

@@ -1112,33 +1112,23 @@ window.LSF = window.LSF || {};
       if (this.sfx.awpBolt) {
         /* ① 노리쇠를 끝까지 당겨 손잡이가 걸리는 '철컥' — 지금 이 순간 */
         if (!opts.noDraw) this.playSfx('awpBolt', { vol: 0.58, rate: 0.98 + Math.random() * 0.04 });
-        /* ② 5발째처럼 노리쇠를 열어 두는 경우에는 미는 소리를 내지 않는다 (장전 끝에 다시 난다) */
+        /* ② 미는 소리 — 당길 때와 **똑같은 소리**(같은 샘플 · 같은 피치 · 같은 음량)로 낸다.
+           (예전에는 1.10 배속 + 쇠 마찰음을 덧입혀 당김과 다른 소리로 들렸다) */
         if (!opts.hold) {
-          /* 앞으로 미는 소리 — 샘플을 조금 빠르게 + 쇠가 미끄러지는 마찰을 겹쳐 '밀었다'가 들리게 */
-          this.playSfx('awpBolt', { delay: push, vol: 0.62, rate: 1.10 });
-          this._tnAt(push, 760, 480, 0.05, 0.15, 'square');
-          this._nzAt(push + 0.004, 0.09, 0.22, 'bandpass', 2300, 1.1, 1000);
-          /* ③ 약실에 새 탄이 물리고 손잡이를 내려 잠그는 '찰칵' — 샘플이 채우지 못하는 마지막 박자 */
-          this._tnAt(lock, 1150, 520, 0.05, 0.20, 'square');
-          this._nzAt(lock, 0.05, 0.26, 'highpass', 2700, 1.3, 900);
-          this._tnAt(lock + 0.055, 780, 420, 0.04, 0.09, 'square');
+          this.playSfx('awpBolt', { delay: push, vol: 0.58, rate: 0.98 + Math.random() * 0.04 });
         }
         return;
       }
-      /* --- 폴백: 샘플이 없을 때의 합성음 --- */
+      /* --- 폴백: 샘플이 없을 때의 합성음 (당길 때·밀 때 같은 소리) --- */
       /* ① 노리쇠가 끝까지 당겨져 손잡이가 걸리는 단단한 금속음 + 탄피 배출 딸깍 */
       this._tnAt(0, 1500, 780, 0.045, 0.15, 'square');
       this._nzAt(0, 0.05, 0.22, 'bandpass', 3000, 1.6, 1400);
       this._tnAt(0.012, 620, 300, 0.05, 0.11, 'triangle');
-      /* ② 노리쇠가 앞으로 미끄러지는 쇠 마찰 */
-      this._nzAt(Math.max(0, push - 0.035), 0.10, 0.15, 'bandpass', 2400, 1.1, 900);
-      /* ③ 약실에 새 탄이 물리는 '착' — 딱딱한 클릭 + 짧은 금속 울림 */
-      this._tnAt(lock, 1100, 520, 0.05, 0.22, 'square');
-      this._nzAt(lock, 0.045, 0.32, 'highpass', 2600, 1.3, 800);
-      this._tnAt(lock + 0.004, 3200, 2600, 0.08, 0.05, 'sine');
-      /* ④ 손잡이를 아래로 내려 잠그는 작은 딸깍 */
-      this._tnAt(lock + 0.07, 780, 420, 0.04, 0.10, 'square');
-      this._nzAt(lock + 0.07, 0.03, 0.11, 'bandpass', 2200, 1.4, 1100);
+      if (opts.hold) return;
+      /* ② 밀 때도 똑같은 금속음 한 번 (피치·음량 그대로) */
+      this._tnAt(push, 1500, 780, 0.045, 0.15, 'square');
+      this._nzAt(push, 0.05, 0.22, 'bandpass', 3000, 1.6, 1400);
+      this._tnAt(push + 0.012, 620, 300, 0.05, 0.11, 'triangle');
     }
     /* 🎯 에땁 장전 — ① 노리쇠를 먼저 끝까지 당긴다(당김 소리는 awpBolt) ② 탄창 멈치·빈 탄창 빠짐
        ③ 새 탄창이 올라와 자리 물리는 '착' ④ 새 탄창이 물린 뒤 노리쇠를 앞으로 밀고 잠근다(미는 소리는 awpBolt)
@@ -1147,25 +1137,105 @@ window.LSF = window.LSF || {};
       dur = dur || 3.4;
       const at = (p) => Math.max(0, p * dur);
       /* 카스 AWP 탄창 샘플 — 뷰모델 박자에 맞춰 배치한다
-         · 빼기: p=0.18 에 탄창이 내려가기 시작 → 멈치 클릭, 그 뒤 탄창이 툭 빠진다
-         · 끼우기: p=0.58 에 시작 → 0.42초 뒤 '착' 이 탄창이 끝까지 물리는 p≈0.70 에 맞는다 */
+         · 노리쇠 당김(0~20%)이 끝나고 왼손이 탄창으로 내려가기 시작하는 p=0.24,
+           탄창이 실제로 내려가는 p=0.34 에 맞춰 빼기 샘플
+         · 끼우기: p=0.60 에 시작 → 0.42초 뒤 '착' 이 탄창이 끝까지 물리는 p≈0.72 에 맞는다
+         · 노리쇠 미는 소리는 p=0.86 — reloadAwp 가 아니라 awpBolt 가 맡는다 */
       if (this.sfx.awpClipOut && this.sfx.awpClipIn) {
-        this.playSfx('awpClipOut', { delay: at(0.185), vol: 0.45 });
-        this.playSfx('awpClipIn', { delay: at(0.58), vol: 0.50 });
+        this.playSfx('awpClipOut', { delay: at(0.34), vol: 0.45 });
+        this.playSfx('awpClipIn', { delay: at(0.60), vol: 0.50 });
         return;
       }
       /* --- 폴백: 샘플이 없을 때의 합성음 --- */
       /* ① 탄창 멈치를 누르고 빈 탄창이 툭 빠진다 */
-      this._tnAt(at(0.18), 560, 260, 0.04, 0.17, 'square');
-      this._nzAt(at(0.18), 0.05, 0.19, 'bandpass', 1800, 1.5, 800);
-      this._nzAt(at(0.24), 0.10, 0.13, 'lowpass', 700, 0.9, 260);
+      this._tnAt(at(0.34), 560, 260, 0.04, 0.17, 'square');
+      this._nzAt(at(0.34), 0.05, 0.19, 'bandpass', 1800, 1.5, 800);
+      this._nzAt(at(0.40), 0.10, 0.13, 'lowpass', 700, 0.9, 260);
       /* ② 새 탄창을 끌어올려 밀어 넣고, 자리 물리는 묵직한 '착' */
-      this._nzAt(at(0.62), 0.07, 0.12, 'bandpass', 2200, 1.2, 900);
-      this._tnAt(at(0.70), 240, 110, 0.07, 0.30, 'triangle');
-      this._nzAt(at(0.70), 0.06, 0.30, 'bandpass', 2400, 1.6, 1100);
-      this._tnAt(at(0.705), 1900, 1400, 0.05, 0.06, 'square');
+      this._nzAt(at(0.63), 0.07, 0.12, 'bandpass', 2200, 1.2, 900);
+      this._tnAt(at(0.72), 240, 110, 0.07, 0.30, 'triangle');
+      this._nzAt(at(0.72), 0.06, 0.30, 'bandpass', 2400, 1.6, 1100);
+      this._tnAt(at(0.725), 1900, 1400, 0.05, 0.06, 'square');
       /* ③ 손바닥으로 탄창을 한 번 쳐 넣는다 */
-      this._nzAt(at(0.75), 0.06, 0.16, 'bandpass', 1500, 1.1, 700);
+      this._nzAt(at(0.76), 0.06, 0.16, 'bandpass', 1500, 1.1, 700);
+    }
+    /* ============================================================
+       🔫 AK-47 총성 — 7.62×39mm 다운 묵직하고 터지는 소리
+       · M4A1 샘플(lmg_fire01)을 더 낮은 피치로 겹쳐 AK 특유의 둥근 저음 + 거친 크랙
+       · 샘플이 없으면 합성음으로 대신한다
+       ============================================================ */
+    akShot() {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      const gotSample = this.playGun(0.90, 0.84 + Math.random() * 0.04);
+      /* ① 날카로운 크랙 */
+      this._nzAt(0, 0.028, 0.46, 'highpass', 3100, 0.8, 1400, 0.05);
+      /* ② 총구 폭발 본체 — M4A1 보다 낮고 넓다 */
+      this._nzAt(0.004, 0.20, 0.52, 'bandpass', 1150, 0.55, 190, 0);
+      this._nzAt(0.010, 0.11, 0.26, 'lowpass', 720, 0.7, 210, 0);
+      /* ③ 가슴을 치는 저음 */
+      this._tnAt(0, 96, 40, 0.34, 0.30, 'sine', 0);
+      this._tnAt(0.006, 168, 58, 0.13, 0.13, 'triangle', 0);
+      /* ④ 약실·가스튜브가 같이 울리는 금속 잔향 */
+      this._tnAt(0.016, 2100, 1300, 0.05, 0.05, 'square', 0);
+      if (!gotSample) {
+        /* 샘플이 없을 때만 합성음으로 본체를 한 겹 더 채운다 */
+        this._nzAt(0.006, 0.24, 0.34, 'bandpass', 1700, 0.6, 260, 0);
+      }
+      /* ⑤ 벌판 메아리 */
+      this._nzAt(0.15, 0.26, 0.18, 'lowpass', 980, 0.8, 210, -0.45);
+      this._tnAt(0.15, 78, 36, 0.22, 0.10, 'sine', -0.35);
+    }
+    /* 🔫 AK-47 장전 — ① 탄창 빼기 ② 새 탄창 끼우기 ③ 오른쪽을 위로 틸트해 노리쇠 당기기/놓기
+       (뷰모델 박자: 탄창 빼기 0.10~0.22 · 끼우기 0.32~0.58 · 노리쇠 0.50~0.86) */
+    reloadAk(dur) {
+      dur = dur || 2.75;
+      const at = (p) => Math.max(0, p * dur);
+      /* 탄창 멈치 → 빈 탄창이 툭 빠진다 */
+      this._tnAt(at(0.11), 540, 250, 0.045, 0.16, 'square');
+      this._nzAt(at(0.11), 0.05, 0.20, 'bandpass', 1750, 1.4, 780);
+      this._nzAt(at(0.17), 0.10, 0.12, 'lowpass', 680, 0.9, 240);
+      /* 새 탄창을 올려 밀어 넣고 자리 물리는 '찰칵' (묵직한 AK 탄창) */
+      this._nzAt(at(0.46), 0.07, 0.11, 'bandpass', 2100, 1.2, 860);
+      this._tnAt(at(0.55), 220, 100, 0.075, 0.26, 'triangle');
+      this._nzAt(at(0.55), 0.06, 0.26, 'bandpass', 2300, 1.6, 1050);
+      this._tnAt(at(0.556), 1800, 1300, 0.05, 0.06, 'square');
+      /* 손바닥으로 한 번 쳐 넣는다 */
+      this._nzAt(at(0.60), 0.05, 0.14, 'bandpass', 1450, 1.1, 700);
+    }
+    /* 🔫 AK-47 노리쇠 손잡이 — 당길 때 '철커덕', 놓으면 '착' 하고 앞으로 튄다 */
+    akBolt(kind) {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      const pull = kind !== 'release';
+      /* M4A1 노리쇠 샘플을 낮은 피치로 — AK 의 묵직한 쇠 소리 */
+      const got = this.playSfx('m4Bolt', { vol: pull ? 0.52 : 0.60, rate: pull ? 0.82 : 0.94 });
+      this._tnAt(0, pull ? 1250 : 980, pull ? 620 : 430, 0.05, pull ? 0.13 : 0.17, 'square');
+      this._nzAt(0, 0.06, 0.24, 'bandpass', pull ? 2600 : 2200, 1.5, 1100);
+      if (!pull) {
+        /* 놓는 순간 — 앞으로 튀며 약실에 물리는 소리 */
+        if (!got) this._nzAt(0.02, 0.08, 0.14, 'bandpass', 2400, 1.2, 900);
+        this._tnAt(0.036, 620, 320, 0.05, 0.12, 'square');
+      }
+    }
+    /* 🔪 칼 휘두르는 소리 — 공기를 가르는 짧은 휙 (베기/찌르기 강도 차이) */
+    knifeSwing(heavy) {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      this._nzAt(0, heavy ? 0.17 : 0.14, heavy ? 0.30 : 0.22, 'bandpass', 2100, 2.2, 620, 0.12);
+      this._nzAt(0.012, 0.10, 0.13, 'highpass', 3400, 1.0, 1800, 0.18);
+    }
+    /* 🔪 칼이 살에 닿는 소리 — hit_flesh 샘플 + 짧은 타격음 (백스탭은 더 묵직하게) */
+    knifeHit(backstab) {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      this.playSfx('hitFlesh', { vol: backstab ? 0.62 : 0.5, rate: backstab ? 0.92 : 1.02 });
+      this._tnAt(0, backstab ? 150 : 210, backstab ? 70 : 110, 0.05, backstab ? 0.22 : 0.15, 'triangle');
+      this._nzAt(0, 0.06, backstab ? 0.22 : 0.15, 'bandpass', backstab ? 1200 : 1600, 1.1, 500);
     }
     /* ❄️ 스노우볼 건 — 공기를 가르는 휙 + 묵직한 퍽 */
     snowShot() {

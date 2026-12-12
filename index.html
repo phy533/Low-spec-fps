@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=277">
+<link rel="stylesheet" href="css/style.css?v=278">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -197,7 +197,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.15</span>
+      <span class="ver" id="verTag">ALPHA v1.8.16</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -237,7 +237,18 @@
       <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14 9.6h20A3.4 3.4 0 0 1 37.4 13v25a3.4 3.4 0 0 1-3.4 3.4H14A3.4 3.4 0 0 1 10.6 38V13A3.4 3.4 0 0 1 14 9.6Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M18 8h12v5.6H18z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M17 20h14M17 26h14M17 32h8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
       <b>패치노트</b>
     </button>
-    <button class="lb-gear" id="lbSettingsBtn" type="button" aria-label="설정" title="설정"><span aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="7.2" stroke="currentColor" stroke-width="2.6"/><path d="M24 6.4v5.4M24 36.2v5.4M6.4 24h5.4M36.2 24h5.4M11.4 11.4l3.8 3.8M32.8 32.8l3.8 3.8M36.6 11.4l-3.8 3.8M15.2 32.8l-3.8 3.8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span></button>
+    <!-- 📅 출석 (왼쪽 · 네모 타일) — ← 메인으로 · 패치노트 아래 -->
+    <button class="lb-attend-sq" id="lbAttendBtn" type="button" aria-label="출석" title="출석">
+      <span class="lb-attend-ico" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8.4" y="11.6" width="31.2" height="28" rx="4.4" stroke="currentColor" stroke-width="2.6"/><path d="M8.8 20.4h30.4" stroke="currentColor" stroke-width="2.2" opacity=".55"/><path d="M16.4 8.4v6.4M31.6 8.4v6.4" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M16 26.6l2.5 2.6 4.1-4.6" stroke="#ffc247" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="26" y="25.4" width="8.6" height="8.6" rx="1.8" fill="#ffc247" fill-opacity=".22" stroke="#ffc247" stroke-width="1.9"/></svg></span>
+      <b>출석</b>
+      <i class="attend-bang hidden" id="attendDot" aria-hidden="true">!</i>
+    </button>
+    <!-- 🪙 재화(골드 · 크리스마스 코인) — 우편함 왼쪽에 떨어져서 -->
+    <div class="lb-cur" id="lbCur">
+      <span class="coin-chip gold" id="lbGoldChip" title="일반 골드 코인">0</span>
+      <span class="coin-chip" id="lbCoinChip" title="크리스마스 코인">0</span>
+    </div>
+    <button class="lb-gear" id="lbSettingsBtn" type="button" aria-label="설정" title="설정"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42H9.45a.5.5 0 0 0-.5.42l-.36 2.54a7.03 7.03 0 0 0-1.62.94L4.58 5.3a.5.5 0 0 0-.61.22L2.05 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88L2.17 14.52a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96a7.03 7.03 0 0 0 1.62.94l.36 2.54a.5.5 0 0 0 .5.42h3.9a.5.5 0 0 0 .5-.42l.36-2.54a7.03 7.03 0 0 0 1.62-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6Z"/></svg></span></button>
     <!-- 📬 우편함 (친구 왼쪽) -->
     <button class="lb-gear lb-mail" id="lbMailBtn" type="button" aria-label="우편함" title="우편함">
       <span aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.6 17.4c0-2.3 1.9-4.2 4.2-4.2h24.4c2.3 0 4.2 1.9 4.2 4.2v17.2c0 2.3-1.9 4.2-4.2 4.2H11.8c-2.3 0-4.2-1.9-4.2-4.2V17.4Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M7.9 18.2 22.4 27a3.2 3.2 0 0 0 3.2 0l14.5-8.8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.9 34.2 19.4 24.4" stroke="currentColor" stroke-width="2.1" opacity=".55" stroke-linecap="round"/><path d="M40.1 34.2 28.6 24.4" stroke="currentColor" stroke-width="2.1" opacity=".55" stroke-linecap="round"/></svg></span><i class="mail-bang hidden" id="mailDotLobby" aria-hidden="true">!</i>
@@ -408,6 +419,22 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.16</div>
+          <ul>
+            <li>🗡️ <b>카람빗</b>을 <b>일반 상점 · 무기 탭</b>에 넣었습니다 — <b>1,500 골드 코인</b>. 사진 그대로의 <b>갈고리처럼 휘어진 은색 칼날 · 검은 전술 손잡이 · 손잡이 끝 강철 손가락 고리</b>를 3D 로 만들었고, <b>1인칭 뷰모델 · 인벤토리 · 로비 캐릭터 · 멀티 상대(3인칭)</b> 모두 같은 모델로 듭니다</li>
+            <li>🔪 <b>카람빗은 근접 무기</b>입니다 — <b>탄약을 쓰지 않고</b> 장전도 없어요 (탄약칸은 <b>∞</b>). 휘두르면 <b>대각으로 사선을 긋는 베기</b>, <b>뒤에서 찌르면 역수 그립 찌르기</b>와 함께 <b>백스탭 즉사</b>. <b>앞·옆에서 맞으면 20</b> 대미지 (사거리 2.6m)</li>
+            <li>🔫 <b>AK-47</b>을 <b>2,500 골드 코인</b>에 추가했습니다 — <b>붉은 갈색 나무 개머리판·손잡이·핸드가드</b> + <b>무광 검정 강철 리시버·가스튜브·총열·가늠쇠</b> + <b>곡선 바나나 탄창</b>을 두 장의 사진대로 만들었습니다</li>
+            <li>🔁 <b>AK-47 장전</b>은 말씀하신 순서 그대로입니다 — <b>탄창 빼기 → 새 탄창 끼우기 → 총의 오른쪽 면이 위로 보이게 돌려 노리쇠를 끝까지 당겼다 놓기 → 원래 자세로 복귀</b>. 당길 때·놓을 때 소리도 박자에 맞춰 납니다</li>
+            <li>📊 <b>AK-47 성능</b> — 30발 <b>7.62×39mm</b>, M4A1 보다 <b>한 발이 묵직하고(몸통 26 · 머리 58)</b>, <b>반동·총구 화염이 더 크고 연사는 살짝 느립니다</b>. 허리 사격 총열은 화면 중앙 조준선과 나란히 맞췄습니다</li>
+            <li>🔊 <b>AK-47 총성 · 탄창 빼기/끼우기 · 노리쇠 당기기/놓기</b>, <b>칼 휘두르는 소리 · 적중 타격음</b>을 새로 붙였습니다</li>
+            <li>💾 산 무기(카람빗 · AK-47)는 <b>인벤토리 소총 탭</b>에서 언제든 바꿀 수 있고, <b>기기 저장 · 클라우드 계정</b>에도 함께 저장됩니다</li>
+            <li>🔊 <b>AWP 노리쇠를 밀 때 나는 소리를 당길 때와 똑같이</b> 바꿨습니다 (같은 카스 노리쇠 샘플 · 같은 피치 · 같은 음량)</li>
+            <li>🎯 <b>AWP 장전 동작이 겹쳐 보이던 문제</b>를 고쳤습니다 — <b>노리쇠를 끝까지 당긴 뒤에야</b> 왼손이 탄창으로 내려가고, <b>노리쇠는 당긴 채로 고정</b>된 상태에서 새 탄창을 끼운 다음, <b>마지막에만</b> 노리쇠를 앞으로 밀어 잠급니다</li>
+            <li>📅 <b>로비 화면 왼쪽 위에 네모 [출석] 버튼</b>을 넣었습니다 — ◀ 메인으로 · 패치노트 아래, 오늘 출석 보상이 남아 있으면 <b>'!' 배지</b>가 뜹니다</li>
+            <li>🪙 <b>로비 오른쪽 위 우편함 왼쪽</b>에 <b>골드 코인 · 크리스마스 코인</b> 칩을 떨어뜨려 놓았습니다 — 우편·출석·상점으로 코인이 바뀌면 바로 갱신됩니다</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.15</div>
           <ul>
@@ -913,6 +940,14 @@
         <button class="toggle on" id="soundTog">켜짐</button>
       </div>
       <div class="setting row">
+        <span>로비 BGM</span>
+        <button class="toggle on" id="bgmTog">켜짐</button>
+      </div>
+      <div class="setting row">
+        <span>웨이브 음성 안내</span>
+        <button class="toggle on" id="ttsTog">켜짐</button>
+      </div>
+      <div class="setting row">
         <span>화면 흔들림</span>
         <button class="toggle on" id="shakeTog">ON</button>
       </div>
@@ -1316,14 +1351,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=277"></script>
-<script src="js/map_anyang.js?v=277"></script>
-<script src="js/world.js?v=277"></script>
-<script src="js/soldier.js?v=277"></script>
-<script src="js/viewmodel.js?v=277"></script>
-<script src="js/net.js?v=277"></script>
-<script src="js/db.js?v=277"></script>
-<script src="js/game.js?v=277"></script>
+<script src="js/util.js?v=278"></script>
+<script src="js/map_anyang.js?v=278"></script>
+<script src="js/world.js?v=278"></script>
+<script src="js/soldier.js?v=278"></script>
+<script src="js/viewmodel.js?v=278"></script>
+<script src="js/net.js?v=278"></script>
+<script src="js/db.js?v=278"></script>
+<script src="js/game.js?v=278"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

@@ -11,6 +11,9 @@
   const AWP_SIGHT_Y = 0.100; // 🎯 에땁 스코프 중심 높이 (조준선) — 낮아진 리시버 위에 얹힌 레일·링에 맞춘 높이
   const AWP_SIGHT_Z = -0.10; // 스코프 튜브 가운데
   const AWP_SCALE = 0.92;    // 에땁 뷰모델 크기
+  const AK_SIGHT_Y = 0.062;  // 🔫 AK-47 가늠쇠·가늠자 조준선 높이 (리시버 덮개 위)
+  const AK_SIGHT_Z = -0.155; // 뒤 가늠자 위치
+  const AK_SCALE = 0.78;     // AK-47 뷰모델 크기 (길어서 줄여야 화면에 자연스럽다)
   const smooth = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 
   function mesh(geo, mat, x, y, z) {
@@ -109,6 +112,8 @@
       this.buildSnowballGun();
       this.buildAwp();
       this.buildAwpXmasDeco();
+      this.buildAk();
+      this.buildKarambit();
       this.awpSkin = 'default';
       this.lean = 0;
       this.skin = 'default';
@@ -134,6 +139,16 @@
       this.adsPos = Object.assign({}, this.adsM4);
       this.reloadDurM4 = 2.95;
       this.reloadDurSnow = 2.4;
+      /* 🔫 AK-47 — 허리 자세 / 가늠쇠 조준 자세 */
+      this.poseHipAk = { x: 0.185, y: -0.205, z: -0.500, rx: 0.010, ry: 0.008, rz: -0.050 };
+      this.adsAk = { x: 0, y: -AK_SIGHT_Y * AK_SCALE, z: -0.235 };
+      this.reloadDurAk = 2.75;
+      this.akAmmo = 30;
+      /* 🔪 카람빗 — 오른손 역수 그립, 화면 오른쪽 아래 */
+      this.poseHipKar = { x: 0.203, y: -0.190, z: -0.395, rx: 0.095, ry: 0.290, rz: 0.305 };
+      this.adsKar = { x: 0.150, y: -0.190, z: -0.430 };
+      this.reloadDurKar = 0.3;
+      this.slash = null;          // 진행 중인 근접 공격 연출
       this.setWeapon('m4a1');
     }
 
@@ -632,6 +647,273 @@
     }
 
     /* ============================================================
+       🔫 AK-47 — 붉은 갈색 나무 개머리판·손잡이·핸드가드 + 무광 검정 강철
+       리시버·가스튜브·총열·가늠쇠 + 아이코닉한 곡선 바나나 탄창 (사진 그대로)
+       ============================================================ */
+    buildAk() {
+      const g = new THREE.Group();
+      g.visible = false;
+      g.scale.setScalar(AK_SCALE);
+      this.ak = g;
+      this.scene.add(g);
+
+      const wood = U.flat(0x61300f);      // 붉은 갈색 나무 (스톡·핸드가드·그립)
+      const woodHi = U.flat(0x76391a);    // 나무 결 하이라이트
+      const woodDk = U.flat(0x47200b);    // 그늘진 나무
+      const black = U.flat(0x1a1d20);     // 무광 검정 강철
+      const black2 = U.flat(0x272c31);    // 리시버 덮개·부품
+      const rib = U.flat(0x363c43);       // 리브·모서리
+      const steel = U.flat(0x2d3339);     // 노리쇠·가스튜브
+      const bore = U.flat(0x0a0c0e);
+
+      /* ---- 나무 개머리판 — 어깨 받이까지 완만하게 내려간다 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.046, 0.100, 0.215), wood, 0, -0.010, 0.238));
+      const butt = mesh(new THREE.BoxGeometry(0.050, 0.122, 0.020), woodDk, 0, -0.014, 0.344);
+      butt.rotation.x = -0.055; g.add(butt);
+      /* 개머리판 위쪽 나무 띠 — 리시버 등과 이어진다 */
+      g.add(mesh(new THREE.BoxGeometry(0.040, 0.030, 0.120), woodHi, 0, 0.030, 0.140));
+      /* 어깨 받이 금속판 · 나사 */
+      g.add(mesh(new THREE.BoxGeometry(0.044, 0.116, 0.006), black2, 0, -0.014, 0.352));
+      g.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.008, 8), rib, 0, 0.020, 0.352).rotateX(Math.PI / 2));
+
+      /* ---- 리시버 (검정 강철) ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.054, 0.072, 0.255), black, 0, 0.000, -0.028));
+      /* 덮개(더스트 커버) — 위에서 봤을 때 둥근 능선 */
+      g.add(mesh(new THREE.BoxGeometry(0.048, 0.016, 0.205), black2, 0, 0.040, -0.035));
+      g.add(mesh(new THREE.BoxGeometry(0.040, 0.006, 0.205), rib, 0, 0.0485, -0.035));
+      /* 뒤 가늠자 블록 + 노치 */
+      g.add(mesh(new THREE.BoxGeometry(0.042, 0.020, 0.040), black2, 0, 0.036, -0.152));
+      g.add(mesh(new THREE.BoxGeometry(0.010, 0.012, 0.014), U.flat(0x0d0f11), 0, 0.049, -0.150));
+      for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.008, 0.016, 0.014), rib, s * 0.017, 0.048, -0.150));
+      /* 리시버 앞·뒤 연결 리벳 */
+      for (const z of [0.030, -0.060]) {
+        g.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.058, 8), rib, 0, -0.020, z).rotateZ(Math.PI / 2));
+      }
+      /* 오른쪽 안전/장전 레버 (AK 특유의 긴 셀렉터) */
+      const sel = mesh(new THREE.BoxGeometry(0.006, 0.014, 0.090), rib, 0.029, 0.004, -0.070);
+      sel.rotation.x = -0.10; g.add(sel);
+      /* 배출구 */
+      g.add(mesh(new THREE.BoxGeometry(0.004, 0.020, 0.055), bore, 0.028, 0.022, -0.030));
+
+      /* ---- 오른쪽 노리쇠 손잡이 (장전할 때 뒤로 당긴다) ---- */
+      const charge = new THREE.Group();
+      charge.position.set(0.030, 0.022, 0.018);
+      g.add(charge);
+      this.akCharge = charge;
+      charge.add(mesh(new THREE.BoxGeometry(0.014, 0.016, 0.018), steel, 0.005, 0, 0));
+      charge.add(mesh(new THREE.BoxGeometry(0.010, 0.011, 0.011), rib, 0.015, 0, 0));
+
+      /* ---- 가스튜브 · 나무 핸드가드 ---- */
+      /* 위 나무 손잡이 */
+      g.add(mesh(new THREE.BoxGeometry(0.036, 0.032, 0.150), wood, 0, 0.030, -0.300));
+      g.add(mesh(new THREE.BoxGeometry(0.034, 0.006, 0.150), woodHi, 0, 0.045, -0.300));
+      /* 가스튜브 (강철 원통) */
+      const gas = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.200, 10), steel, 0, 0.032, -0.295);
+      gas.rotation.x = Math.PI / 2; g.add(gas);
+      /* 아래 나무 손잡이 */
+      g.add(mesh(new THREE.BoxGeometry(0.046, 0.054, 0.190), wood, 0, -0.022, -0.300));
+      g.add(mesh(new THREE.BoxGeometry(0.040, 0.008, 0.190), woodDk, 0, -0.047, -0.300));
+      /* 손가락 홈 */
+      for (const z of [-0.245, -0.300, -0.355]) g.add(mesh(new THREE.BoxGeometry(0.048, 0.010, 0.014), woodDk, 0, -0.020, z));
+      /* 핸드가드 앞 철제 링 */
+      g.add(mesh(new THREE.BoxGeometry(0.048, 0.076, 0.016), black2, 0, -0.008, -0.398));
+
+      /* ---- 가스 블록 · 총열 · 가늠쇠 ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.034, 0.052, 0.030), black2, 0, 0.026, -0.468));
+      const barrel = mesh(new THREE.CylinderGeometry(0.0115, 0.0105, 0.400, 14), black, 0, 0.008, -0.560);
+      barrel.rotation.x = Math.PI / 2; g.add(barrel);
+      /* 총열 위 하이라이트 띠 */
+      g.add(mesh(new THREE.BoxGeometry(0.004, 0.0025, 0.300), rib, 0, 0.0185, -0.600));
+      /* 가늠쇠 기둥 + 좌우 날개 + 가는 쇠기둥 */
+      g.add(mesh(new THREE.BoxGeometry(0.032, 0.048, 0.026), black2, 0, 0.030, -0.700));
+      for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.006, 0.030, 0.022), black2, s * 0.014, 0.056, -0.700));
+      g.add(mesh(new THREE.BoxGeometry(0.004, 0.022, 0.005), steel, 0, 0.052, -0.700));
+      /* 총구 (살짝 벌어진 슬랜트 브레이크) */
+      const mz = mesh(new THREE.CylinderGeometry(0.0145, 0.0135, 0.058, 14), black2, 0, 0.008, -0.788);
+      mz.rotation.x = Math.PI / 2; g.add(mz);
+      g.add(mesh(new THREE.TorusGeometry(0.0125, 0.0022, 6, 14), rib, 0, 0.008, -0.815));
+      const boreHole = mesh(new THREE.CylinderGeometry(0.0060, 0.0060, 0.030, 10), bore, 0, 0.008, -0.807);
+      boreHole.rotation.x = Math.PI / 2; g.add(boreHole);
+      /* 총열 아래 청소 막대 */
+      const rod = mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.220, 6), steel, 0, -0.008, -0.600);
+      rod.rotation.x = Math.PI / 2; g.add(rod);
+
+      /* ---- 나무 권총 손잡이 · 방아쇠울 ---- */
+      const grip = mesh(new THREE.BoxGeometry(0.036, 0.104, 0.050), wood, 0, -0.090, 0.026);
+      grip.rotation.x = 0.30; g.add(grip);
+      g.add(mesh(new THREE.BoxGeometry(0.040, 0.012, 0.052), woodDk, 0, -0.146, 0.052).rotateX(0.30));
+      g.add(mesh(new THREE.BoxGeometry(0.018, 0.006, 0.070), black2, 0, -0.048, -0.010));
+      g.add(mesh(new THREE.BoxGeometry(0.005, 0.024, 0.007), steel, 0, -0.030, -0.016));
+      /* 탄창 멈치 */
+      g.add(mesh(new THREE.BoxGeometry(0.008, 0.014, 0.016), rib, 0, -0.044, -0.086));
+
+      /* ---- 곡선 바나나 탄창 (30발) — 검정 강철 + 가로 리브 ---- */
+      const mag = new THREE.Group();
+      mag.position.set(0, -0.040, -0.100);
+      g.add(mag);
+      this.akMag = mag;
+      /* 곡선 바나나 탄창 — 옆 단면(앞으로 휘어 내려가는 띠)을 두껍게 밀어낸 한 판 */
+      const magShape = new THREE.Shape();
+      const MP = [
+        [-0.032, 0.016], [0.030, 0.012],           /* 탄창 입구 (매그웰 안) */
+        [0.042, -0.054], [0.058, -0.124], [0.078, -0.192], [0.100, -0.244],  /* 앞면(곡선) */
+        [0.078, -0.256], [0.052, -0.204], [0.032, -0.138], [0.012, -0.058], [-0.008, -0.014]  /* 뒷면(곡선) */
+      ];
+      magShape.moveTo(MP[0][0], MP[0][1]);
+      for (let i = 1; i < MP.length; i++) magShape.lineTo(MP[i][0], MP[i][1]);
+      magShape.closePath();
+      const magGeo = new THREE.ExtrudeGeometry(magShape, {
+        depth: 0.034, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 4
+      });
+      magGeo.translate(0, 0, -0.017);
+      const magBody = new THREE.Mesh(magGeo, black);
+      magBody.rotation.y = Math.PI / 2;      /* 단면의 x(앞) → 월드 -Z(총구 쪽) */
+      mag.add(magBody);
+      /* 탄창 가로 리브 — 앞면을 따라 4줄 */
+      [[-0.036, 0.042], [-0.100, 0.058], [-0.164, 0.078], [-0.222, 0.100]].forEach((r) => {
+        mag.add(mesh(new THREE.BoxGeometry(0.037, 0.007, 0.012), rib, 0, r[0], -r[1]));
+      });
+      /* 탄창 바닥판 */
+      const magBase = mesh(new THREE.BoxGeometry(0.036, 0.009, 0.038), black2, 0, -0.246, -0.082);
+      magBase.rotation.x = -0.52; mag.add(magBase);
+
+      /* ---- 손 / 팔 (M4A1·AWP 와 같은 형상) ---- */
+      const armFix = 1 / AK_SCALE;
+      this.akArmRot = { rx: 0.45, ry: -0.45 };
+      this.akRestL = { x: -0.024, y: -0.030, z: -0.300 };
+      const armL = this.makeLeftArm();
+      armL.scale.setScalar(armFix);
+      armL.position.set(this.akRestL.x, this.akRestL.y, this.akRestL.z);
+      armL.rotation.set(this.akArmRot.rx, this.akArmRot.ry, 0);
+      g.add(armL);
+      this.akLeftArm = armL;
+      this.akHandL = armL.userData.handL;
+      this.akHandL.quaternion.copy(armL.quaternion).invert();
+      this.akRestR = { x: 0.012, y: -0.134, z: 0.030 };
+      const armR = this.makeRightArm();
+      armR.scale.setScalar(armFix);
+      armR.position.set(this.akRestR.x, this.akRestR.y, this.akRestR.z);
+      g.add(armR);
+      this.akRightArm = armR;
+
+      /* ---- 총구 화염 ---- */
+      this.akMuzzle = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.flash(), color: 0xffcf8e, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false
+      }));
+      this.akMuzzle.position.set(0, 0.008, -0.822);
+      this.akMuzzle.scale.setScalar(0.26);
+      this.akMuzzle.visible = false;
+      g.add(this.akMuzzle);
+      this.akLight = new THREE.PointLight(0xffb45e, 0, 2.2);
+      this.akLight.position.set(0, 0.008, -0.800);
+      g.add(this.akLight);
+
+      /* 조준 기준점 (가늠자 노치) */
+      this.akDot = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.dot(), color: 0xffc247, transparent: true, opacity: 0.0, depthWrite: false
+      }));
+      this.akDot.scale.setScalar(0.004);
+      this.akDot.position.set(0, 0.049, AK_SIGHT_Z);
+      g.add(this.akDot);
+    }
+
+    /* ============================================================
+       🔪 카람빗 — 사진 그대로: 갈고리처럼 휘어진 은색 칼날 +
+       검은 전술 손잡이(손가락 홈) + 손잡이 끝 강철 손가락 고리
+       ============================================================ */
+    buildKarambit() {
+      const g = new THREE.Group();
+      g.visible = false;
+      this.karambit = g;
+      this.scene.add(g);
+
+      const bladeMat = new THREE.MeshLambertMaterial({ color: 0xcfd8e0 });
+      const bladeDk = U.flat(0x8f9aa4);
+      const edgeMat = new THREE.MeshLambertMaterial({ color: 0xf4f8fb });
+      const handle = U.flat(0x24272b);      // 검은 전술 손잡이
+      const handleHi = U.flat(0x3b4147);    // 손잡이 능선
+      const ringMat = U.flat(0xbcc5cd);     // 손가락 고리 (강철)
+      const palmMat = U.flat(0x1b1f24);
+      const fingerMat = U.flat(0x2a2f36);
+      const knuckleMat = U.flat(0x414750);
+      const sleeve = U.flat(0x363a40);
+
+      /* ---- 손잡이 (검은 합성수지 · 손가락 홈 · 엄지 톱니) ---- */
+      g.add(mesh(new THREE.BoxGeometry(0.030, 0.126, 0.044), handle, 0, 0.004, 0.004));
+      for (const y of [-0.038, -0.010, 0.018]) {
+        g.add(mesh(new THREE.BoxGeometry(0.029, 0.011, 0.013), handleHi, 0, y, -0.017));
+      }
+      /* 손잡이 위 엄지 톱니 (사진의 톱니 능선) */
+      for (const y of [0.030, 0.046]) g.add(mesh(new THREE.BoxGeometry(0.029, 0.007, 0.010), handleHi, 0, y, 0.020));
+      /* 칼날 쪽 볼스터 (강철) */
+      g.add(mesh(new THREE.BoxGeometry(0.026, 0.026, 0.040), ringMat, 0, 0.070, -0.001));
+      /* 손잡이 끝 강철 판 + 손가락 고리 */
+      g.add(mesh(new THREE.BoxGeometry(0.024, 0.026, 0.032), ringMat, 0, -0.072, 0.002));
+      const ring = mesh(new THREE.TorusGeometry(0.0265, 0.0058, 8, 20), ringMat, 0, -0.104, 0.002);
+      ring.rotation.y = Math.PI / 2; g.add(ring);
+
+      /* ---- 갈고리 칼날 — 하나로 이어진 가느다란 초승달 (사진 그대로) ----
+         손잡이 위에서 앞으로 솟았다가 끝이 아래로 휘어 내려오는 은색 곡선 */
+      const bladeShape = new THREE.Shape();
+      const OUT = [
+        [0.008, 0.058], [0.020, 0.088], [0.044, 0.106], [0.072, 0.110],   /* 칼등 (위로 솟는 곡선) */
+        [0.100, 0.098], [0.122, 0.074], [0.136, 0.042], [0.142, 0.008],   /* → 뾰족한 끝 */
+        [0.124, 0.032], [0.112, 0.062], [0.098, 0.084], [0.074, 0.093],   /* 날 (안쪽 곡선) */
+        [0.050, 0.087], [0.026, 0.074], [0.011, 0.054]
+      ];
+      bladeShape.moveTo(OUT[0][0], OUT[0][1]);
+      for (let i = 1; i < OUT.length; i++) bladeShape.lineTo(OUT[i][0], OUT[i][1]);
+      bladeShape.closePath();
+      const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+        depth: 0.0070, bevelEnabled: true, bevelThickness: 0.0011, bevelSize: 0.0011, bevelSegments: 1, curveSegments: 4
+      });
+      bladeGeo.translate(0, 0, -0.0035);
+      const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
+      bladeMesh.rotation.y = Math.PI / 2;          /* 단면의 x(앞) → 월드 -Z(총구 쪽) */
+      bladeMesh.position.set(0, 0.014, -0.004);
+      g.add(bladeMesh);
+
+      /* ---- 쥔 주먹 + 오른 팔 (역수 그립) ---- */
+      const fist = new THREE.Group();
+      g.add(fist);
+      this.karFist = fist;
+      fist.add(mesh(new THREE.BoxGeometry(0.050, 0.086, 0.056), palmMat, 0.005, 0.002, 0.008));
+      fist.add(mesh(new THREE.BoxGeometry(0.012, 0.070, 0.050), knuckleMat, 0.030, 0.004, -0.002));
+      /* 손가락 4개 — 손잡이를 가로로 감싼다 */
+      for (let i = 0; i < 4; i++) {
+        const fr = mesh(new THREE.CylinderGeometry(0.0076, 0.0082, 0.058, 8), fingerMat, 0.000, 0.036 - i * 0.022, -0.022);
+        fr.rotation.z = Math.PI / 2; fist.add(fr);
+      }
+      /* 엄지 — 손잡이 위쪽으로 감긴다 */
+      const th = mesh(new THREE.CylinderGeometry(0.0080, 0.0086, 0.050, 8), knuckleMat, -0.020, 0.040, -0.002);
+      th.rotation.set(0.55, 0.2, 0.55); fist.add(th);
+      /* 소매(팔) — 오른쪽 아래 화면 밖으로 */
+      const arm = new THREE.Group();
+      g.add(arm);
+      this.karArm = arm;
+      const aA = new THREE.Vector3(0.150, -0.160, 0.230), aB = new THREE.Vector3(0.012, -0.010, 0.010);
+      const dir = new THREE.Vector3().subVectors(aB, aA);
+      const len = dir.length();
+      const segArm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.056, len, 14), sleeve);
+      segArm.position.copy(aA).addScaledVector(dir, 0.5);
+      segArm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      arm.add(segArm);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.046, 0.055, 14), U.flat(0x23262b));
+      cuff.position.set(0.030, -0.028, 0.032);
+      cuff.quaternion.copy(segArm.quaternion);
+      arm.add(cuff);
+
+      /* 근접 조준점 (화면 중앙) */
+      this.karDot = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.dot(), color: 0xffd9a0, transparent: true, opacity: 0.0, depthWrite: false
+      }));
+      this.karDot.scale.setScalar(0.004);
+      this.karDot.position.set(0, 0.02, -0.30);
+      g.add(this.karDot);
+    }
+
+    /* ============================================================
        ❄️ 스노우볼 건 — 하얀 원통 몸통 + 검은 총구 테 + 총구 속 큰 눈덩이
        + 아래 피카티니 레일 + 하얀 손잡이/검은 방아쇠 + 옆 검은 레일
        + 뒤 검은 당김대(T 핸들). 사진 그대로, 위쪽 스코프는 없다.
@@ -796,29 +1078,36 @@
     activeGun() {
       if (this.weapon === 'snowball') return this.snowGun;
       if (this.weapon === 'awp') return this.awp;
+      if (this.weapon === 'ak47') return this.ak;
+      if (this.weapon === 'karambit') return this.karambit;
       return this.gun;
     }
     /* 사망 연출 등으로 손에 든 총을 보이거나 감춘다 */
     setShown(on) {
       const a = this.activeGun();
-      [this.gun, this.snowGun, this.awp].forEach((o) => { if (o && o !== a) o.visible = false; });
+      [this.gun, this.snowGun, this.awp, this.ak, this.karambit].forEach((o) => { if (o && o !== a) o.visible = false; });
       if (a) a.visible = !!on;
     }
 
     /* 어떤 무기를 들고 있는지에 따라 총·조준 위치·도트를 바꾼다 */
     setWeapon(kind) {
-      const w = kind === 'snowball' ? 'snowball' : (kind === 'awp' ? 'awp' : 'm4a1');
-      const sb = w === 'snowball', ap = w === 'awp';
+      const w = (kind === 'snowball' || kind === 'awp' || kind === 'ak47' || kind === 'karambit') ? kind : 'm4a1';
+      const sb = w === 'snowball', ap = w === 'awp', ak = w === 'ak47', kn = w === 'karambit';
       const changed = this.weapon !== w;
       this.weapon = w;
       if (!this.dotM4) this.dotM4 = this.dot;
-      if (this.gun) this.gun.visible = !sb && !ap;
+      if (this.gun) this.gun.visible = !sb && !ap && !ak && !kn;
       if (this.snowGun) this.snowGun.visible = sb;
       if (this.awp) this.awp.visible = ap;
-      this.muzzle = ap ? this.awpMuzzle : (sb ? this.snowMuzzle : this.muzzleM4);
-      this.muzzleLight = ap ? this.awpLight : this.muzzleLightM4;
-      this.dot = ap ? this.awpDot : (sb ? this.snowDot : this.dotM4);
-      this.reloadDur = ap ? (this.reloadDurAwp || 3.4) : (sb ? (this.reloadDurSnow || 2.0) : (this.reloadDurM4 || 2.95));
+      if (this.ak) this.ak.visible = ak;
+      if (this.karambit) this.karambit.visible = kn;
+      this.muzzle = ap ? this.awpMuzzle : (sb ? this.snowMuzzle : (ak ? this.akMuzzle : this.muzzleM4));
+      this.muzzleLight = ap ? this.awpLight : (ak ? this.akLight : this.muzzleLightM4);
+      this.dot = ap ? this.awpDot : (sb ? this.snowDot : (ak ? this.akDot : (kn ? this.karDot : this.dotM4)));
+      this.reloadDur = ap ? (this.reloadDurAwp || 3.4)
+        : (sb ? (this.reloadDurSnow || 2.0)
+          : (ak ? (this.reloadDurAk || 2.75)
+            : (kn ? 0.3 : (this.reloadDurM4 || 2.95))));
       if (sb) {
         /* 총열 축을 화면 앞과 나란히 — 눈덩이가 총열 방향 그대로 날아가 보이게 */
         this.poseHip = { x: 0.170, y: -0.225, z: -0.640, rx: 0.0, ry: 0.02, rz: -0.050 };
@@ -826,6 +1115,12 @@
       } else if (ap) {
         this.poseHip = Object.assign({}, this.poseHipAwp);
         this.adsPos = Object.assign({}, this.adsAwp);
+      } else if (ak) {
+        this.poseHip = Object.assign({}, this.poseHipAk);
+        this.adsPos = Object.assign({}, this.adsAk);
+      } else if (kn) {
+        this.poseHip = Object.assign({}, this.poseHipKar);
+        this.adsPos = Object.assign({}, this.adsKar);
       } else {
         this.poseHip = Object.assign({}, this.poseHipM4);
         this.adsPos = Object.assign({}, this.adsM4);
@@ -856,6 +1151,20 @@
         if (this.awpRightArm && this.awpRestR) {
           this.awpRightArm.position.set(this.awpRestR.x, this.awpRestR.y, this.awpRestR.z);
           this.awpRightArm.rotation.set(0, 0, 0);
+        }
+        /* 🔫 AK-47 · 🔪 카람빗 상태 초기화 */
+        this.slash = null;
+        if (this.akMag) { this.akMag.visible = true; this.akMag.position.set(0, 0, 0); }
+        if (this.akCharge) this.akCharge.position.z = 0.018;
+        if (this.akLeftArm && this.akRestL) {
+          this.akLeftArm.position.set(this.akRestL.x, this.akRestL.y, this.akRestL.z);
+          const ar = this.akArmRot || { rx: 0.45, ry: -0.45 };
+          this.akLeftArm.rotation.set(ar.rx, ar.ry, 0);
+          if (this.akHandL) this.akHandL.quaternion.copy(this.akLeftArm.quaternion).invert();
+        }
+        if (this.akRightArm && this.akRestR) {
+          this.akRightArm.position.set(this.akRestR.x, this.akRestR.y, this.akRestR.z);
+          this.akRightArm.rotation.set(0, 0, 0);
         }
       }
       this.pullT = 0;
@@ -1217,7 +1526,15 @@
 
     reload() {
       if (this.reloadT >= 0) return;
+      if (this.weapon === 'karambit') return;   /* 🔪 근접 무기는 장전이 없다 */
       this.reloadT = 0;
+      if (this.weapon === 'ak47') {
+        /* 🔫 AK-47 장전 — 탄창 빼기 → 새 탄창 끼우기 → 오른쪽을 위로 틸트하며 노리쇠 당겼다 놓기 → 복귀
+           (동작은 akUpdate 가 그린다) */
+        this.akChargeDone = false;
+        this.akPullDone = false;
+        return;
+      }
       if (this.weapon === 'awp') {
         /* 🎯 에땁 장전 — 노리쇠가 닫혀 있으면 장전 시작하자마자 올려서 끝까지 땡기고
            (탄이 남아 있었으면 약실 탄피 한 발 배출), 열린 채로 탄창을 바꾼 다음 마지막에 앞으로 민다.
@@ -1240,6 +1557,25 @@
 
     shoot(kickMul = 1, ammoLeft) {
       this.fireHoldT = 0.28;
+      if (this.weapon === 'karambit') {
+        /* 🔪 칼은 총성·반동이 없다 — 휘두르는 동작만 (melee) */
+        this.fireHoldT = 0.2;
+        return;
+      }
+      if (this.weapon === 'ak47') {
+        /* 🔫 AK-47 — M4A1 보다 묵직하다: 총구가 크게 들리고 몸이 밀린다 */
+        this.fireHoldT = 0.34;
+        this.kick = Math.min(2.0, this.kick + 1.32 * kickMul);
+        this.kickRot = Math.min(2.0, this.kickRot + 1.28 * kickMul);
+        this.kickRoll = U.rand(-1, 1) * 1.05 * kickMul;
+        this.flashT = 0.07;
+        this.muzzle.visible = true;
+        this.muzzle.material.rotation = Math.random() * 6.28;
+        this.muzzle.scale.setScalar(U.rand(0.22, 0.34));
+        this.muzzleLight.intensity = 2.7;
+        if (ammoLeft !== undefined) this.akAmmo = ammoLeft;
+        return;
+      }
       if (this.weapon === 'awp') {
         /* 🎯 볼트액션 — 한 발마다 묵직한 반동, 그리고 노리쇠를 올렸다 당겼다 미는 동작 */
         this.fireHoldT = 0.55;
@@ -1446,6 +1782,16 @@
           /* 🎯 에땁 장전 — 총을 살짝 기울여 탄창·노리쇠가 보이게 (동작은 awpUpdate) */
           rlX = -0.020 * tilt; rlY = 0.040 * tilt;
           rlRx = 0.10 * tilt; rlRy = 0.30 * tilt; rlRz = -0.39 * tilt;
+        } else if (this.weapon === 'ak47') {
+          /* 🔫 AK-47 장전 — 탄창을 바꿀 때는 살짝만, 노리쇠를 당길 때(60%~86%)
+             오른쪽 면이 위로 보이도록 총을 크게 돌린다 (동작은 akUpdate) */
+          const bk = p < 0.58 ? 0 : (p < 0.68 ? sstep((p - 0.58) / 0.10) : (p < 0.86 ? 1 : 1 - sstep((p - 0.86) / 0.12)));
+          rlX = -0.016 * tilt - 0.034 * bk;
+          rlY = 0.026 * tilt + 0.048 * bk;
+          rlZ = -0.012 * bk;
+          rlRx = 0.06 * tilt + 0.10 * bk;
+          rlRy = 0.18 * tilt + 0.12 * bk;
+          rlRz = -0.16 * tilt + 0.52 * bk;
         } else if (p < 0.27) {
           // Stage 1: rigid left arm reaches mag, pulls old mag down & out (0.80s)
           const k = sstep(p / 0.27);
@@ -1560,14 +1906,45 @@
       const z = U.lerp(p.z, this.adsPos.z, a) + this.kick * 0.068 * (1 - a * 0.35) + rlZ + sp * 0.018;
 
       const AG = this.activeGun();
+      /* 🔪 카람빗 — 휘두르기 / 역수 찌르기 궤적 */
+      let mX = 0, mY = 0, mZ = 0, mRx = 0, mRy = 0, mRz = 0;
+      if (this.weapon === 'karambit' && this.slash) {
+        const S = this.slash;
+        S.t += dt;
+        if (S.t >= S.dur) this.slash = null;
+        const q = U.clamp(S.t / S.dur, 0, 1);
+        const ease = (t) => { t = U.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+        if (S.kind === 'stab') {
+          /* 역수 그립 찌르기 — 뒤로 뺐다가 화면 앞으로 곧게 밀어 넣고 돌아온다 */
+          let k;
+          if (q < 0.24) { k = ease(q / 0.24); mZ = 0.105 * k; mRx = -0.30 * k; mY = 0.030 * k; mRz = -0.10 * k; }
+          else if (q < 0.46) { const u = ease((q - 0.24) / 0.22); mZ = 0.105 - 0.375 * u; mRx = -0.30 + 0.70 * u; mY = 0.030 - 0.070 * u; mRz = -0.10 + 0.16 * u; }
+          else { const u = ease((q - 0.46) / 0.54); mZ = -0.270 * (1 - u); mRx = 0.40 * (1 - u); mY = -0.040 * (1 - u); mRz = 0.06 * (1 - u); }
+        } else {
+          /* 대각 베기 — 오른쪽 위로 들었다가 화면 왼쪽 아래로 사선으로 내려긋는다 */
+          let k;
+          if (q < 0.20) {
+            k = ease(q / 0.20);
+            mRz = 0.62 * k; mRx = 0.30 * k; mX = 0.055 * k; mY = 0.060 * k;
+          } else if (q < 0.52) {
+            const u = ease((q - 0.20) / 0.32);
+            mRz = 0.62 - 1.75 * u; mRx = 0.30 - 0.95 * u; mRy = 1.05 * u;
+            mX = 0.055 - 0.330 * u; mY = 0.060 - 0.185 * u; mZ = -0.075 * u;
+          } else {
+            const u = ease((q - 0.52) / 0.48);
+            mRz = -1.13 * (1 - u); mRx = -0.65 * (1 - u); mRy = 1.05 * (1 - u);
+            mX = -0.275 * (1 - u); mY = -0.125 * (1 - u); mZ = -0.075 * (1 - u);
+          }
+        }
+      }
       if (AG) {
         /* 🎯 스코프를 보는 동안에는 총 몸체를 감춰 렌즈 안에 총이 보이지 않게 */
         if (this.weapon === 'awp') AG.visible = a < 0.55;
-        AG.position.set(x, y, z);
+        AG.position.set(x + mX, y + mY, z + mZ);
         AG.rotation.set(
-          U.lerp(p.rx, 0, a) + this.kickRot * 0.11 * (1 - a * 0.4) + this.swayY * 0.5 * (1 - a * 0.7) + rlRx - sp * 0.14,
-          U.lerp(p.ry, 0, a) + this.swayX * 0.6 * (1 - a * 0.7) + rlRy + sp * 0.36,
-          U.lerp(p.rz, 0, a) + this.kickRoll * 0.028 * (1 - a * 0.35) + rlRz + sp * 0.16 - ln * 0.16 * leanK
+          U.lerp(p.rx, 0, a) + this.kickRot * 0.11 * (1 - a * 0.4) + this.swayY * 0.5 * (1 - a * 0.7) + rlRx - sp * 0.14 + mRx,
+          U.lerp(p.ry, 0, a) + this.swayX * 0.6 * (1 - a * 0.7) + rlRy + sp * 0.36 + mRy,
+          U.lerp(p.rz, 0, a) + this.kickRoll * 0.028 * (1 - a * 0.35) + rlRz + sp * 0.16 - ln * 0.16 * leanK + mRz
         );
       }
 
@@ -1609,6 +1986,8 @@
 
       /* 🎯 에땁 — 노리쇠 사이클 · 장전 손놀림 · 탄창 · 🎄 크리스마스 연출 */
       if (this.weapon === 'awp') { this.awpUpdate(dt); this.awpXmasUpdate(dt); }
+      /* 🔫 AK-47 — 탄창 교체 · 오른쪽을 위로 틸트하며 노리쇠 당겼다 놓기 */
+      if (this.weapon === 'ak47') this.akUpdate(dt);
 
       /* flash */
       if (this.flashT > 0) {
@@ -1645,63 +2024,70 @@
            ② 탄창을 바꾸는 동안에는 당긴 채로 둔다
            ③ 새 탄창이 물린 뒤에 앞으로 밀고 아래로 내린다 (미는 소리) */
         if (this.awpPullAtReload && !this.awpPullDone) {
-          if (p < 0.04) { rot = 1.45 * sm(p / 0.04); pull = 0; boltK = sm(Math.min(1, p / 0.03)); }
-          else if (p < 0.12) { rot = 1.45; pull = 0.105 * sm((p - 0.04) / 0.08); boltK = 1; }
+          /* ⓪ 0~20% — 노리쇠를 올려 '끝까지' 당긴다. 당기는 동안 왼손은 앞 손잡이에 그대로 붙어 있다 */
+          if (p < 0.07) { rot = 1.45 * sm(p / 0.07); pull = 0; boltK = sm(Math.min(1, p / 0.05)); }
+          else if (p < 0.20) { rot = 1.45; pull = 0.105 * sm((p - 0.07) / 0.13); boltK = 1; }
           else { rot = 1.45; pull = 0.105; boltK = 1; }
-          if (p >= 0.12) {
+          if (p >= 0.20) {
             this.awpPullDone = true;
             this.boltOpen = 1;
-            /* 노리쇠를 미는(0.80)·잠그는(0.91) 순간을 소리에 알려 준다 */
+            /* 노리쇠를 미는(0.86)·잠그는(0.94) 순간을 소리에 알려 준다 */
             if (this.onAwpBoltPull) this.onAwpBoltPull(!!this.awpEjectAtPull, {
-              push: (0.80 - p) * this.reloadDur,
-              lock: (0.91 - p) * this.reloadDur
+              push: (0.86 - p) * this.reloadDur,
+              lock: (0.94 - p) * this.reloadDur
             });
           }
         } else if (this.boltOpen) {
+          /* ① 20%~86% — 노리쇠는 당긴 채로 고정. 탄창 교체는 이 사이에만 일어난다 */
           rot = 1.45; pull = 0.105;
-          if (p >= 0.80) {
-            /* 🔥 마지막 탄 뒤 열어 둔 노리쇠를 장전 끝에 앞으로 밀고 잠그는 순간 — 그 박자에 소리 */
+          if (p >= 0.86) {
+            /* ② 새 탄창이 끝까지 물린 뒤에만 앞으로 밀고 잠근다 */
             if (!this.awpPullAtReload && !this.awpCloseDone) {
               this.awpCloseDone = true;
-              if (this.onAwpBoltPull) this.onAwpBoltPull(false, { noDraw: true, push: 0, lock: (0.91 - p) * this.reloadDur });
+              if (this.onAwpBoltPull) this.onAwpBoltPull(false, { noDraw: true, push: 0, lock: (0.94 - p) * this.reloadDur });
             }
-            const k = sm((p - 0.80) / 0.11);
+            const k = sm((p - 0.86) / 0.08);
             rot = 1.45 * (1 - k);
             pull = 0.105 * (1 - k);
             boltK = 0.55 + 0.45 * k;
-            if (p >= 0.91) this.boltOpen = 0;
+            if (p >= 0.94) this.boltOpen = 0;
           }
         }
 
-        /* ---- 왼손 · 탄창 교체 (노리쇠를 당겨 둔 뒤에 시작한다) ---- */
-        if (p < 0.18) {
-          /* 왼손이 앞 손잡이 → 탄창 */
-          const k = sm(p / 0.18);
+        /* ---- 왼손 · 탄창 교체 — 노리쇠가 완전히 당겨진 뒤(24%)에야 움직이기 시작한다 ----
+           (예전에는 0%부터 손이 탄창으로 내려가 노리쇠 당김과 겹쳐 보였다) */
+        if (p < 0.24) {
+          /* 오른손이 노리쇠를 당기는 동안 왼손은 앞 손잡이를 쥐고 기다린다 */
+          lx = restL.x; ly = restL.y; lz = restL.z; lry = -0.10;
+          magVis = true;
+        } else if (p < 0.34) {
+          /* 왼손이 앞 손잡이 → 탄창으로 내려간다 (노리쇠는 이미 끝까지 당겨져 있다) */
+          const k = sm((p - 0.24) / 0.10);
           lx = U.lerp(restL.x, -0.020, k); ly = U.lerp(restL.y, -0.090, k); lz = U.lerp(restL.z, -0.108, k);
           lry = U.lerp(-0.10, 0.10, k);
           magVis = true;
-        } else if (p < 0.34) {
+        } else if (p < 0.46) {
           /* ① 빈 탄창을 뽑아 내린다 */
-          const k = sm((p - 0.18) / 0.16);
+          const k = sm((p - 0.34) / 0.12);
           lx = -0.020; ly = -0.090 - 0.075 * k; lz = -0.108; lry = 0.10;
           magY = -0.26 * k;
-          magVis = p < 0.335;
-        } else if (p < 0.48) {
+          magVis = p < 0.455;
+        } else if (p < 0.54) {
           /* ② 새 탄창을 가지러 손이 아래로 */
-          const k = sm((p - 0.34) / 0.14);
+          const k = sm((p - 0.46) / 0.08);
           lx = U.lerp(-0.020, -0.080, k); ly = U.lerp(-0.165, -0.345, k); lz = -0.108;
           lry = 0.14; magVis = false;
         } else if (p < 0.72) {
           /* ③ 새 탄창을 올려 끼운다 — 매그웰에 맞춰 곧게 밀어 올려 끝까지 물린다 */
-          const k = sm((p - 0.48) / 0.24);
-          const bump = p > 0.645 ? Math.sin(((p - 0.645) / 0.075) * Math.PI) : 0;
+          const k = sm((p - 0.54) / 0.18);
+          const bump = p > 0.665 ? Math.sin(((p - 0.665) / 0.05) * Math.PI) : 0;
           lx = U.lerp(-0.080, -0.020, k); ly = U.lerp(-0.345, -0.090, k) - bump * 0.010; lz = -0.108;
           lry = U.lerp(0.14, 0.10, k);
-          magVis = p > 0.50;
+          magVis = p > 0.56;
           magY = magVis ? -0.26 * (1 - k) : 0;
-        } else if (p < 0.86) {
-          /* 왼손이 앞 손잡이로 돌아온다 (오른손은 노리쇠를 앞으로 민다) */
-          const kb = sm((p - 0.72) / 0.14);
+        } else if (p < 0.84) {
+          /* ④ 탄창이 물린 채 왼손이 앞 손잡이로 돌아온다 (오른손은 아직 노리쇠를 잡고 있다) */
+          const kb = sm((p - 0.72) / 0.12);
           lx = U.lerp(-0.020, restL.x, kb); ly = U.lerp(-0.090, restL.y, kb); lz = U.lerp(-0.108, restL.z, kb);
           lry = U.lerp(0.10, -0.10, kb);
           magVis = true; magY = 0;
@@ -1758,6 +2144,107 @@
         this.awpRightArm.position.set(U.lerp(restR.x, bx, k), U.lerp(restR.y, by, k), U.lerp(restR.z, bz, k));
         this.awpRightArm.rotation.set(-0.55 * k, 0, -0.60 * k);
       }
+    }
+
+    /* ============================================================
+       🔫 AK-47 전용 동작 — 탄창 빼기 → 새 탄창 끼우기 →
+       오른쪽 면이 위로 보이게 틸트 · 노리쇠 당겼다 놓기 → 복귀
+       ============================================================ */
+    akUpdate(dt) {
+      const sm = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+      const restL = this.akRestL || { x: -0.024, y: -0.030, z: -0.300 };
+      const restR = this.akRestR || { x: 0.012, y: -0.134, z: 0.030 };
+      const base = this.akArmRot || { rx: 0.45, ry: -0.45 };
+      const CHARGE_REST = 0.018;
+      let magVis = true, magY = 0, chargeZ = CHARGE_REST;
+      let lx = restL.x, ly = restL.y, lz = restL.z, lry = 0;
+      let rk = 0, rPitch = 0, rYaw = 0, rRoll = 0;
+
+      if (this.reloadT >= 0) {
+        const p = U.clamp(this.reloadT / this.reloadDur, 0, 1);
+
+        /* ---- 왼손 : 탄창 ---- */
+        if (p < 0.10) {
+          /* 손이 앞 손잡이 → 탄창 */
+          const k = sm(p / 0.10);
+          lx = U.lerp(restL.x, -0.018, k); ly = U.lerp(restL.y, -0.062, k); lz = U.lerp(restL.z, -0.100, k);
+          lry = 0.10 * k;
+        } else if (p < 0.22) {
+          /* ① 빈 탄창을 뽑아 내린다 */
+          const k = sm((p - 0.10) / 0.12);
+          lx = -0.018; ly = -0.062 - 0.078 * k; lz = -0.100; lry = 0.10;
+          magY = -0.26 * k; magVis = p < 0.215;
+        } else if (p < 0.32) {
+          /* ② 새 탄창을 가지러 손이 아래로 */
+          const k = sm((p - 0.22) / 0.10);
+          lx = U.lerp(-0.018, -0.086, k); ly = U.lerp(-0.140, -0.330, k); lz = -0.100; lry = 0.14;
+          magVis = false;
+        } else if (p < 0.58) {
+          /* ③ 새 탄창을 올려 매그웰에 곧게 밀어 넣는다 */
+          const k = sm((p - 0.32) / 0.26);
+          const bump = p > 0.535 ? Math.sin(((p - 0.535) / 0.045) * Math.PI) : 0;
+          lx = U.lerp(-0.086, -0.018, k); ly = U.lerp(-0.330, -0.062, k) - bump * 0.012; lz = -0.100;
+          lry = U.lerp(0.14, 0.10, k);
+          magVis = p > 0.345;
+          magY = magVis ? -0.26 * (1 - k) : 0;
+        } else if (p < 0.90) {
+          /* ④ 탄창을 잡아 준 채 자세 유지 */
+          lx = -0.018; ly = -0.062; lz = -0.100; lry = 0.10;
+          magVis = true; magY = 0;
+        } else {
+          /* 손이 앞 손잡이로 */
+          const k = sm((p - 0.90) / 0.10);
+          lx = U.lerp(-0.018, restL.x, k); ly = U.lerp(-0.062, restL.y, k); lz = U.lerp(-0.100, restL.z, k);
+          lry = 0.10 * (1 - k);
+        }
+
+        /* ---- 오른손 : 노리쇠 손잡이로 올라가 뒤로 당겼다가 놓는다 ---- */
+        if (p < 0.50) rk = 0;
+        else if (p < 0.63) rk = sm((p - 0.50) / 0.13);
+        else if (p < 0.86) rk = 1;
+        else rk = 1 - sm((p - 0.86) / 0.12);
+        let pullK = 0;
+        if (p < 0.66) pullK = 0;
+        else if (p < 0.74) pullK = sm((p - 0.66) / 0.08);
+        else if (p < 0.79) pullK = 1;
+        else if (p < 0.84) pullK = 1 - sm((p - 0.79) / 0.05);
+        chargeZ = CHARGE_REST + 0.058 * pullK;
+        rPitch = -0.80 * rk; rYaw = 0.18 * rk; rRoll = -0.92 * rk;
+        /* 소리 박자 — 끝까지 당긴 순간 / 놓아서 앞으로 튀는 순간 (한 번씩만) */
+        if (p >= 0.735 && !this._akPullSnd) { this._akPullSnd = true; if (this.onAkBolt) this.onAkBolt('pull'); }
+        if (p >= 0.845 && !this._akRelSnd) { this._akRelSnd = true; if (this.onAkBolt) this.onAkBolt('release'); }
+      } else {
+        this._akPullSnd = false; this._akRelSnd = false;
+      }
+
+      if (this.akMag) {
+        this.akMag.visible = magVis;
+        this.akMag.position.y = magY;
+      }
+      if (this.akCharge) this.akCharge.position.z = chargeZ;
+      if (this.akLeftArm) {
+        this.akLeftArm.position.set(lx, ly, lz);
+        this.akLeftArm.rotation.set(base.rx, base.ry + lry, 0);
+        if (this.akHandL) this.akHandL.quaternion.copy(this.akLeftArm.quaternion).invert();
+      }
+      if (this.akRightArm) {
+        const hx = 0.058, hy = 0.030, hz = 0.020 + (chargeZ - CHARGE_REST);
+        this.akRightArm.position.set(
+          U.lerp(restR.x, hx, rk), U.lerp(restR.y, hy, rk), U.lerp(restR.z, hz, rk)
+        );
+        this.akRightArm.rotation.set(rPitch, rYaw, rRoll);
+      }
+    }
+
+    /* ============================================================
+       🔪 카람빗 근접 공격 연출 — 'slash' 대각 베기 / 'stab' 역수 찌르기
+       (궤적은 update 에서 총 그룹에 더해 그린다)
+       ============================================================ */
+    melee(kind) {
+      const stab = kind === 'stab';
+      this.slash = { t: 0, dur: stab ? 0.34 : 0.36, kind: stab ? 'stab' : 'slash' };
+      this.fireHoldT = 0.30;
+      return this.slash;
     }
 
     dotScreen(w, h) {
