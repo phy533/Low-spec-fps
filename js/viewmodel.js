@@ -145,8 +145,8 @@
       this.reloadDurAk = 2.75;
       this.akAmmo = 30;
       /* 🔪 카람빗 — 오른손 역수 그립, 화면 오른쪽 아래 */
-      this.poseHipKar = { x: 0.203, y: -0.190, z: -0.395, rx: 0.095, ry: 0.290, rz: 0.305 };
-      this.adsKar = { x: 0.150, y: -0.190, z: -0.430 };
+      this.poseHipKar = { x: 0.192, y: -0.138, z: -0.400, rx: 0.090, ry: 0.285, rz: 0.300 };
+      this.adsKar = { x: 0.150, y: -0.155, z: -0.430 };
       this.reloadDurKar = 0.3;
       this.slash = null;          // 진행 중인 근접 공격 연출
       this.setWeapon('m4a1');
