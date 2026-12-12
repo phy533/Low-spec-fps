@@ -316,14 +316,16 @@
         try { localStorage.setItem('lsfps_web_settings', JSON.stringify(this.settings)); } catch (e) {}
       }
       if (this.settings.map && this.settings.map !== this.mapId && LSF.World.isMap(this.settings.map)) {
-        this.loadMap(this.settings.map, false);
+        safeInit('map', () => this.loadMap(this.settings.map, false));
       }
-      this.updateMenuProfile();
-      this.applySkin();
-      this.applyWeapon();
-      this.applyGfx(true);
-      this.syncMapUI();
-      this.syncAttendPill();
+      /* 🛡 초기화 단계는 하나씩 감싼다 — 한 단계가 실패해도 게임은 뜨고,
+         무엇이 실패했는지는 console 에 남는다 (예전에는 부팅 화면에서 멈췄다) */
+      safeInit('profile UI', () => this.updateMenuProfile());
+      safeInit('skin', () => this.applySkin());
+      safeInit('weapon', () => this.applyWeapon());
+      safeInit('graphics', () => this.applyGfx(true));
+      safeInit('map UI', () => this.syncMapUI());
+      safeInit('attend', () => this.syncAttendPill());
 
       this.P = {
         pos: V3(0, 0, 20), vel: V3(0, 0, 0), yaw: 0, pitch: 0,
@@ -3430,7 +3432,7 @@
       if (typeof Audio === 'undefined') return null;
       let el;
       try {
-        el = new Audio('audio/lobby_bgm.mp3?v=279');
+        el = new Audio('audio/lobby_bgm.mp3?v=280');
         el.loop = true;
         el.preload = 'auto';
         el.volume = 0;
@@ -9672,14 +9674,21 @@
     } catch (e) {}
   }
   function bootFail(msg, err) {
-    window.__lsfBootError = { msg: String(msg || '오류'), detail: err ? String(err.stack || err.message || err) : '' };
+    /* 첫 오류만 남긴다 — 뒤따르는 잡음이 진짜 원인을 덮지 않게 */
+    if (!window.__lsfBootError) {
+      window.__lsfBootError = {
+        msg: String(msg || '오류'),
+        detail: err ? String(err.stack || err.message || err) : '',
+        ua: (navigator && navigator.userAgent) || '',
+        at: new Date().toISOString()
+      };
+    }
     try { console.error('[boot]', msg, err); } catch (e) {}
     try {
       const b = document.getElementById('boot');
       if (b) { b.classList.remove('done'); b.classList.add('boot-error'); }
       const t = document.getElementById('bootTxt');
-      const detail = err && (err.message || err.name) ? ' — ' + (err.message || err.name) : '';
-      if (t) t.textContent = String(msg || '시작하지 못했어요') + detail;
+      if (t) t.textContent = String(window.__lsfBootError.msg || '시작하지 못했어요');
       bootProgress(100);
       const fill = document.getElementById('bootFill');
       if (fill) fill.style.background = '#e0554f';
@@ -9689,16 +9698,24 @@
         box.id = 'bootRetry';
         box.type = 'button';
         box.textContent = '다시 시도';
-        box.style.cssText = 'margin-top:14px;padding:10px 18px;border-radius:8px;border:0;background:#f59e0b;color:#1a1204;font-weight:700;font-size:14px;cursor:pointer';
+        box.style.cssText = 'display:block;margin:16px auto 0;padding:10px 18px;border-radius:8px;border:0;background:#f59e0b;color:#1a1204;font-weight:700;font-size:14px;cursor:pointer';
         box.onclick = () => { try { location.reload(); } catch (e) {} };
         const host = b && (b.querySelector('.boot-in') || b);
         if (host) host.appendChild(box);
       }
-      /* 어디에 붙였든 화면 가운데 보이도록 */
+      /* 어디에 붙였든 화면 가운데 보이도록 + 원인 상세를 잘 보이게 */
       const host2 = b && b.querySelector('.boot-in');
       if (host2) {
         host2.style.textAlign = 'center';
-        if (t) t.style.whiteSpace = 'normal';
+        if (t) { t.style.whiteSpace = 'normal'; t.style.fontSize = '12px'; t.style.color = '#ffb4ad'; }
+        let md = document.getElementById('bootDetail');
+        if (!md) {
+          md = document.createElement('div');
+          md.id = 'bootDetail';
+          md.style.cssText = 'margin-top:8px;font-family:var(--mono);font-size:9.5px;line-height:1.45;color:#9aa7b4;white-space:pre-wrap;word-break:break-word;max-width:82vw;margin-left:auto;margin-right:auto;text-align:left';
+          host2.appendChild(md);
+        }
+        md.textContent = String(window.__lsfBootError.detail || '');
       }
     } catch (e) {}
   }
