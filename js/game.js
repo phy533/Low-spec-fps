@@ -3432,7 +3432,7 @@
       if (typeof Audio === 'undefined') return null;
       let el;
       try {
-        el = new Audio('audio/lobby_bgm.mp3?v=280');
+        el = new Audio('audio/lobby_bgm.mp3?v=281');
         el.loop = true;
         el.preload = 'auto';
         el.volume = 0;
@@ -3473,6 +3473,8 @@
       }
     }
     btnTransform(p, id) {
+      /* x0 · y0 = 저장된 이동값(px). 저장값이 없으면 0 (예: 버튼 위치를 한 번도 안 옮긴 기기) */
+      const x = Math.round((p && p.x) || 0), y = Math.round((p && p.y) || 0);
       const s = clamp(Number(p && p.scale) || 1, 0.6, 1.8);
       /* 🎯 배율 슬라이더는 원래 top:50% + translateY(-50%) 로 세로 중앙에 있다 — 그 기준을 유지한 채 옮긴다 */
       const t = id === 'awpZoom'

@@ -154,8 +154,8 @@
       this.reloadDurKar = 0.3;
       this.slash = null;          // 진행 중인 근접 공격 연출
       /* 🔫 데저트 이글 — 허리 자세 / 가늠쇠 조준 자세 */
-      this.poseHipDeagle = { x: 0.150, y: -0.178, z: -0.335, rx: 0.012, ry: 0.010, rz: -0.030 };
-      this.adsDeagle = { x: 0, y: -DEAGLE_SIGHT_Y * DEAGLE_SCALE, z: -0.250 };
+      this.poseHipDeagle = { x: 0.165, y: -0.112, z: -0.420, rx: 0.014, ry: 0.010, rz: -0.030 };
+      this.adsDeagle = { x: 0, y: -DEAGLE_SIGHT_Y * DEAGLE_SCALE, z: -0.320 };
       this.reloadDurDeagle = 2.20;
       this.deagleAmmo = 7;
       this.deagleBlowT = -1;      // 사격 뒤 슬라이드 왕복 타이머
@@ -893,14 +893,16 @@
          ============================================================ */
       g.add(mesh(new THREE.BoxGeometry(0.044, 0.020, 0.150), silver, 0, -0.011, -0.090));
       g.add(mesh(new THREE.BoxGeometry(0.040, 0.007, 0.148), silverDk, 0, -0.022, -0.090));   /* 아래 면 그늘 */
-      /* 방아쇠울 (앞 기둥 · 아래 판 · 뒤 연결) */
-      g.add(mesh(new THREE.BoxGeometry(0.012, 0.048, 0.011), silver, 0, -0.052, -0.004));
-      const guardBot = mesh(new THREE.BoxGeometry(0.013, 0.010, 0.080), silverMd, 0, -0.076, -0.032);
-      guardBot.rotation.x = 0.06; g.add(guardBot);
-      g.add(mesh(new THREE.BoxGeometry(0.013, 0.030, 0.010), silverMd, 0, -0.060, -0.066));
+      /* 프레임 앞 끝(더스트 커버) → 방아쇠울 앞 기둥까지 이어진 판 */
+      g.add(mesh(new THREE.BoxGeometry(0.042, 0.017, 0.030), silver, 0, -0.020, -0.016));
+      /* 방아쇠울 — 사진처럼 두꺼운 사각 고리 (앞 기둥 · 아래 판 · 뒤 기둥) */
+      g.add(mesh(new THREE.BoxGeometry(0.013, 0.052, 0.012), silver, 0, -0.054, -0.058));
+      const guardBot = mesh(new THREE.BoxGeometry(0.014, 0.011, 0.086), silverMd, 0, -0.081, -0.020);
+      guardBot.rotation.x = 0.04; g.add(guardBot);
+      g.add(mesh(new THREE.BoxGeometry(0.014, 0.032, 0.011), silverMd, 0, -0.062, 0.014));
       /* 방아쇠 (검정) */
-      const trig = mesh(new THREE.BoxGeometry(0.0065, 0.026, 0.008), black, 0, -0.050, -0.020);
-      trig.rotation.x = 0.26; g.add(trig);
+      const trig = mesh(new THREE.BoxGeometry(0.0065, 0.026, 0.008), black, 0, -0.052, -0.030);
+      trig.rotation.x = 0.22; g.add(trig);
       /* 프레임 뒤 블록 · 비버테일(손등 받이) */
       g.add(mesh(new THREE.BoxGeometry(0.047, 0.032, 0.072), silver, 0, -0.006, 0.030));
       const tail = mesh(new THREE.BoxGeometry(0.030, 0.024, 0.034), silverMd, 0, -0.012, 0.062);
@@ -918,8 +920,8 @@
       slide.add(mesh(new THREE.BoxGeometry(0.056, 0.034, 0.042), silverMd, 0, 0.006, 0.046));
       slide.add(mesh(new THREE.BoxGeometry(0.057, 0.006, 0.042), silverHi, 0, 0.0235, 0.046));
       /* 배출구 (오른쪽) */
-      slide.add(mesh(new THREE.BoxGeometry(0.003, 0.020, 0.048), bore, 0.0275, 0.020, -0.004));
-      slide.add(mesh(new THREE.BoxGeometry(0.0035, 0.003, 0.052), silverHi, 0.0278, 0.0315, -0.004));
+      slide.add(mesh(new THREE.BoxGeometry(0.003, 0.012, 0.046), U.flat(0x2b2f33), 0.0275, 0.022, -0.004));
+      slide.add(mesh(new THREE.BoxGeometry(0.0035, 0.003, 0.050), silverHi, 0.0278, 0.0315, -0.004));
       /* 사선 톱니 (양쪽 뒤) */
       for (const s of [-1, 1]) {
         for (let i = 0; i < 7; i++) {
@@ -928,8 +930,8 @@
         }
       }
       /* 뒤 가늠자 (검정 · 노치) */
-      slide.add(mesh(new THREE.BoxGeometry(0.032, 0.008, 0.014), black2, 0, 0.0435, 0.050));
-      for (const s of [-1, 1]) slide.add(mesh(new THREE.BoxGeometry(0.008, 0.011, 0.011), black, s * 0.0115, 0.049, 0.050));
+      slide.add(mesh(new THREE.BoxGeometry(0.030, 0.006, 0.013), black2, 0, 0.0425, 0.050));
+      for (const s of [-1, 1]) slide.add(mesh(new THREE.BoxGeometry(0.007, 0.009, 0.010), black, s * 0.0105, 0.0465, 0.050));
       /* 왼쪽 안전 레버 (사진의 뒤쪽 검은 레버) */
       slide.add(mesh(new THREE.BoxGeometry(0.006, 0.013, 0.026), black, -0.0285, 0.021, 0.030));
       const safPiv = mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.006, 10), black2, -0.0285, 0.021, 0.044);
@@ -976,10 +978,10 @@
       /* ============================================================
          그립 — 검은 합성수지 · 손가락 홈 · 독수리 메달리온
          ============================================================ */
-      const grip = mesh(new THREE.BoxGeometry(0.050, 0.120, 0.062), gripMat, 0, -0.086, 0.032);
+      const grip = mesh(new THREE.BoxGeometry(0.052, 0.122, 0.064), gripMat, 0, -0.086, 0.032);
       grip.rotation.x = -0.16; g.add(grip);
-      /* 등쪽 · 배쪽 금속 띠 */
-      const backStrap = mesh(new THREE.BoxGeometry(0.044, 0.120, 0.009), silver, 0, -0.088, 0.062);
+      /* 등쪽 금속 뼈대 (좁게 — 검은 그립이 양옆으로 보이게) · 배쪽 금속 띠 */
+      const backStrap = mesh(new THREE.BoxGeometry(0.030, 0.118, 0.008), silverDk, 0, -0.088, 0.062);
       backStrap.rotation.x = -0.16; g.add(backStrap);
       const frontStrap = mesh(new THREE.BoxGeometry(0.040, 0.112, 0.008), silverMd, 0, -0.086, 0.002);
       frontStrap.rotation.x = -0.16; g.add(frontStrap);
@@ -992,18 +994,18 @@
       for (const s of [-1, 1]) {
         const pan = mesh(new THREE.BoxGeometry(0.0016, 0.088, 0.046), gripHi, s * 0.0258, -0.084, 0.034);
         pan.rotation.x = -0.16; g.add(pan);
-        const med = mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.0022, 16), gripMat, s * 0.0268, -0.090, 0.038);
+        const med = mesh(new THREE.CylinderGeometry(0.0082, 0.0082, 0.0020, 16), gripMat, s * 0.0272, -0.092, 0.038);
         med.rotation.z = Math.PI / 2; g.add(med);
-        const medRing = mesh(new THREE.TorusGeometry(0.0115, 0.0016, 6, 18), gripHi, s * 0.0268, -0.090, 0.038);
+        const medRing = mesh(new THREE.TorusGeometry(0.0082, 0.0013, 6, 16), gripHi, s * 0.0272, -0.092, 0.038);
         medRing.rotation.y = Math.PI / 2; g.add(medRing);
       }
 
       /* ============================================================
          손 · 팔
          ============================================================ */
-      const scaleFix = 1 / DEAGLE_SCALE;
+      const scaleFix = 0.60 / DEAGLE_SCALE;   /* 팔·손은 이 총 크기에 맞춰 줄인다 */
       /* 오른손 — 그립을 쥔다 */
-      this.deagleRestR = { x: 0.020, y: -0.116, z: 0.056 };
+      this.deagleRestR = { x: 0.020, y: -0.102, z: 0.030 };
       const armR = this.makeRightArm();
       armR.scale.setScalar(scaleFix);
       armR.position.set(this.deagleRestR.x, this.deagleRestR.y, this.deagleRestR.z);
@@ -1012,7 +1014,7 @@
       this.deagleRightArm = armR;
       /* 왼손 — 오른손을 감싸는 지지 그립 */
       this.deagleArmRot = { rx: 0.62, ry: -0.80 };
-      this.deagleRestL = { x: -0.030, y: -0.104, z: 0.030 };
+      this.deagleRestL = { x: -0.014, y: -0.108, z: 0.014 };
       const armL = this.makeLeftArm();
       armL.scale.setScalar(scaleFix);
       armL.position.set(this.deagleRestL.x, this.deagleRestL.y, this.deagleRestL.z);
