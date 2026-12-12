@@ -866,11 +866,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #hudEditor .sc-wrap.sel{outline-style:solid;outline-color:#fff;outline-width:2px}
 /* 편집 중에는 배율 손잡이 대신 슬라이더 통째로 끌어서 옮긴다 */
 #hudEditor .sc-ztrack{pointer-events:none}
-.ed-scale{position:absolute;left:calc(14px + var(--safeL));right:calc(14px + var(--safeR));top:calc(60px + var(--safeT));
+.ed-scale{position:absolute;left:calc(14px + var(--safeL));right:calc(96px + var(--safeR));top:calc(60px + var(--safeT));
   display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(15,19,26,.92);
   border:1px solid rgba(255,255,255,.14);border-radius:6px;font-size:12px;color:var(--dim);z-index:2}
+/* 🫥 투명도 슬라이더 — 크기 슬라이더 바로 아래 (버튼을 고르지 않아도 항상 보인다) */
+.ed-alpha{position:absolute;left:calc(14px + var(--safeL));right:calc(96px + var(--safeR));top:calc(106px + var(--safeT));
+  display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(15,19,26,.92);
+  border:1px solid rgba(255,255,255,.14);border-radius:6px;font-size:12px;color:var(--dim);z-index:2}
+.ed-alpha.ed-dim{opacity:.92}
 .ed-scale.off{opacity:.42}
-.ed-scale-lab{font-family:var(--mono);font-size:11px;letter-spacing:.08em}
+.ed-scale-lab{font-family:var(--mono);font-size:11px;letter-spacing:.08em;white-space:nowrap;flex:0 0 auto}
 .ed-scale b{font-family:var(--mono);font-size:12px;color:var(--amber);min-width:44px;text-align:right}
 .ed-scale input[type=range]{flex:1;min-width:80px;accent-color:#f5b942;height:22px}
 #sbWrap{pointer-events:auto!important}
@@ -969,6 +974,19 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
   background-position:calc(100% - 16px) calc(50% - 2px),calc(100% - 11px) calc(50% - 2px);
   background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px}
 .devmail-sel option{background:#12161c;color:#e6edf4}
+/* 📤 우편 발송 — 크리스마스 코인 / 골드 코인 입력칸 (이름을 붙여 헷갈리지 않게) */
+.devmail-coin{display:flex;flex-direction:column;gap:4px;min-width:0}
+.devmail-coin>span{font-size:10.5px;font-weight:800;letter-spacing:.03em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.devmail-coin.xmas>span{color:#cbe7f7}
+.devmail-coin.gold>span{color:#ffd465}
+.mail-send .devmail-coin .acct-in{height:32px}
+/* 미리보기 — 받는 사람 우편함 카드에 그대로 나오는 보상 문구 */
+.devmail-preview{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:30px;padding:6px 9px;
+  border:1px dashed rgba(255,255,255,.16);border-radius:5px;background:rgba(0,0,0,.3);font-size:11px;color:var(--dim2)}
+.devmail-preview .mail-reward{font-size:10.5px}
+.devmail-preview-lab{font-size:10.5px;font-weight:700;letter-spacing:.02em;color:var(--dim2)}
+.mail-reward.xmas{color:#cbe7f7;border-color:rgba(157,195,218,.52);background:rgba(30,52,66,.5)}
+.mail-reward.xmas .coin-ico{width:13px;height:13px;vertical-align:-2px}
 /* 📬 우편 보상 배지 — 골드 */
 .mail-reward.gold{color:#ffd465;border-color:rgba(255,194,71,.45);background:rgba(34,26,8,.55)}
 .mail-reward.gold .coin-ico{width:12px;height:12px;vertical-align:-2px}

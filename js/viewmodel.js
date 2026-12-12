@@ -1641,11 +1641,13 @@
 
         /* ---- 오른손 · 노리쇠 ----
            ⓪ 열려 있지 않으면 장전 시작에 올려서 끝까지 당긴다 (탄이 남아 있었으면 탄피 한 발 배출)
-           ① 탄창을 바꾸는 동안에는 당긴 채로 둔다
-           ③ 마지막에 앞으로 밀고 아래로 내린다 */
+           ① 탄창을 빼기 전에 노리쇠를 먼저 끝까지 당겨 둔다 (당김 소리)
+           ② 탄창을 바꾸는 동안에는 당긴 채로 둔다
+           ③ 새 탄창이 물린 뒤에 앞으로 밀고 아래로 내린다 (미는 소리) */
         if (this.awpPullAtReload && !this.awpPullDone) {
-          if (p < 0.05) { rot = 1.45 * sm(p / 0.05); pull = 0; boltK = sm(Math.min(1, p / 0.035)); }
-          else { rot = 1.45; pull = 0.105 * sm((p - 0.05) / 0.07); boltK = 1; }
+          if (p < 0.04) { rot = 1.45 * sm(p / 0.04); pull = 0; boltK = sm(Math.min(1, p / 0.03)); }
+          else if (p < 0.12) { rot = 1.45; pull = 0.105 * sm((p - 0.04) / 0.08); boltK = 1; }
+          else { rot = 1.45; pull = 0.105; boltK = 1; }
           if (p >= 0.12) {
             this.awpPullDone = true;
             this.boltOpen = 1;
@@ -1671,35 +1673,35 @@
           }
         }
 
-        /* ---- 왼손 · 탄창 교체 ---- */
-        if (p < 0.12) {
+        /* ---- 왼손 · 탄창 교체 (노리쇠를 당겨 둔 뒤에 시작한다) ---- */
+        if (p < 0.18) {
           /* 왼손이 앞 손잡이 → 탄창 */
-          const k = sm(p / 0.12);
+          const k = sm(p / 0.18);
           lx = U.lerp(restL.x, -0.020, k); ly = U.lerp(restL.y, -0.090, k); lz = U.lerp(restL.z, -0.108, k);
           lry = U.lerp(-0.10, 0.10, k);
           magVis = true;
-        } else if (p < 0.26) {
+        } else if (p < 0.34) {
           /* ① 빈 탄창을 뽑아 내린다 */
-          const k = sm((p - 0.12) / 0.14);
+          const k = sm((p - 0.18) / 0.16);
           lx = -0.020; ly = -0.090 - 0.075 * k; lz = -0.108; lry = 0.10;
           magY = -0.26 * k;
-          magVis = p < 0.255;
-        } else if (p < 0.42) {
+          magVis = p < 0.335;
+        } else if (p < 0.48) {
           /* ② 새 탄창을 가지러 손이 아래로 */
-          const k = sm((p - 0.26) / 0.16);
+          const k = sm((p - 0.34) / 0.14);
           lx = U.lerp(-0.020, -0.080, k); ly = U.lerp(-0.165, -0.345, k); lz = -0.108;
           lry = 0.14; magVis = false;
-        } else if (p < 0.70) {
+        } else if (p < 0.72) {
           /* ③ 새 탄창을 올려 끼운다 — 매그웰에 맞춰 곧게 밀어 올려 끝까지 물린다 */
-          const k = sm((p - 0.42) / 0.22);
-          const bump = p > 0.62 ? Math.sin(((p - 0.62) / 0.08) * Math.PI) : 0;
+          const k = sm((p - 0.48) / 0.24);
+          const bump = p > 0.645 ? Math.sin(((p - 0.645) / 0.075) * Math.PI) : 0;
           lx = U.lerp(-0.080, -0.020, k); ly = U.lerp(-0.345, -0.090, k) - bump * 0.010; lz = -0.108;
           lry = U.lerp(0.14, 0.10, k);
-          magVis = p > 0.44;
+          magVis = p > 0.50;
           magY = magVis ? -0.26 * (1 - k) : 0;
         } else if (p < 0.86) {
           /* 왼손이 앞 손잡이로 돌아온다 (오른손은 노리쇠를 앞으로 민다) */
-          const kb = sm((p - 0.70) / 0.16);
+          const kb = sm((p - 0.72) / 0.14);
           lx = U.lerp(-0.020, restL.x, kb); ly = U.lerp(-0.090, restL.y, kb); lz = U.lerp(-0.108, restL.z, kb);
           lry = U.lerp(0.10, -0.10, kb);
           magVis = true; magY = 0;

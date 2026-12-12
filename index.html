@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=276">
+<link rel="stylesheet" href="css/style.css?v=277">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -197,7 +197,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.14</span>
+      <span class="ver" id="verTag">ALPHA v1.8.15</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -214,7 +214,7 @@
     <div class="lb-shade"></div>
 
     <div class="lb-top">
-      <span class="coin-chip" id="coinChip">0</span>
+      <span class="coin-chip" id="coinChip" title="크리스마스 코인">0</span>
       <span class="coin-chip gold" id="goldChip" title="일반 골드 코인">0</span>
       <div class="lb-top-btns">
         <button class="lb-tb inv" id="btnInv" type="button">🎒 인벤토리</button>
@@ -408,6 +408,18 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.15</div>
+          <ul>
+            <li>🏭 <b>큰 건물 네 채(A · Bb · C · D) 안을 창고로</b> 꾸몄습니다 — 1층 바닥을 <b>콘크리트 슬래브</b>로 깔아 <b>눈이 더 이상 스며들지 않고</b>, <b>철제 랙 · 목재 상자 · 파렛트 · 보관 드럼</b>이 실내 엄폐물로 들어갔습니다 (문 앞과 지나다니는 길은 비워 둠)</li>
+            <li>🛣 <b>대로 양옆 보도를 되살렸습니다</b> — 중앙 대로는 <b>폭 13m 아스팔트 한 줄</b>로 끍김 없이 이어지고, 그 양옆 <b>4.5m 보도</b>가 <b>건물 앞까지</b> 이어집니다. 가로 보도는 대로를 가로지르지 않고 보도 바깥(±11m)에서만 뻗습니다</li>
+            <li>🫥 <b>버튼 위치 편집에 투명도 슬라이더</b>를 넣었습니다 — <b>20%~100%</b> 로 조작 버튼 전체(발사 · 조준 · 앉기 … + <b>AWP 조준 스틱</b>)를 흐리게 할 수 있고, <b>저장 · 초기화</b>도 그대로 동작합니다</li>
+            <li>📬 <b>우편함의 크리스마스 코인</b>이 그냥 '코인'이 아니라 <b>눈 결정 코인 아이콘 + '크리스마스 코인'</b>으로, 골드는 <b>'골드 코인'</b>으로 정확히 표시됩니다 — 우편 발송 화면에도 <b>코인 종류별 입력칸</b>과 <b>받는 사람에게 보일 모습 미리보기</b>를 넣었습니다</li>
+            <li>🎯 <b>AWP 노리쇠 소리</b> — 노리쇠를 <b>앞으로 밀 때도 소리</b>가 나고, 장전은 <b>노리쇠 당기기 → 탄창 빼기 → 탄창 끼우기 → 노리쇠 밀기</b> 순서로 바뀌었습니다</li>
+            <li>🩸 <b>적을 맞힌 소리</b>를 실제 고기 타격 샘플로 바꿨습니다 — 봇·멀티 상대 모두</li>
+            <li>💀 <b>사망 비명</b> — 적이 쓰러질 때는 <b>적 자리에서 거리에 따라 작아지는 비명</b>이, 내가 죽을 때는 <b>내 귀에 바로</b> 비명이 납니다 (멀티에서 다른 플레이어가 쓰러질 때도)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.14</div>
           <ul>
@@ -1017,8 +1029,14 @@
         <input type="text" id="devMailTo" class="acct-in" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="받는 사람 아이디 (비우면 전체)">
         <input type="text" id="devMailTitle" class="acct-in" maxlength="40" placeholder="제목">
         <textarea id="devMailBody" class="acct-in devmail-body" maxlength="300" placeholder="내용"></textarea>
-        <input type="number" id="devMailCoins" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="크리스마스 코인 (골드 아님 · 0 또는 비우면 없음)">
-        <input type="number" id="devMailGold" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="골드 코인 (0 또는 비우면 없음)">
+        <label class="devmail-coin xmas">
+          <span>🎄 크리스마스 코인</span>
+          <input type="number" id="devMailCoins" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="0">
+        </label>
+        <label class="devmail-coin gold">
+          <span>🪙 골드 코인</span>
+          <input type="number" id="devMailGold" class="acct-in" min="0" max="100000" step="1" inputmode="numeric" placeholder="0">
+        </label>
         <select id="devMailSkin" class="acct-in devmail-sel" aria-label="무기·스킨 보상">
           <option value="">🎁 없음 (코인만)</option>
           <option value="awp">🎯 AWP</option>
@@ -1031,10 +1049,11 @@
           <option value="m4-digital">🎨 M4A1 디지털 카모</option>
         </select>
         <button class="go" id="devMailSend" type="button">보내기</button>
+        <div class="devmail-preview" id="devMailPreview"></div>
         <p class="acct-msg" id="devMailMsg">보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와요.</p>
       </div>
       <div class="attend-foot" id="mailFoot">
-        <span class="attend-note" id="mailNote">받기 버튼을 누르면 코인·골드·무기·스킨이 바로 들어와요.</span>
+        <span class="attend-note" id="mailNote">받기 버튼을 누르면 크리스마스 코인·골드 코인·무기·스킨이 바로 들어와요.</span>
         <button class="go alt" id="mailRefresh" type="button">🔄 새로고침</button>
       </div>
     </div>
@@ -1056,6 +1075,14 @@
       <input type="range" id="edScaleRange" min="60" max="180" step="5" value="100">
       <button class="ed-act" id="edScaleUp" type="button">+</button>
       <b id="edScaleVal">100%</b>
+    </div>
+    <!-- 🫥 투명도 — 버튼 전체(모든 조작 버튼 · AWP 조준 스틱)에 바로 적용된다 -->
+    <div class="ed-alpha" id="edAlphaBox">
+      <span class="ed-scale-lab">투명도</span>
+      <button class="ed-act" id="edAlphaDown" type="button">−</button>
+      <input type="range" id="edAlphaRange" min="20" max="100" step="5" value="100">
+      <button class="ed-act" id="edAlphaUp" type="button">+</button>
+      <b id="edAlphaVal">100%</b>
     </div>
     <div class="ed-stage" id="edStage">
       <div class="tbtn fire ed-btn" data-id="btnFire"><span>발사</span></div>
@@ -1289,14 +1316,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=276"></script>
-<script src="js/map_anyang.js?v=276"></script>
-<script src="js/world.js?v=276"></script>
-<script src="js/soldier.js?v=276"></script>
-<script src="js/viewmodel.js?v=276"></script>
-<script src="js/net.js?v=276"></script>
-<script src="js/db.js?v=276"></script>
-<script src="js/game.js?v=276"></script>
+<script src="js/util.js?v=277"></script>
+<script src="js/map_anyang.js?v=277"></script>
+<script src="js/world.js?v=277"></script>
+<script src="js/soldier.js?v=277"></script>
+<script src="js/viewmodel.js?v=277"></script>
+<script src="js/net.js?v=277"></script>
+<script src="js/db.js?v=277"></script>
+<script src="js/game.js?v=277"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

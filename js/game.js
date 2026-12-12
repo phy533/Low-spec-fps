@@ -111,6 +111,15 @@
   const mailSkin = (id) => MAIL_SKINS.find((s) => s.id === String(id || '')) || null;
   const mailSkinName = (id) => { const s = mailSkin(id); return s ? s.name : String(id || ''); };
   const mailSkinIcon = (id) => { const s = mailSkin(id); return (s && s.icon) || '🎁'; };
+  /* 📬 우편 보상 칩 — 우편함 카드와 [📤 우편 발송] 미리보기가 **같은 문구**를 쓴다
+     (크리스마스 코인 ← coins / 골드 코인 ← gold_coins · 무기·스킨) */
+  const mailRewardChips = (coins, gold, skin) => {
+    const out = [];
+    if (Number(coins) > 0) out.push('<span class="mail-reward xmas">' + coinHTML(Number(coins)) + ' 크리스마스 코인</span>');
+    if (Number(gold) > 0) out.push('<span class="mail-reward gold">' + goldHTML(Number(gold)) + ' 골드 코인</span>');
+    if (skin) out.push('<span class="mail-reward skin">' + mailSkinIcon(skin) + ' ' + escapeHtml(mailSkinName(skin)) + '</span>');
+    return out;
+  };
 
   /* 🎄 14일 크리스마스 출석 보상 */
   const ATTEND = [
@@ -250,7 +259,7 @@
       this.awpScopeOn = false;
 
       this.settings = {
-        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', charSkin: 'default', btnPos: {}, map: 'arena',
+        sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', charSkin: 'default', btnPos: {}, btnAlpha: 1, map: 'arena',
         aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid', awpZoom: 2.0, minimap: true,
         awpSkin: 'default'
       };
@@ -2306,10 +2315,8 @@
       for (const m of mails) {
         const el = document.createElement('div');
         el.className = 'mail-card' + (m.claimed ? ' claimed' : ' unread');
-        const rewards = [];
-        if (Number(m.coins) > 0) rewards.push('<span class="mail-reward">🪙 +' + Number(m.coins) + ' 코인</span>');
-        if (Number(m.gold_coins) > 0) rewards.push('<span class="mail-reward gold">' + goldHTML(Number(m.gold_coins)) + ' 골드</span>');
-        if (m.skin) rewards.push('<span class="mail-reward skin">' + mailSkinIcon(m.skin) + ' ' + escapeHtml(mailSkinName(m.skin)) + '</span>');
+        /* 🪙 크리스마스 코인 · 골드 코인을 아이콘·이름까지 다르게 보여 준다 */
+        const rewards = mailRewardChips(m.coins, m.gold_coins, m.skin);
         const hasR = rewards.length > 0;
         el.innerHTML =
           '<div class="mail-head"><b>' + escapeHtml(m.title || '우편') + '</b>' +
@@ -2341,8 +2348,9 @@
         }
         if (res.profile) this.applyCloudProfile(res.profile, true);
         const bits = [];
-        if (Number(res.coins_added) > 0) bits.push('🪙 +' + Number(res.coins_added) + ' 코인');
-        if (Number(res.gold_added) > 0) bits.push('🪙 +' + Number(res.gold_added) + ' 골드');
+        /* 토스트는 글자만 보여 준다 — 여기에는 아이콘 SVG 대신 글자로 적는다 */
+        if (Number(res.coins_added) > 0) bits.push('🎄 크리스마스 코인 +' + Number(res.coins_added));
+        if (Number(res.gold_added) > 0) bits.push('🪙 골드 코인 +' + Number(res.gold_added));
         if (res.skin_added) bits.push(mailSkinIcon(res.skin_added) + ' ' + mailSkinName(res.skin_added));
         this.toast('📬 "' + (res.title || '우편') + '" 받았어요!' + (bits.length ? ' ' + bits.join(' · ') : ''), 3200);
         this.audio.kill();
@@ -2422,6 +2430,7 @@
         msg.textContent = '받는 사람을 비우면 전체에게 갑니다. 보낸 우편은 상대가 로비 [📬 우편함]에서 [받기]를 눌러야 들어와요.';
       }
       this.fillDevMailSkinOptions();
+      this.syncDevMailPreview();
       /* 별도의 화면 대신 우편함 안 [📤 우편 발송] 탭으로 보여 준다 */
       this._mailTab = 'send';
       this.renderMail();
@@ -2440,8 +2449,20 @@
         '<option value="' + s.id + '">' + (s.icon ? s.icon + ' ' : '') + s.name + '</option>').join('');
       if (cur) sel.value = cur;
     }
-    sendDevMail() {
-      if (!this.devUnlocked || this._devMailBusy) return;
+    /* 📤 우편 발송 미리보기 — 받는 사람 우편함 카드와 **똑같은** 보상 칩을 보여 준다
+       (크리스마스 코인과 골드 코인이 어떻게 표시되는지 보내기 전에 확인) */
+    syncDevMailPreview() {
+      const box = $('devMailPreview');
+      if (!box) return;
+      const coins = Math.max(0, Math.floor(Number(($('devMailCoins') && $('devMailCoins').value) || 0)));
+      const gold = Math.max(0, Math.floor(Number(($('devMailGold') && $('devMailGold').value) || 0)));
+      const sk = $('devMailSkin');
+      const chips = mailRewardChips(coins, gold, sk ? String(sk.value || '') : '');
+      box.innerHTML = chips.length
+        ? '<span class="devmail-preview-lab">받는 사람에게 이렇게 보여요</span>' + chips.join('')
+        : '<span class="devmail-preview-lab">보상을 넣으면 받는 사람 우편함에 이렇게 보여요</span>';
+    }
+    sendDevMail() {      if (!this.devUnlocked || this._devMailBusy) return;
       const to = String(($('devMailTo') && $('devMailTo').value) || '').trim();
       const title = String(($('devMailTitle') && $('devMailTitle').value) || '').trim();
       const body = String(($('devMailBody') && $('devMailBody').value) || '').trim();
@@ -2454,7 +2475,7 @@
       const setMsg = (t, cls) => { if (msg) { msg.textContent = t; msg.className = 'acct-msg' + (cls ? ' ' + cls : ''); } };
       if (!pin) { setMsg('비번이 필요해요 — [📤 우편 발송] 탭을 다시 누르면 비번을 물어봐요', 'err'); return; }
       if (!title) { setMsg('제목을 입력해 주세요', 'err'); return; }
-      if (!coins && !gold && !skin) { setMsg('보상을 하나는 넣어 주세요 (코인·골드·무기/스킨)', 'err'); return; }
+      if (!coins && !gold && !skin) { setMsg('보상을 하나는 넣어 주세요 — 🎄 크리스마스 코인 · 🪙 골드 코인 · 무기/스킨', 'err'); return; }
       this._devMailBusy = true;
       if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
       setMsg('보내는 중…');
@@ -2476,6 +2497,7 @@
         if ($('devMailCoins')) $('devMailCoins').value = '';
         if ($('devMailGold')) $('devMailGold').value = '';
         if (skinSel) skinSel.value = '';
+        this.syncDevMailPreview();
         this.refreshMail(true);
       }).catch(() => {
         this._devMailBusy = false;
@@ -2540,6 +2562,11 @@
       go('btnDevMail', () => this.openDevMail());
       go('devMailX', () => this.setMailTab('pending'));
       go('devMailSend', () => this.sendDevMail());
+      ['devMailCoins', 'devMailGold'].forEach((id) => {
+        const el = $(id);
+        if (el) el.addEventListener('input', () => this.syncDevMailPreview());
+      });
+      if ($('devMailSkin')) $('devMailSkin').addEventListener('change', () => this.syncDevMailPreview());
       go('devMailPinOk', () => this.submitDevMailPin());
       go('devMailPinCancel', () => this.cancelDevMailPin());
       go('devMailPinX', () => this.cancelDevMailPin());
@@ -2903,11 +2930,21 @@
       go('btnEditHud', () => this.openHudEditor());
       go('edReset', () => {
         this._edDraft = {};
+        this._edAlphaTmp = 1;
         document.querySelectorAll('#edStage .ed-btn').forEach((el) => { el.style.transform = ''; });
         this.updateEdScaleUI();
+        this.syncEdAlphaUI();
+        this.applyBtnAlpha(1);
       });
       go('edScaleDown', () => this.setEdScale(-0.1));
       go('edScaleUp', () => this.setEdScale(0.1));
+      /* 🫥 투명도 슬라이더 — 편집기 미리보기와 실제 게임 버튼에 바로 적용 */
+      const edAlpha = $('edAlphaRange');
+      if (edAlpha) {
+        edAlpha.addEventListener('input', () => this.setEdAlpha(Number(edAlpha.value) / 100));
+      }
+      go('edAlphaDown', () => this.setEdAlpha(this.edAlphaTmp() - 0.05));
+      go('edAlphaUp', () => this.setEdAlpha(this.edAlphaTmp() + 0.05));
       const edRange = $('edScaleRange');
       if (edRange) {
         edRange.addEventListener('input', () => {
@@ -2923,14 +2960,17 @@
       go('edCancel', () => {
         $('hudEditor').classList.remove('on');
         $('settings').classList.add('on');
+        this.applyBtnAlpha();            /* 저장된 값으로 되돌린다 */
       });
       go('edSave', () => {
         this.settings.btnPos = Object.assign({}, this._edDraft || {});
+        this.settings.btnAlpha = this.edAlphaTmp();
         this.saveSettings();
         this.applyBtnPos();
+        this.applyBtnAlpha();
         $('hudEditor').classList.remove('on');
         $('settings').classList.add('on');
-        this.toast('버튼 위치가 저장되었습니다.');
+        this.toast('버튼 위치·투명도가 저장되었습니다.');
       });
       document.querySelectorAll('#edStage .ed-btn').forEach((el) => {
         let drag = null;
@@ -2954,6 +2994,7 @@
         el.addEventListener('pointercancel', endDrag);
       });
       this.applyBtnPos();
+      this.applyBtnAlpha();
       go('btnExportAcct', () => {
         const code = this.encodeAccountCode();
         $('acctCodeOut').value = code;
@@ -3158,6 +3199,41 @@
       }
     }
     edApply(el, p) { if (el) el.style.transform = this.btnTransform(p || {}, el.dataset ? el.dataset.id : null); }
+    /* ============================================================
+       🫥 조작 버튼 투명도 — 버튼 위치 편집기의 슬라이더 (20% ~ 100%)
+       · settings.btnAlpha 에 저장(localStorage)되고, 게임 안 조작 버튼과
+         AWP 조준 조이스틱에 그대로 적용된다
+       ============================================================ */
+    btnAlpha() {
+      const a = Number(this.settings && this.settings.btnAlpha);
+      return (a >= 0.2 && a <= 1) ? a : 1;
+    }
+    edAlphaTmp() {
+      const a = Number(this._edAlphaTmp);
+      return (a >= 0.2 && a <= 1) ? a : this.btnAlpha();
+    }
+    applyBtnAlpha(val) {
+      const a = clamp(val === undefined ? this.btnAlpha() : Number(val), 0.2, 1);
+      const v = a.toFixed(2);
+      ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnSlide', 'btnSprint', 'btnLeanL', 'btnLeanR', 'awpAimPad'].forEach((id) => {
+        const el = $(id);
+        if (el) el.style.opacity = v;
+      });
+      /* 편집기 안의 미리보기 버튼도 같은 값으로 */
+      document.querySelectorAll('#edStage .ed-btn').forEach((el) => { el.style.opacity = v; });
+    }
+    syncEdAlphaUI() {
+      const a = this.edAlphaTmp();
+      if ($('edAlphaRange')) $('edAlphaRange').value = Math.round(a * 100);
+      if ($('edAlphaVal')) $('edAlphaVal').textContent = Math.round(a * 100) + '%';
+      if ($('edAlphaBox')) $('edAlphaBox').classList.toggle('ed-dim', a >= 1);
+    }
+    setEdAlpha(v) {
+      this._edAlphaTmp = clamp(Number(v) || 1, 0.2, 1);
+      this.syncEdAlphaUI();
+      this.applyBtnAlpha(this._edAlphaTmp);   /* 미리보기 즉시 반영 */
+      this.audio.ui();
+    }
     edSelect(el) {
       this._edSel = el.dataset.id;
       document.querySelectorAll('#edStage .ed-btn').forEach((b) => b.classList.toggle('sel', b.dataset.id === this._edSel));
@@ -3183,12 +3259,15 @@
     openHudEditor() {
       this._edDraft = JSON.parse(JSON.stringify(this.settings.btnPos || {}));
       this._edSel = null;
+      this._edAlphaTmp = this.btnAlpha();
       document.querySelectorAll('#edStage .ed-btn').forEach((el) => {
         const p = this._edDraft[el.dataset.id];
         el.classList.remove('sel');
         el.style.transform = p ? this.btnTransform(p, el.dataset.id) : '';
       });
       this.updateEdScaleUI();
+      this.syncEdAlphaUI();
+      this.applyBtnAlpha(this._edAlphaTmp);
       $('settings').classList.remove('on');
       $('hudEditor').classList.add('on');
     }
@@ -6263,6 +6342,8 @@
         e.frozenT = 0; e.slowT = 0;
         if (e.frost) e.frost.visible = false;
         e.s.die();
+        /* 💀 적이 죽는 비명 — 적 자리에서, 거리에 따라 작게 */
+        this.deathScreamAt(e.pos);
         const killerId = byId || this.myId;
         this.score += 100 + (this.wave * 10);
         /* 코인은 아직 표시만 한다 — 처치·보스 처치 코인 지급 비활성 */
@@ -6374,6 +6455,8 @@
         if (k) k.kills++;
       }
       this.net.broadcast({ t: 'dead', i: victimId });
+      /* 💀 멀티에서 다른 플레이어가 죽을 때 — 그 자리에서 들리는 비명 */
+      if (victimId !== 'H' && victimId !== this.myId && v.pos) this.deathScreamAt(v.pos);
       const kn = killerId === 'H' ? this.P.name : (this.players.get(killerId) || {}).name || '?';
       const vn = victimId === 'H' ? this.P.name : (v.name || '?');
       this.net.broadcast({ t: 'feed', x: kn + ' ⟶ ' + vn, k: 'kill' });
@@ -6556,6 +6639,7 @@
       this.input.ads = false;
       $('btnAds').classList.remove('on');
       this.audio.hurt();
+      this.audio.deathScream(0.62);          /* 💀 내가 죽을 때의 비명 */
       clearTimeout(this._hurtT);
       $('hurt').style.opacity = 0.92;
       $('gl').classList.add('dead-blur');
@@ -8700,6 +8784,16 @@
           this.effects.splice(i, 1);
         }
       }
+    }
+
+    /* 💀 사망 비명 음량 — 내 위치에서 먼 곳은 작게 (0.12 ~ 0.62) */
+    deathScreamAt(pos) {
+      let v = 0.55;
+      if (pos && this.P && this.P.pos) {
+        const d = Math.hypot(pos.x - this.P.pos.x, pos.z - this.P.pos.z);
+        v = Math.max(0.12, Math.min(0.62, 0.62 - d * 0.011));
+      }
+      this.audio.deathScream(v);
     }
 
     hitFeedback(head) {

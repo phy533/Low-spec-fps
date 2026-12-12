@@ -41,6 +41,7 @@
       this.spawns = [];
       this.barrels = [];                     // 🛢️ 폭발하는 파란 드럼통
       this.groundQuads = [];                 // 바닥면(도로·보도·광장·선로) — 탄피·탄장이 이 위에 앉는다
+      this.noSnowRects = [];                 // 건물 안 — 눈더미를 쌓지 않는 영역
       this.stairNav = [];                    // 적 AI가 옥상까지 올라갈 계단 정보 (밑변 → 꼭대기)
       this.batches = [];                     // 재질별로 합친 정적 메쉬 (드로우콜 절감)
       this.roofY = 6.6;
@@ -565,6 +566,15 @@
         const S = this.shopRect;
         if (x > S.x0 - 0.2 && x < S.x1 + 0.2 && z > S.z0 - 0.2 && z < S.z1 + 0.2) return null;
       }
+      /* 🏭 건물(창고) 네 채 안쪽 바닥에는 눈이 쌓이지 않는다 —
+         눈더미의 반지름까지 따져서, 벽 밖에서 벽 안으로 삐져나올 눈더미도 넣지 않는다 */
+      if (this.noSnowRects) {
+        const rr = Math.max(0.35, (r || 0.5) * 0.85);
+        for (let i = 0; i < this.noSnowRects.length; i++) {
+          const S = this.noSnowRects[i];
+          if (x + rr > S.x0 - 0.1 && x - rr < S.x1 + 0.1 && z + rr > S.z0 - 0.1 && z - rr < S.z1 + 0.1) return null;
+        }
+      }
       const hh = h || r * 0.4;
       /* 지오메트리 하나를 같이 쓴다 (수십 개를 깔아도 렉 없게) */
       if (!this._driftGeo) {
@@ -791,20 +801,32 @@
       const B = this.bounds;
 
       /* ---- 도로 ----
-         🛣 대로는 양옆 보도까지 포함해 폭 22m 하나의 아스팔트 — 턱·경계선 없이 이어진다 */
+         🛣 중앙 대로는 폭 13m 하나의 아스팔트 — 보도가 이 위를 가로지르지 않는다.
+         양옆 보도(4.5m)는 도로와 나란히 건물 앞까지 이어진다. */
       const roadMat = (() => {
-        const t = U.tex.snowRoad().clone(); t.needsUpdate = true; t.repeat.set(8.5, 40);
+        const t = U.tex.snowRoad().clone(); t.needsUpdate = true; t.repeat.set(5, 40);
         return new THREE.MeshLambertMaterial({ map: t });
       })();
-      const road = new THREE.Mesh(new THREE.PlaneGeometry(22, 120), roadMat);
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 120), roadMat);
       road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 1); S.add(road); this.rayMeshes.push(road);
       const cross = new THREE.Mesh(new THREE.PlaneGeometry(106, 11), roadMat);
       cross.rotation.x = -Math.PI / 2; cross.position.set(0, 0.024, 32); S.add(cross); this.rayMeshes.push(cross);
       const cross2 = new THREE.Mesh(new THREE.PlaneGeometry(106, 9), roadMat);
       cross2.rotation.x = -Math.PI / 2; cross2.position.set(0, 0.024, -34); S.add(cross2); this.rayMeshes.push(cross2);
 
-      /* 보도 — 대로변(대로 폭 22m 안쪽)은 도로에 합쳐 버리고, 가로수길 보도만 남긴다.
-         대로를 가로지르던 보도도 좌우 두 토막으로 나눠 도로 위에 턱이 생기지 않게 한다. */
+      /* ---- 보도 (높이 0.14m) ----
+         · 세로 보도 : 대로 양옆 x ±6.5~±11 (폭 4.5m) — 건물 앞까지 이어진다.
+           가로 차도(교차로 z 26.5~37.5 · -38.5~-29.5) 자리만 끊어 차도를 막지 않는다.
+         · 가로 보도 : 세로 보도 바깥(±11)에서 시작해 바깥으로만 뻗는다 —
+           중앙 대로(x -6.5~6.5)를 절대 가로지르지 않아 아스팔트가 한 줄로 이어진다. */
+      const walkSegs = [[-59, -38.5], [-29.5, 26.5], [37.5, 61]];
+      [-8.75, 8.75].forEach((wx) => {
+        walkSegs.forEach((seg) => {
+          const len = seg[1] - seg[0];
+          const mat = this.texMat('concrete', 1.4, Math.round(len / 3.2 * 10) / 10);
+          this.box(4.5, 0.28, len, wx, 0, (seg[0] + seg[1]) / 2, mat, { kind: 'walk' });
+        });
+      });
       const swMat2 = this.texMat('concrete', 30, 3);
       [[24.6, 3.6], [39.4, 3.4], [-27.2, 3.2], [-40.6, 3.2]].forEach(p => {
         this.box(42, 0.28, p[1], -32, 0, p[0], swMat2, { kind: 'walk' });
@@ -861,7 +883,7 @@
 
       // 상자 · 드럼통
       this.crate(-6.9, 6.2, 1.1); this.crate(-7.4, 7.6, 0.9); this.crate(-12.2, -28.0, 1.0);
-      this.crate(7.2, 4.0, 1.0); this.crate(7.0, 5.3, 0.85); this.crate(-20.0, 14.6, 1.0);
+      this.crate(7.2, 4.0, 1.0); this.crate(7.0, 5.3, 0.85); this.crate(-13.6, 14.6, 1.0);
       this.crate(22.0, -4.0, 1.15); this.crate(-8.0, 20.0, 1.0); this.crate(-8.12, 20.06, 0.78, 1.0, 0.32);
       this.crate(11.6, 25.0, 1.0); this.crate(40.0, 6.0, 1.1); this.crate(41.2, 7.4, 0.9);
       this.crate(-40.0, 20.0, 1.0); this.crate(-41.4, 21.2, 0.85); this.crate(2.0, -46.0, 1.05);
@@ -901,7 +923,8 @@
       this.tree(-12.2, 22.6, 1.0); this.tree(11.4, -6.0, 0.9); this.tree(-12.4, 38.6, 1.1);
       this.tree(12.2, 36.0, 0.95); this.tree(-12.0, -36.0, 0.9);
       this.planter(6.0, -22.0, Math.PI / 2); this.planter(-6.0, -28.0, Math.PI / 2);
-      this.planter(18.0, 6.0, 0); this.planter(-18.0, 12.0, 0);
+      /* 화단은 건물 앞 눈밭(보도 ↔ 건물 사이)에 — 창고 안으로 들어가지 않게 */
+      this.planter(13.2, 6.0, 0); this.planter(-13.2, 12.0, 0);
       this.stall(30.0, 26.0, 0.2); this.stall(-20.0, -32.0, -0.3);
       this.bench(-8.0, 30.0, 0); this.bench(8.0, 30.0, Math.PI);
 
@@ -1510,6 +1533,10 @@
 
       this.slab(x0, x1, z0, z1, fh, 0.26, null);
 
+      /* 🏭 1층 — 눈이 들어오지 않는 콘크리트 바닥 + 창고 집기(랙·상자·파렛트·드럼) */
+      this.warehouseFloor(b);
+      this.warehouseInterior(b, o);
+
       this.box(x1 - x0, 0.3, z1 - z0, (x0 + x1) / 2, H, (z0 + z1) / 2,
         this.texMat('concreteDark', 4, 4), { kind: 'roof' });
       /* 옥상 눈 — 평평한 판 대신 가장자리가 둥근 눈더미 */
@@ -1582,6 +1609,169 @@
         this.railingStair(sx, sz + railOff, 0, sx + steps * run, sz + railOff, roofTop);
         this.box(3.9, 0.3, 2.5, x1 - 2.7, H + 0.012, z0 - 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       }
+    }
+
+    /* ============================================================
+       🏭 창고 내부 (건물 A · Bb · C · D 의 1층)
+       · 콘크리트 바닥 슬래브를 지면보다 12cm 높게 깔아 눈 텍스처가 비치지 않는다
+       · 철제 랙 · 목재 상자 · 파렛트 · 보관 드럼을 엄폐물로 배치
+       · 문 앞과 지나다니는 길(폭 1.6m 이상)은 비워 두어 사람·봇이 끼이지 않는다
+       · 조각은 모두 box()/공유 재질 → mergeStaticMeshes 가 재질별로 한 번에 굽는다
+       ============================================================ */
+    warehouseFloor(b) {
+      const { x0, x1, z0, z1 } = b;
+      const w = x1 - x0, d = z1 - z0;
+      const mat = this.texMat('concrete', Math.round(w / 3.4 * 10) / 10, Math.round(d / 3.4 * 10) / 10);
+      this.box(w + 0.3, 0.16, d + 0.3, (x0 + x1) / 2, 0.04, (z0 + z1) / 2, mat, { kind: 'floor' });
+      /* 천장 마감판 — 위층슬래브 아래면이 세까맣게 보이지 않게 살짝 빛을 더한 판 */
+      const ceil = this.texMatTint('concreteDark', Math.round(w / 3.2), Math.round(d / 3.2), 0x343b43);
+      this.box(w - 0.2, 0.06, d - 0.2, (x0 + x1) / 2, 3.04, (z0 + z1) / 2, ceil, { collide: false });
+      if (!this.noSnowRects) this.noSnowRects = [];
+      this.noSnowRects.push({ x0: x0, x1: x1, z0: z0, z1: z1 });
+    }
+
+    whRack(cx, cz, len, along, y) {
+      const Y = y === undefined ? 0.12 : y;
+      const dep = 0.95, h = 2.35;
+      const mat = this.texMat('metal', 1.2, 1.4);
+      const w = along === 'z' ? dep : len;
+      const d = along === 'z' ? len : dep;
+      /* 기둥 4개 */
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          this.box(0.09, h, 0.09, cx + sx * (w / 2 - 0.07), Y + h / 2, cz + sz * (d / 2 - 0.07), mat, { collide: false });
+        }
+      }
+      /* 선반 3단 + 맨 윗판 */
+      for (const sy of [0.2, 0.95, 1.7]) {
+        this.box(w - 0.04, 0.05, d - 0.04, cx, Y + sy, cz, mat, { collide: false });
+      }
+      this.box(w, 0.07, d, cx, Y + h - 0.035, cz, mat, { collide: false });
+      /* 양쪽 마구리 판 */
+      const ex = along === 'z' ? 0 : (w / 2 - 0.06);
+      const ez = along === 'z' ? (d / 2 - 0.06) : 0;
+      for (const s of [-1, 1]) {
+        this.box(along === 'z' ? w - 0.02 : 0.07, h - 0.1, along === 'z' ? 0.07 : d - 0.02,
+          cx + s * ex, Y + h / 2, cz + s * ez, mat, { collide: false });
+      }
+      this.collideBox(cx, Y + h / 2, cz, w, h, d, 'shelf');
+    }
+
+    /* 눈이 앉지 않는 목재 상자 (실내용 · crate() 는 지붕에 눈을 얹는다) */
+    whCrate(x, y, z, s, ry) {
+      s = s || 0.9;
+      const Y = y === undefined ? 0.12 : y;
+      this.box(s, s, s, x, Y + s / 2, z, this.texMat('wood', 1, 1), { ry: ry || 0 });
+      this.box(s + 0.03, 0.05, s + 0.03, x, Y + s + 0.005, z, U.flat(0x6b4a26), { ry: ry || 0, collide: false });
+    }
+
+    /* 나무 파렛트 — 낮은 발판 (0.18m, 밟고 올라갈 수 있다) */
+    whPallet(cx, cz, along, y) {
+      const Y = y === undefined ? 0.12 : y;
+      const wood = this.texMat('wood', 1, 1);
+      const w = along === 'z' ? 1.0 : 1.3;
+      const d = along === 'z' ? 1.3 : 1.0;
+      for (let i = -1; i <= 1; i++) {
+        this.box(along === 'z' ? w : 0.14, 0.1, along === 'z' ? 0.14 : d,
+          cx + (along === 'z' ? 0 : i * (w / 2 - 0.09)), Y + 0.05, cz + (along === 'z' ? i * (d / 2 - 0.09) : 0), wood, { collide: false });
+      }
+      for (let i = -2; i <= 2; i++) {
+        this.box(along === 'z' ? w : 0.18, 0.05, along === 'z' ? 0.18 : d,
+          cx + (along === 'z' ? 0 : i * (w / 5.4)), Y + 0.13, cz + (along === 'z' ? i * (d / 5.4) : 0), wood, { collide: false });
+      }
+      this.collideBox(cx, Y + 0.09, cz, w, 0.18, d, 'pallet');
+    }
+
+    /* 보관용 스틸 드럼 — 터지지 않는 창고 비품 (폭발 드럼통 barrel() 과 다르다) */
+    whDrum(x, z, color, y, h) {
+      const Y = y === undefined ? 0.12 : y;
+      const H = h || 0.92;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.30, H, 12), U.flat(color || 0x5f7a52));
+      body.position.set(x, Y + H / 2, z);
+      this.scene.add(body); this.rayMeshes.push(body);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.07, 12), U.flat(0x2d333a));
+      band.position.set(x, Y + H * 0.62, z);
+      this.scene.add(band); this.rayMeshes.push(band);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 12), U.flat(0x3c4247));
+      lid.position.set(x, Y + H + 0.02, z);
+      this.scene.add(lid); this.rayMeshes.push(lid);
+      this.collideBox(x, Y + H / 2, z, 0.62, H, 0.62, 'drum');
+    }
+
+    /* 골판지 상자 */
+    whBox(x, y, z, w, h, d, ry) {
+      const Y = y === undefined ? 0.12 : y;
+      this.box(w, h, d, x, Y + h / 2, z, U.flat(0x9b7d54), { ry: ry || 0 });
+      this.box(w + 0.012, 0.022, d * 0.24, x, Y + h + 0.008, z, U.flat(0xd9c9a8), { ry: ry || 0, collide: false });
+    }
+
+    /* 천장 등 — 형광등 바 (실내가 어둡게 보이지 않게) */
+    whLamp(x, z) {
+      this.box(0.34, 0.12, 0.4, x, 2.98, z, U.flat(0x3a4046), { collide: false });
+      this.box(1.9, 0.07, 0.24, x, 2.9, z, U.glow(0xffe9b0), { collide: false });
+    }
+
+    warehouseInterior(b, o) {
+      const { x0, x1, z0, z1 } = b;
+      const W = x1 - x0, D = z1 - z0;
+      const Y = 0.12;                                  /* 바닥 윗면 */
+      const P = (u, v) => ({ x: x0 + u, z: z0 + v });  /* 건물 안쪽 좌표 → 월드 */
+      const midU = W / 2 + 1.5;                        /* building() 이 세운 안쪽 칸막이 벽 */
+      let p;
+
+      /* --- 북쪽 벽 철제 랙 (칸막이 벽 양쪽으로 나눠) --- */
+      let r1 = 1.7, r2 = midU - 1.0;
+      p = P((r1 + r2) / 2, 0.66);
+      this.whRack(p.x, p.z, r2 - r1, 'x', Y);
+      r1 = midU + 0.9; r2 = W - 1.4;
+      p = P((r1 + r2) / 2, 0.66);
+      this.whRack(p.x, p.z, r2 - r1, 'x', Y);
+
+      /* --- 동쪽 벽 철제 랙 --- */
+      p = P(W - 0.65, 6.0);
+      this.whRack(p.x, p.z, 5.2, 'z', Y);
+
+      /* --- 랙 선반 위 상자 --- */
+      p = P(3.1, 0.66); this.whCrate(p.x, Y + 0.98, p.z, 0.55);
+      p = P(4.0, 0.66); this.whCrate(p.x, Y + 0.98, p.z, 0.42);
+      p = P(5.5, 0.66); this.whCrate(p.x, Y + 0.98, p.z, 0.5);
+      p = P(midU + 1.7, 0.66); this.whCrate(p.x, Y + 0.98, p.z, 0.5);
+      p = P(midU + 2.6, 0.66); this.whCrate(p.x, Y + 1.73, p.z, 0.46);
+      p = P(W - 0.65, 4.4); this.whCrate(p.x, Y + 0.98, p.z, 0.5);
+      p = P(W - 0.65, 7.6); this.whCrate(p.x, Y + 0.98, p.z, 0.44);
+
+      /* --- 바닥 상자 더미 (동남쪽 구석) --- */
+      p = P(W - 2.5, D - 4.3); this.whCrate(p.x, Y, p.z, 1.0, 0.06);
+      p = P(W - 2.5, D - 3.2); this.whCrate(p.x, Y, p.z, 0.92, -0.04);
+      p = P(W - 2.55, D - 3.26); this.whCrate(p.x, Y + 1.0, p.z, 0.7, 0.22);
+      p = P(W - 1.35, D - 3.9); this.whCrate(p.x, Y, p.z, 0.82, 0.12);
+
+      /* --- 파렛트 + 그 위 상자 --- */
+      p = P(6.4, D - 3.3); this.whPallet(p.x, p.z, 'x', Y);
+      p = P(6.4, D - 3.3); this.whCrate(p.x, Y + 0.18, p.z, 0.86, 0.03);
+      p = P(6.5, D - 3.35); this.whCrate(p.x, Y + 1.06, p.z, 0.62, -0.18);
+      p = P(7.5, D - 4.6); this.whPallet(p.x, p.z, 'z', Y);
+      p = P(7.5, D - 4.6); this.whBox(p.x, Y + 0.18, p.z, 0.86, 0.6, 0.9, 0.1);
+
+      /* --- 보관 드럼 (서쪽 벽 · 동쪽 벽) --- */
+      const dc = [0x5f7a52, 0x7a5a3c, 0x4f6b7d, 0x6d6a4f];
+      p = P(0.75, D - 5.2); this.whDrum(p.x, p.z, dc[0], Y);
+      p = P(0.75, D - 4.2); this.whDrum(p.x, p.z, dc[1], Y);
+      p = P(0.75, D - 3.2); this.whDrum(p.x, p.z, dc[2], Y);
+      p = P(W - 1.0, D - 7.0); this.whDrum(p.x, p.z, dc[3], Y);
+      p = P(W - 1.0, 2.2); this.whDrum(p.x, p.z, dc[0], Y);
+
+      /* --- 골판지 상자 몇 개 (칸막이 남쪽 · 북동 구석) --- */
+      p = P(2.1, 5.4); this.whBox(p.x, Y, p.z, 0.72, 0.56, 0.62, 0.14);
+      p = P(2.85, 5.85); this.whBox(p.x, Y, p.z, 0.52, 0.44, 0.5, -0.22);
+      p = P(2.1, 5.4); this.whBox(p.x, Y + 0.56, p.z, 0.5, 0.34, 0.46, 0.3);
+      p = P(W - 3.2, 1.9); this.whBox(p.x, Y, p.z, 0.66, 0.48, 0.6, 0.08);
+
+      /* --- 천장 등 4개 (건물이 넓어서 한 줄로는 어둡다) --- */
+      p = P(W * 0.3, D * 0.3); this.whLamp(p.x, p.z);
+      p = P(W * 0.3, D * 0.72); this.whLamp(p.x, p.z);
+      p = P(W * 0.72, D * 0.3); this.whLamp(p.x, p.z);
+      p = P(W * 0.72, D * 0.72); this.whLamp(p.x, p.z);
     }
 
     shop(x0, x1, z0, z1) {

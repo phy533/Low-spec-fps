@@ -909,6 +909,8 @@ window.LSF = window.LSF || {};
       this.loadSfxOne('awpBolt', 'audio/awp_bolt.mp3');
       this.loadSfxOne('awpClipOut', 'audio/awp_clipout.mp3');
       this.loadSfxOne('awpClipIn', 'audio/awp_clipin.mp3');
+      this.loadSfxOne('hitFlesh', 'audio/hit_flesh.mp3');
+      this.loadSfxOne('scream', 'audio/scream_2.mp3');
       this.loadSfxOne('m4ClipOut', 'audio/m4a1_clipout.mp3');
       this.loadSfxOne('m4ClipIn', 'audio/m4a1_clipin.mp3');
       this.loadSfxOne('m4Bolt', 'audio/m4a1_bolt_release.mp3');
@@ -1109,12 +1111,17 @@ window.LSF = window.LSF || {};
       /* 카스 AWP 노리쇠 샘플이 있으면 그것으로 — 당기는 순간과 미는 순간 두 번 */
       if (this.sfx.awpBolt) {
         /* ① 노리쇠를 끝까지 당겨 손잡이가 걸리는 '철컥' — 지금 이 순간 */
-        if (!opts.noDraw) this.playSfx('awpBolt', { vol: 0.55, rate: 0.98 + Math.random() * 0.04 });
+        if (!opts.noDraw) this.playSfx('awpBolt', { vol: 0.58, rate: 0.98 + Math.random() * 0.04 });
         /* ② 5발째처럼 노리쇠를 열어 두는 경우에는 미는 소리를 내지 않는다 (장전 끝에 다시 난다) */
         if (!opts.hold) {
-          this.playSfx('awpBolt', { delay: push, vol: 0.50, rate: 1.06 });
-          /* ③ 손잡이를 내려 잠그는 작은 딸깍 — 샘플이 채우지 못하는 마지막 박자 */
-          this._tnAt(lock + 0.02, 780, 420, 0.04, 0.10, 'square');
+          /* 앞으로 미는 소리 — 샘플을 조금 빠르게 + 쇠가 미끄러지는 마찰을 겹쳐 '밀었다'가 들리게 */
+          this.playSfx('awpBolt', { delay: push, vol: 0.62, rate: 1.10 });
+          this._tnAt(push, 760, 480, 0.05, 0.15, 'square');
+          this._nzAt(push + 0.004, 0.09, 0.22, 'bandpass', 2300, 1.1, 1000);
+          /* ③ 약실에 새 탄이 물리고 손잡이를 내려 잠그는 '찰칵' — 샘플이 채우지 못하는 마지막 박자 */
+          this._tnAt(lock, 1150, 520, 0.05, 0.20, 'square');
+          this._nzAt(lock, 0.05, 0.26, 'highpass', 2700, 1.3, 900);
+          this._tnAt(lock + 0.055, 780, 420, 0.04, 0.09, 'square');
         }
         return;
       }
@@ -1133,31 +1140,32 @@ window.LSF = window.LSF || {};
       this._tnAt(lock + 0.07, 780, 420, 0.04, 0.10, 'square');
       this._nzAt(lock + 0.07, 0.03, 0.11, 'bandpass', 2200, 1.4, 1100);
     }
-    /* 🎯 에땁 장전 — ① 탄창 멈치·빈 탄창 빠짐 ② 새 탄창이 올라와 자리 물리는 '착'
-       (노리쇠를 밀고 잠그는 소리는 awpBolt 가 장전 동작 박자에 맞춰 낸다) */
+    /* 🎯 에땁 장전 — ① 노리쇠를 먼저 끝까지 당긴다(당김 소리는 awpBolt) ② 탄창 멈치·빈 탄창 빠짐
+       ③ 새 탄창이 올라와 자리 물리는 '착' ④ 새 탄창이 물린 뒤 노리쇠를 앞으로 밀고 잠근다(미는 소리는 awpBolt)
+       — 뷰모델 박자(노리쇠 0.04~0.18 → 탄창 0.18~0.72 → 노리쇠 밀기 0.80~0.91)에 맞춘다 */
     reloadAwp(dur) {
       dur = dur || 3.4;
       const at = (p) => Math.max(0, p * dur);
       /* 카스 AWP 탄창 샘플 — 뷰모델 박자에 맞춰 배치한다
-         · 빼기: p=0.12 에 탄창이 내려가기 시작 → 0.13초 뒤 멈치 클릭, 그 뒤 탄창이 툭 빠진다
-         · 끼우기: p=0.53 에 시작 → 0.42초 뒤 '착' 이 탄창이 끝까지 물리는 p≈0.65 에 맞는다 */
+         · 빼기: p=0.18 에 탄창이 내려가기 시작 → 멈치 클릭, 그 뒤 탄창이 툭 빠진다
+         · 끼우기: p=0.58 에 시작 → 0.42초 뒤 '착' 이 탄창이 끝까지 물리는 p≈0.70 에 맞는다 */
       if (this.sfx.awpClipOut && this.sfx.awpClipIn) {
-        this.playSfx('awpClipOut', { delay: at(0.115), vol: 0.45 });
-        this.playSfx('awpClipIn', { delay: at(0.53), vol: 0.50 });
+        this.playSfx('awpClipOut', { delay: at(0.185), vol: 0.45 });
+        this.playSfx('awpClipIn', { delay: at(0.58), vol: 0.50 });
         return;
       }
       /* --- 폴백: 샘플이 없을 때의 합성음 --- */
       /* ① 탄창 멈치를 누르고 빈 탄창이 툭 빠진다 */
-      this._tnAt(at(0.11), 560, 260, 0.04, 0.17, 'square');
-      this._nzAt(at(0.11), 0.05, 0.19, 'bandpass', 1800, 1.5, 800);
-      this._nzAt(at(0.17), 0.10, 0.13, 'lowpass', 700, 0.9, 260);
+      this._tnAt(at(0.18), 560, 260, 0.04, 0.17, 'square');
+      this._nzAt(at(0.18), 0.05, 0.19, 'bandpass', 1800, 1.5, 800);
+      this._nzAt(at(0.24), 0.10, 0.13, 'lowpass', 700, 0.9, 260);
       /* ② 새 탄창을 끌어올려 밀어 넣고, 자리 물리는 묵직한 '착' */
-      this._nzAt(at(0.58), 0.07, 0.12, 'bandpass', 2200, 1.2, 900);
-      this._tnAt(at(0.67), 240, 110, 0.07, 0.30, 'triangle');
-      this._nzAt(at(0.67), 0.06, 0.30, 'bandpass', 2400, 1.6, 1100);
-      this._tnAt(at(0.675), 1900, 1400, 0.05, 0.06, 'square');
+      this._nzAt(at(0.62), 0.07, 0.12, 'bandpass', 2200, 1.2, 900);
+      this._tnAt(at(0.70), 240, 110, 0.07, 0.30, 'triangle');
+      this._nzAt(at(0.70), 0.06, 0.30, 'bandpass', 2400, 1.6, 1100);
+      this._tnAt(at(0.705), 1900, 1400, 0.05, 0.06, 'square');
       /* ③ 손바닥으로 탄창을 한 번 쳐 넣는다 */
-      this._nzAt(at(0.72), 0.06, 0.16, 'bandpass', 1500, 1.1, 700);
+      this._nzAt(at(0.75), 0.06, 0.16, 'bandpass', 1500, 1.1, 700);
     }
     /* ❄️ 스노우볼 건 — 공기를 가르는 휙 + 묵직한 퍽 */
     snowShot() {
@@ -1192,9 +1200,28 @@ window.LSF = window.LSF || {};
       this._tnAt(at(0.90), 250, 150, 0.06, 0.16, 'square');
       this._nzAt(at(0.90), 0.07, 0.15, 'highpass', 2100, 1.1, 1200);
     }
-    hit() { this._tone(1400, 1000, 0.05, 0.12, 'square'); }
-    headshot() { this._tone(2200, 1500, 0.09, 0.16, 'sawtooth'); }
+    /* 🩸 적(봇·멀티 상대)을 맞힌 소리 — 고기 타격 샘플(hit_flesh)이 있으면 그것으로,
+       아직 버퍼가 없으면 예전 합성음으로 대신한다 */
+    hit() {
+      if (this.playSfx('hitFlesh', { vol: 0.55, rate: 0.97 + Math.random() * 0.06 })) return;
+      this._tone(1400, 1000, 0.05, 0.12, 'square');
+    }
+    headshot() {
+      if (this.playSfx('hitFlesh', { vol: 0.62, rate: 0.90 + Math.random() * 0.06 })) {
+        this._tnAt(0, 2400, 1600, 0.05, 0.07, 'sawtooth');   /* 헤드샷은 살짝 높은 틱을 겹친다 */
+        return;
+      }
+      this._tone(2200, 1500, 0.09, 0.16, 'sawtooth');
+    }
     kill() { this._tone(700, 1400, 0.12, 0.13, 'triangle'); }
+    /* 💀 사망 비명 — 플레이어·적이 죽을 때 (거리에 따라 작아진다) */
+    deathScream(vol) {
+      const v = Math.max(0.10, Math.min(0.70, vol === undefined ? 0.55 : Number(vol)));
+      if (this.playSfx('scream', { vol: v, rate: 0.96 + Math.random() * 0.07 })) return;
+      /* 샘플이 없을 때의 합성 폴백 */
+      this._tnAt(0, 430, 205, 0.18, 0.10, 'sawtooth');
+      this._nzAt(0, 0.16, 0.07, 'bandpass', 1200, 1.4, 520);
+    }
     reload() {
       /* 🎯 M4A1 장전 — 카스 M4A1 탄창·노리쇠 샘플이 있으면 그걸로 3단계를 뷰모델 박자에 맞춘다
          · 빼기: 0.30초(p≈0.10) 탄창이 내려오기 시작 → 0.18초 뒤 '툭' 빠지는 소리
