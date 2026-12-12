@@ -194,6 +194,10 @@
       this.knife = this.buildKarambitHand();
       this.knife.visible = false;
       this.armR.hand.add(this.knife);
+      /* 🔫 데저트 이글 — 오른손에 쥔 크롬 권총 (3인칭) */
+      this.deaglePistol = this.buildDeaglePistol();
+      this.deaglePistol.visible = false;
+      this.armR.hand.add(this.deaglePistol);
       this.gunKind = 'm4a1';
 
       /* 🎅 캐릭터 스킨 — 기본은 기존 SWAT 복장, 'santa'면 산타 복장으로 갈아입는다 */
@@ -415,16 +419,18 @@
 
     /* 어떤 무기를 들었는지 (3인칭) */
     setGun(kind) {
-      this.gunKind = (kind === 'snowball' || kind === 'awp' || kind === 'ak47' || kind === 'karambit') ? kind : 'm4a1';
+      this.gunKind = (kind === 'snowball' || kind === 'awp' || kind === 'ak47' || kind === 'karambit' || kind === 'deagle') ? kind : 'm4a1';
       const sb = this.gunKind === 'snowball';
       const ap = this.gunKind === 'awp';
       const ak = this.gunKind === 'ak47';
       const kn = this.gunKind === 'karambit';
-      if (this.rifle) this.rifle.visible = !sb && !ap && !ak && !kn;
+      const dg = this.gunKind === 'deagle';
+      if (this.rifle) this.rifle.visible = !sb && !ap && !ak && !kn && !dg;
       if (this.snowRifle) this.snowRifle.visible = sb;
       if (this.awpRifle) this.awpRifle.visible = ap;
       if (this.akRifle) this.akRifle.visible = ak;
       if (this.knife) this.knife.visible = kn;
+      if (this.deaglePistol) this.deaglePistol.visible = dg;
     }
 
     setName(n, color, outline, pill) {
@@ -469,6 +475,11 @@
         this.flashAk.visible = true;
         this.flashAk.material.rotation = Math.random() * 6.28;
         this.flashAk.scale.setScalar(U.rand(0.42, 0.68));
+      }
+      if (this.flashDeagle) {
+        this.flashDeagle.visible = true;
+        this.flashDeagle.material.rotation = Math.random() * 6.28;
+        this.flashDeagle.scale.setScalar(U.rand(0.22, 0.38));
       }
       this.muzzleT = 0.055;
     }
@@ -605,6 +616,51 @@
       /* 손가락 고리 */
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0045, 6, 14), steel);
       ring.position.set(0, -0.062, 0.002); ring.rotation.y = Math.PI / 2; g.add(ring);
+      return g;
+    }
+
+    /* 🔫 데저트 이글 3인칭 — 크롬 슬라이드·총열 덮개 + 검은 그립 (멀리서도 실루엣이 읽히게) */
+    buildDeaglePistol() {
+      const g = new THREE.Group();
+      const silver = U.flat(0xc3c9ce);
+      const silverMd = U.flat(0xaab2b9);
+      const silverDk = U.flat(0x8d969d);
+      const black = U.flat(0x17191c);
+      const gripMat = U.flat(0x1c1f22);
+      g.position.set(0.010, -0.045, 0.055);
+      g.rotation.set(-1.30, 0, 0);     /* 손에서 앞을 향하도록 눕힌다 */
+      const add = (geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z); g.add(m); return m;
+      };
+      /* 총열 덮개(앞) + 레일 */
+      add(new THREE.BoxGeometry(0.026, 0.024, 0.125), silver, 0, 0, 0.075);
+      add(new THREE.BoxGeometry(0.020, 0.005, 0.080), silverMd, 0, 0.014, 0.075);
+      add(new THREE.BoxGeometry(0.027, 0.026, 0.007), silverMd, 0, 0, 0.140);
+      /* 슬라이드(뒤) */
+      add(new THREE.BoxGeometry(0.028, 0.025, 0.062), silver, 0, 0, -0.030);
+      add(new THREE.BoxGeometry(0.030, 0.020, 0.026), silverMd, 0, -0.004, -0.055);
+      /* 프레임 · 방아쇠울 */
+      add(new THREE.BoxGeometry(0.023, 0.012, 0.080), silver, 0, -0.014, 0.040);
+      add(new THREE.BoxGeometry(0.008, 0.030, 0.008), silver, 0, -0.040, 0.020);
+      add(new THREE.BoxGeometry(0.009, 0.007, 0.050), silverDk, 0, -0.056, -0.004);
+      /* 그립 · 탄창 바닥 */
+      const grip = add(new THREE.BoxGeometry(0.028, 0.070, 0.036), gripMat, 0, -0.050, -0.018);
+      grip.rotation.x = 0.16;
+      const base = add(new THREE.BoxGeometry(0.028, 0.007, 0.034), silverMd, 0, -0.082, -0.030);
+      base.rotation.x = 0.16;
+      /* 가늠자 · 해머 */
+      add(new THREE.BoxGeometry(0.015, 0.005, 0.008), black, 0, 0.015, -0.060);
+      add(new THREE.BoxGeometry(0.006, 0.015, 0.006), black, 0, 0.004, -0.066);
+      /* 총구 화염 */
+      this.flashDeagle = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.flash(), color: 0xffd9a2, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false
+      }));
+      this.flashDeagle.position.set(0, 0, 0.150);
+      this.flashDeagle.scale.setScalar(0.28);
+      this.flashDeagle.visible = false;
+      g.add(this.flashDeagle);
       return g;
     }
 

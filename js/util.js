@@ -914,6 +914,11 @@ window.LSF = window.LSF || {};
       this.loadSfxOne('m4ClipOut', 'audio/m4a1_clipout.mp3');
       this.loadSfxOne('m4ClipIn', 'audio/m4a1_clipin.mp3');
       this.loadSfxOne('m4Bolt', 'audio/m4a1_bolt_release.mp3');
+      /* 🔫 데저트 이글 — 총성 · 탄창 빼기/끼우기 · 슬라이드 스톱 레버(슬라이드 해제) */
+      this.loadSfxOne('deagleShot', 'audio/deagle_shot.mp3');
+      this.loadSfxOne('deagleClipOut', 'audio/deagle_clipout.mp3');
+      this.loadSfxOne('deagleClipIn', 'audio/deagle_clipin.mp3');
+      this.loadSfxOne('deagleSlide', 'audio/deagle_sliderelease.mp3');
     }
     loadSfxOne(name, url) {
       if (!this.ctx || this.sfx[name] || this.sfxTrying[name]) return;
@@ -1158,6 +1163,56 @@ window.LSF = window.LSF || {};
       this._tnAt(at(0.725), 1900, 1400, 0.05, 0.06, 'square');
       /* ③ 손바닥으로 탄창을 한 번 쳐 넣는다 */
       this._nzAt(at(0.76), 0.06, 0.16, 'bandpass', 1500, 1.1, 700);
+    }
+    /* ============================================================
+       🔫 데저트 이글 총성 — .50 AE 한 발의 크고 묵직한 폭음
+       · 고른 샘플(audio/deagle_shot.mp3)을 매 발 아주 살짝 다른 피치로
+       · 샘플을 아직 못 받았으면 합성음으로 대신한다
+       ============================================================ */
+    deagleShot() {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      if (this.playSfx('deagleShot', { vol: 0.60, rate: 0.99 + Math.random() * 0.02 })) return;
+      /* 폴백 합성음 — 큰 크랙 + 낮게 깔리는 폭발 + 금속 잔향 */
+      this._nzAt(0, 0.030, 0.55, 'highpass', 3200, 0.8, 1500, 0);
+      this._nzAt(0.005, 0.22, 0.62, 'bandpass', 1250, 0.55, 180, 0);
+      this._tnAt(0, 105, 38, 0.30, 0.34, 'sine', 0);
+      this._tnAt(0.008, 180, 62, 0.12, 0.14, 'triangle', 0);
+      this._tnAt(0.02, 2200, 1400, 0.05, 0.05, 'square', 0);
+      this._nzAt(0.17, 0.28, 0.16, 'lowpass', 900, 0.8, 200, -0.45);
+    }
+    /* 🔫 데저트 이글 장전 — ① 빈 탄창 빼기 ② 새 탄창 끼우기
+       (+ 빈 탄창이었으면 ③ 슬라이드 스톱 레버를 눌러 슬라이드가 앞으로 튀는 소리)
+       뷰모델 박자: 빼기 0.10~0.22 · 끼우기 0.34~0.56 · 레버/슬라이드 0.735 */
+    reloadDeagle(dur, empty) {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      dur = dur || 2.2;
+      const at = (p) => Math.max(0, p * dur);
+      const out = empty ? 0.13 : 0.16;
+      const inn = empty ? 0.46 : 0.60;
+      const gotOut = this.playSfx('deagleClipOut', { delay: at(out), vol: 0.50 });
+      const gotIn = this.playSfx('deagleClipIn', { delay: at(inn), vol: 0.55 });
+      if (!gotOut) {
+        this._tnAt(at(out), 520, 240, 0.045, 0.16, 'square');
+        this._nzAt(at(out), 0.06, 0.18, 'bandpass', 1700, 1.4, 760);
+      }
+      if (!gotIn) {
+        this._nzAt(at(inn) + 0.10, 0.06, 0.10, 'bandpass', 2100, 1.2, 860);
+        this._tnAt(at(inn) + 0.16, 230, 105, 0.07, 0.26, 'triangle');
+        this._nzAt(at(inn) + 0.16, 0.06, 0.24, 'bandpass', 2300, 1.5, 1000);
+      }
+      /* ③ 빈 탄창 장전 — 왼쪽 엄지가 슬라이드 스톱 레버를 눌러 슬라이드가 '촤악' 앞으로 */
+      if (empty) {
+        if (!this.playSfx('deagleSlide', { delay: at(0.735), vol: 0.55 })) {
+          this._tnAt(at(0.735), 1400, 700, 0.05, 0.16, 'square');
+          this._nzAt(at(0.735), 0.06, 0.22, 'bandpass', 2600, 1.5, 1100);
+          this._tnAt(at(0.775), 900, 380, 0.06, 0.18, 'square');
+          this._nzAt(at(0.775), 0.05, 0.16, 'highpass', 2200, 1.1, 1200);
+        }
+      }
     }
     /* ============================================================
        🔫 AK-47 총성 — 7.62×39mm 다운 묵직하고 터지는 소리

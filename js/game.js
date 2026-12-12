@@ -37,6 +37,13 @@
       mag: 30, reserve: 120, rate: 0.105, reload: 2.75,
       body: 26, head: 58, limb: 19
     },
+    /* 🔫 데저트 이글 — .50 AE 반자동 권총: 7발 탄창 · 한 발이 아주 묵직(몸통 45 / 머리 95)
+       · 마지막 탄을 쏘면 슬라이드가 뒤로 걸리고, 장전 끝에 왼쪽 슬라이드 스톱 레버를 눌러 푼다 */
+    deagle: {
+      id: 'deagle', name: '데저트 이글', ammo: '.50 AE', snow: false, sniper: false, auto: false, pistol: true,
+      mag: 7, reserve: 84, rate: 0.34, reload: 2.2,
+      body: 45, head: 95, limb: 30
+    },
     /* 🔪 카람빗 — 근접 무기: 탄약 없음 · 뒤에서 찌르면 즉사(백스탭), 앞·옆에서는 20 대미지 */
     karambit: {
       id: 'karambit', name: '카람빗', ammo: '근접', snow: false, auto: false, melee: true,
@@ -50,6 +57,7 @@
     m4a1:     { mag: 30, reserve: 120 },
     awp:      { mag: 5,  reserve: 40 },
     ak47:     { mag: 30, reserve: 120 },
+    deagle:   { mag: 7,  reserve: 84 },
     snowball: { mag: 3,  reserve: 60 }
   };
   /* 💵 인게임 상점 — 판마다 0부터 모으는 전용 재화 */
@@ -61,6 +69,7 @@
   const AWP_PRICE = 2000;     // 🎯 AWP — 일반 상점 가격(골드 코인)
   const KARAMBIT_PRICE = 1500; // 🔪 카람빗 — 일반 상점 가격(골드 코인)
   const AK47_PRICE = 2500;     // 🔫 AK-47 — 일반 상점 가격(골드 코인)
+  const DEAGLE_PRICE = 3000;   // 🔫 데저트 이글 — 일반 상점 가격(골드 코인)
   const LEAN_ANGLE = 0.314;  // ≈ 18°
   const ROOM_CHARS = '0123456789';
 
@@ -303,7 +312,7 @@
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
         snowballUnlocked: false, santaUnlocked: false, m4Skins: [],
         awpUnlocked: false, awpXmasUnlocked: false, normalAttendDays: 0, normalLastAttend: '',
-        karambitUnlocked: false, ak47Unlocked: false
+        karambitUnlocked: false, ak47Unlocked: false, deagleUnlocked: false
       };
       /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
@@ -650,6 +659,7 @@
       if (id === 'awp') return !!this.devUnlocked || this._sbForce === 'awp' || !!this.profile.awpUnlocked;
       if (id === 'ak47') return !!this.devUnlocked || this._sbForce === 'ak47' || !!this.profile.ak47Unlocked;
       if (id === 'karambit') return !!this.devUnlocked || this._sbForce === 'karambit' || !!this.profile.karambitUnlocked;
+      if (id === 'deagle') return !!this.devUnlocked || this._sbForce === 'deagle' || !!this.profile.deagleUnlocked;
       if (id !== 'snowball') return true;
       return this.mode === 'sb' || this._sbForce || !!this.profile.snowballUnlocked || !!this.devUnlocked;
     }
@@ -673,11 +683,12 @@
       if (id === 'snowball') return '스노우볼 건 <em>· 한 발씩</em>';
       if (id === 'ak47') return 'AK-47 <em>· 7.62 연사</em>';
       if (id === 'karambit') return '카람빗 <em>· 근접 / 백스탭</em>';
+      if (id === 'deagle') return '데저트 이글 <em>· .50 AE 반자동</em>';
       return 'M4A1 <em>· 연사</em>';
     }
     applyWeapon() {
       const want = this.settings.weapon;
-      let w = (want === 'snowball' || want === 'awp' || want === 'ak47' || want === 'karambit') ? want : 'm4a1';
+      let w = (want === 'snowball' || want === 'awp' || want === 'ak47' || want === 'karambit' || want === 'deagle') ? want : 'm4a1';
       if (this.mode === 'sb' || this._sbForce) w = 'snowball';
       if (!this.weaponAllowed(w)) w = 'm4a1';
       const changed = this.weapon !== w;
@@ -711,6 +722,7 @@
       else if (this.weapon === 'snowball') el.textContent = '스노우볼 건 · 눈덩이 발사';
       else if (this.weapon === 'ak47') el.textContent = 'AK-47 · 7.62×39mm 돌격소총';
       else if (this.weapon === 'karambit') el.textContent = '카람빗 · 근접 / 백스탭 즉사';
+      else if (this.weapon === 'deagle') el.textContent = '데저트 이글 · .50 AE 반자동 권총';
       else el.textContent = 'M4A1 ' + (this.m4SkinLabel() === '기본' ? '기본 스킨' : this.m4SkinLabel());
     }
 
@@ -778,7 +790,7 @@
     }
     /* 인벤토리에서 무기를 고른다 (개발자 모드면 소유 기록 없이도 들 수 있다) */
     equipWeapon(id) {
-      const want = (id === 'awp' || id === 'snowball' || id === 'ak47' || id === 'karambit') ? id : 'm4a1';
+      const want = (id === 'awp' || id === 'snowball' || id === 'ak47' || id === 'karambit' || id === 'deagle') ? id : 'm4a1';
       if (want === 'awp' && !this.weaponAllowed('awp')) {
         this.toast('🎯 AWP 는 일반 상점에서 ' + AWP_PRICE + '코인에 살 수 있어요', 2600);
         this.openGoldShop();
@@ -791,6 +803,11 @@
       }
       if (want === 'karambit' && !this.weaponAllowed('karambit')) {
         this.toast('🔪 카람빗은 일반 상점에서 ' + KARAMBIT_PRICE + '코인에 살 수 있어요', 2600);
+        this.openGoldShop();
+        return false;
+      }
+      if (want === 'deagle' && !this.weaponAllowed('deagle')) {
+        this.toast('🔫 데저트 이글은 일반 상점에서 ' + DEAGLE_PRICE + '코인에 살 수 있어요', 2600);
         this.openGoldShop();
         return false;
       }
@@ -814,6 +831,7 @@
         snowball: '❄️ 스노우볼 건을 들었습니다!',
         ak47: '🔫 AK-47 을 들었습니다! 7.62 · 묵직한 한 발',
         karambit: '🔪 카람빗을 들었습니다! 뒤에서 찌르면 백스탭 즉사',
+        deagle: '🔫 데저트 이글을 들었습니다! .50 AE — 7발, 마지막 탄 뒤 슬라이드가 걸려요',
         m4a1: 'M4A1 을 들었습니다'
       };
       this.toast(MSG[want] || MSG.m4a1, 2200);
@@ -953,7 +971,7 @@
       const price = M4_SKIN_PRICE;
       /* 무기 칸 — 총기류(AWP · AK-47) · 근접 무기(카람빗) */
       if (this.goldShopTab() === 'weapon') {
-        body.innerHTML = this.goldShopAwpCard(have) + this.goldShopAkCard(have) + this.goldShopKarambitCard(have);
+        body.innerHTML = this.goldShopAwpCard(have) + this.goldShopAkCard(have) + this.goldShopKarambitCard(have) + this.goldShopDeagleCard(have);
         return;
       }
       /* 스킨 칸 — M4A1 카모 4종 */
@@ -1022,6 +1040,14 @@
         altTo: 'M4A1 로'
       });
     }
+    /* 🔫 데저트 이글 카드 (3000 골드 코인) */
+    goldShopDeagleCard(have) {
+      return this.goldShopWeaponCard({
+        id: 'deagle', name: '데저트 이글', tag: '.50 AE 권총', cls: 'deagle', img: 'assets/inv-deagle.png',
+        price: DEAGLE_PRICE, owned: !!this.profile.deagleUnlocked, on: this.weapon === 'deagle', have: have,
+        altTo: 'M4A1 로'
+      });
+    }
     /* 일반 상점 무기 카드 한 장 — AWP 카드와 같은 골격(이름 · 태그 · 가격 버튼) */
     goldShopWeaponCard(o) {
       const short = o.have < o.price;
@@ -1049,7 +1075,8 @@
       const CONF = {
         awp:      { price: AWP_PRICE,      field: 'awpUnlocked',      name: 'AWP',      msg: '🎯 AWP 를 샀어요!' },
         ak47:     { price: AK47_PRICE,     field: 'ak47Unlocked',     name: 'AK-47',    msg: '🔫 AK-47 을 샀어요!' },
-        karambit: { price: KARAMBIT_PRICE, field: 'karambitUnlocked', name: '카람빗', msg: '🔪 카람빗을 샀어요!' }
+        karambit: { price: KARAMBIT_PRICE, field: 'karambitUnlocked', name: '카람빗', msg: '🔪 카람빗을 샀어요!' },
+        deagle:   { price: DEAGLE_PRICE,   field: 'deagleUnlocked',   name: '데저트 이글', msg: '🔫 데저트 이글을 샀어요!' }
       };
       const c = CONF[id];
       if (!c) return false;
@@ -1170,6 +1197,13 @@
           kind: 'gun', id: 'awp', name: 'AWP', img: this.awpSkinId() === 'xmas' ? 'assets/awp-xmas.png' : 'assets/inv-awp.png',
           on: cur === 'awp' && awpOk, locked: !awpOk,
           sub: awpOk ? awpSkinTxt : '🔒 ' + AWP_PRICE + '코인'
+        });
+        /* 🔫 데저트 이글 — 사기 전에는 잠금 카드 */
+        const dgOk = this.weaponAllowed('deagle');
+        cards.push({
+          kind: 'gun', id: 'deagle', name: '데저트 이글', img: 'assets/inv-deagle.png',
+          on: cur === 'deagle' && dgOk, locked: !dgOk,
+          sub: dgOk ? '.50 AE · 7발' : '🔒 ' + DEAGLE_PRICE + '코인'
         });
         /* 🔪 카람빗 — 근접 무기 (사기 전에는 잠금 카드) */
         const karOk = this.weaponAllowed('karambit');
@@ -2034,7 +2068,7 @@
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
         snowballUnlocked: false, santaUnlocked: false, m4Skins: [], owner: '',
         awpUnlocked: false, awpXmasUnlocked: false, normalAttendDays: 0, normalLastAttend: '',
-        karambitUnlocked: false, ak47Unlocked: false
+        karambitUnlocked: false, ak47Unlocked: false, deagleUnlocked: false
       };
       if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
       this.settings.skin = 'default';
@@ -2085,6 +2119,7 @@
       if (this.profile.awpUnlocked) owned.push('awp');
       if (this.profile.karambitUnlocked) owned.push('karambit');
       if (this.profile.ak47Unlocked) owned.push('ak47');
+      if (this.profile.deagleUnlocked) owned.push('deagle');
       if (this.profile.awpXmasUnlocked) owned.push('awp-xmas');
       this.m4SkinsOwned().forEach((id) => { if (this.camoDefs()[id]) owned.push('m4-' + id); });
       if (owned.length > 1) {
@@ -2096,6 +2131,7 @@
       st.equipped_weapon = (heldW === 'awp' && this.weaponAllowed('awp')) ? 'awp'
         : (heldW === 'ak47' && this.weaponAllowed('ak47')) ? 'ak47'
         : (heldW === 'karambit' && this.weaponAllowed('karambit')) ? 'karambit'
+        : (heldW === 'deagle' && this.weaponAllowed('deagle')) ? 'deagle'
         : (heldW === 'snowball' && this.weaponAllowed('snowball') ? 'snowball' : 'm4a1');
       /* 🎅 캐릭터 스킨 (서버가 아직 모르는 칸이면 그냥 무시된다 — 기기 설정에 남는다) */
       st.char_skin = this.charSkinId();
@@ -2117,6 +2153,7 @@
         this.profile.awpUnlocked = false;
         this.profile.karambitUnlocked = false;
         this.profile.ak47Unlocked = false;
+        this.profile.deagleUnlocked = false;
         this.profile.awpXmasUnlocked = false;
         this.profile.normalAttendDays = 0; this.profile.normalLastAttend = '';
         if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
@@ -2155,6 +2192,7 @@
       /* 🔪 카람빗 · 🔫 AK-47 보유 (일반 상점 1500 · 2500골드 구매) */
       this.profile.karambitUnlocked = skins.indexOf('karambit') >= 0 || (keepLocal && !!this.profile.karambitUnlocked);
       this.profile.ak47Unlocked = skins.indexOf('ak47') >= 0 || (keepLocal && !!this.profile.ak47Unlocked);
+      this.profile.deagleUnlocked = skins.indexOf('deagle') >= 0 || (keepLocal && !!this.profile.deagleUnlocked);
       this.profile.awpXmasUnlocked = skins.indexOf('awp-xmas') >= 0 || (keepLocal && !!this.profile.awpXmasUnlocked);
       /* 📅 일반 출석 — 서버가 모르는 예전 기록이면 이 기기 값을 지킨다 */
       const naDays = int(p.normal_attend_days, this.normalAttendDays());
@@ -2181,8 +2219,9 @@
           /* 🎯 개발자 모드에서 고른 AWP 는 서버 값(m4a1)에 덮이지 않는다 */
           const localAwp = this.settings.weapon === 'awp';
           /* 🔫🔪 서버가 아직 AK-47 · 카람빗을 모르면(무기 칸이 m4a1/snowball 뿐) 기기에서 고른 것을 지킨다 */
-          const localNew = this.settings.weapon === 'ak47' || this.settings.weapon === 'karambit';
-          if (p.equipped_weapon === 'awp' && this.profile.awpUnlocked && !localAwp && !localNew) this.settings.weapon = 'awp';
+          const localNew = this.settings.weapon === 'ak47' || this.settings.weapon === 'karambit' || this.settings.weapon === 'deagle';
+          if (p.equipped_weapon === 'deagle' && this.profile.deagleUnlocked && !localNew) this.settings.weapon = 'deagle';
+          else if (p.equipped_weapon === 'awp' && this.profile.awpUnlocked && !localAwp && !localNew) this.settings.weapon = 'awp';
           else if (p.equipped_weapon === 'snowball' && this.profile.snowballUnlocked && !localAwp && !localNew) this.settings.weapon = 'snowball';
           else if (p.equipped_weapon === 'm4a1' && !localAwp && !localNew) this.settings.weapon = 'm4a1';
         }
@@ -2792,6 +2831,9 @@
           if (e.target.closest('[data-ak47-equip]')) { this.equipWeapon('ak47'); this.renderGoldShop(); return; }
           if (e.target.closest('[data-ak47-unequip]')) { this.equipWeapon('m4a1'); this.renderGoldShop(); return; }
           if (e.target.closest('[data-karambit-buy]')) { this.buyGoldWeapon('karambit'); return; }
+          if (e.target.closest('[data-deagle-buy]')) { this.buyGoldWeapon('deagle'); return; }
+          if (e.target.closest('[data-deagle-equip]')) { this.equipWeapon('deagle'); this.renderGoldShop(); return; }
+          if (e.target.closest('[data-deagle-unequip]')) { this.equipWeapon('m4a1'); this.renderGoldShop(); return; }
           if (e.target.closest('[data-karambit-equip]')) { this.equipWeapon('karambit'); this.renderGoldShop(); return; }
           if (e.target.closest('[data-karambit-unequip]')) { this.equipWeapon('m4a1'); this.renderGoldShop(); return; }
           const b = e.target.closest('[data-gold-buy]');
@@ -2854,7 +2896,7 @@
               if (!this.weaponAllowed('awp')) { this.equipWeapon('awp'); return; }
               this.openM4Detail('awp'); return;
             }
-            if (id === 'ak47' || id === 'karambit') { this.equipWeapon(id); this.renderInventory(); return; }
+            if (id === 'ak47' || id === 'karambit' || id === 'deagle') { this.equipWeapon(id); this.renderInventory(); return; }
             this.equipWeapon(id); this.renderInventory(); return;
           }
           const ch = e.target.closest('[data-inv-char]');
@@ -3432,7 +3474,7 @@
       if (typeof Audio === 'undefined') return null;
       let el;
       try {
-        el = new Audio('audio/lobby_bgm.mp3?v=281');
+        el = new Audio('audio/lobby_bgm.mp3?v=282');
         el.loop = true;
         el.preload = 'auto';
         el.volume = 0;
@@ -4375,7 +4417,8 @@
       const owned = w === 'awp' ? !!this.profile.awpUnlocked
         : (w === 'snowball' ? !!this.profile.snowballUnlocked
           : (w === 'ak47' ? !!this.profile.ak47Unlocked
-            : (w === 'karambit' ? !!this.profile.karambitUnlocked : true)));
+            : (w === 'deagle' ? !!this.profile.deagleUnlocked
+              : (w === 'karambit' ? !!this.profile.karambitUnlocked : true))));
       if (owned && this.settings.weapon !== w) this.settings.weapon = w;
       if (this.vm && this.vm.weapon !== w) this.applyWeapon();
     }
@@ -4814,6 +4857,51 @@
       gak.visible = false;
       sol.torso.add(gak);
       L.gunAk = gak;
+      /* 🔫 데저트 이글 — 로비 캐릭터가 든 크롬 .50 AE 권총 */
+      const gdg = this.makeLobbyDeagle();
+      gdg.position.set(0.10, 0.315, 0.20);
+      gdg.rotation.x = 0.03;
+      gdg.visible = false;
+      sol.torso.add(gdg);
+      L.gunDeagle = gdg;
+    }
+
+    /* 로비용 데저트 이글 — 크롬 슬라이드 + 검은 그립 (3인칭) */
+    makeLobbyDeagle() {
+      const g = new THREE.Group();
+      const silver = U.flat(0xc3c9ce);
+      const silverMd = U.flat(0xaab2b9);
+      const silverDk = U.flat(0x8d969d);
+      const black = U.flat(0x17191c);
+      const gripMat = U.flat(0x1c1f22);
+      const add = (geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.userData.baseHex = mat && mat.color ? mat.color.getHex() : undefined;
+        m.userData.baseMat = mat;
+        g.add(m); return m;
+      };
+      /* 총열 덮개 + 위 레일 */
+      add(new THREE.BoxGeometry(0.050, 0.040, 0.232), silver, 0, 0.014, 0.115);
+      add(new THREE.BoxGeometry(0.040, 0.007, 0.140), silverMd, 0, 0.0395, 0.148);
+      add(new THREE.BoxGeometry(0.051, 0.044, 0.010), silverMd, 0, 0.014, 0.236);
+      /* 슬라이드 (뒤) */
+      add(new THREE.BoxGeometry(0.054, 0.042, 0.110), silver, 0, 0.014, -0.101);
+      add(new THREE.BoxGeometry(0.056, 0.034, 0.042), silverMd, 0, 0.006, -0.141);
+      /* 프레임 · 방아쇠울 */
+      add(new THREE.BoxGeometry(0.044, 0.020, 0.150), silver, 0, -0.011, 0.075);
+      add(new THREE.BoxGeometry(0.013, 0.052, 0.012), silver, 0, -0.054, 0.043);
+      add(new THREE.BoxGeometry(0.014, 0.011, 0.086), silverDk, 0, -0.081, 0.005);
+      /* 그립 · 탄창 바닥판 */
+      const grip = add(new THREE.BoxGeometry(0.052, 0.122, 0.064), gripMat, 0, -0.086, -0.017);
+      grip.rotation.x = -0.16;
+      const base = add(new THREE.BoxGeometry(0.050, 0.011, 0.058), silverMd, 0, -0.140, -0.033);
+      base.rotation.x = -0.16;
+      /* 가늠자 · 해머 */
+      add(new THREE.BoxGeometry(0.026, 0.008, 0.012), black, 0, 0.042, -0.145);
+      add(new THREE.BoxGeometry(0.0095, 0.026, 0.010), black, 0, 0.010, -0.157);
+      g.rotation.y = 0;
+      return g;
     }
 
     /* 로비용 AK-47 — 붉은 나무 개머리판·핸드가드 + 검정 강철 + 곡선 탄창 (3인칭) */
@@ -5061,12 +5149,14 @@
       const ap = lw === 'awp';
       const ak = lw === 'ak47';
       const kara = lw === 'karambit';
-      const xmas = !sb && !ap && !ak && !kara && this.settings.skin === 'xmas' && this.skinAllowed('xmas');
-      const camo = (!sb && !ap && !ak && !kara && !xmas && this.camoDefs()[this.settings.skin] && this.m4SkinOwned(this.settings.skin))
+      const dg = lw === 'deagle';
+      const xmas = !sb && !ap && !ak && !kara && !dg && this.settings.skin === 'xmas' && this.skinAllowed('xmas');
+      const camo = (!sb && !ap && !ak && !kara && !dg && !xmas && this.camoDefs()[this.settings.skin] && this.m4SkinOwned(this.settings.skin))
         ? this.settings.skin : null;
-      L.gunDefault.visible = !sb && !ap && !ak && !kara && !xmas && !camo;
+      L.gunDefault.visible = !sb && !ap && !ak && !kara && !dg && !xmas && !camo;
       L.gunXmas.visible = xmas;
       if (L.gunAk) L.gunAk.visible = ak;
+      if (L.gunDeagle) L.gunDeagle.visible = dg;
       /* 🔪 카람빗 — 로비 캐릭터의 오른손에 쥐여 준다 */
       if (L.self && L.self.knife) L.self.knife.visible = kara;
       if (L.gunCamo) {
@@ -5098,6 +5188,7 @@
       if (this.settings.weapon === 'awp' && this.weaponAllowed('awp')) return 'awp';
       if (this.settings.weapon === 'ak47' && this.weaponAllowed('ak47')) return 'ak47';
       if (this.settings.weapon === 'karambit' && this.weaponAllowed('karambit')) return 'karambit';
+      if (this.settings.weapon === 'deagle' && this.weaponAllowed('deagle')) return 'deagle';
       if (this.settings.weapon === 'snowball' && (this.profile.snowballUnlocked || this.devUnlocked)) return 'snowball';
       return 'm4a1';
     }
@@ -5727,7 +5818,8 @@
       /* 데브 모드로만 들던 AK-47 · 카람빗도 같은 방식으로 되돌린다 */
       const dw = this.settings.weapon;
       if ((dw === 'ak47' && !this._sbForce && !this.profile.ak47Unlocked) ||
-          (dw === 'karambit' && !this._sbForce && !this.profile.karambitUnlocked)) {
+          (dw === 'karambit' && !this._sbForce && !this.profile.karambitUnlocked) ||
+          (dw === 'deagle' && !this._sbForce && !this.profile.deagleUnlocked)) {
         this.settings.weapon = 'm4a1';
         this.weapon = 'm4a1';
         try { this.applyWeapon(); } catch (e) {}
@@ -5761,9 +5853,10 @@
         const id = (want === 'awp' || want === 'sniper' || want === '저격') ? 'awp'
           : (want === 'ak' || want === 'ak47') ? 'ak47'
             : (want === 'karambit' || want === 'knife' || want === '카람빗' || want === '칼') ? 'karambit'
-              : ((want === 'snowball' || want === 'snow') ? 'snowball' : 'm4a1');
+              : (want === 'deagle' || want === 'pistol' || want === '데저트' || want === '권총') ? 'deagle'
+                : ((want === 'snowball' || want === 'snow') ? 'snowball' : 'm4a1');
         const ok = this.equipWeapon(id);
-        const NAME = { awp: '🎯 AWP', ak47: '🔫 AK-47', karambit: '🔪 카람빗', snowball: '❄️ 스노우볼 건', m4a1: 'M4A1' };
+        const NAME = { awp: '🎯 AWP', ak47: '🔫 AK-47', karambit: '🔪 카람빗', deagle: '🔫 데저트 이글', snowball: '❄️ 스노우볼 건', m4a1: 'M4A1' };
         this.pushFeed('무기: ' + NAME[id] + (ok ? '' : ' (장착 안 됨)'), 'wave');
         return;
       }
@@ -7540,35 +7633,39 @@
       this.gunCool = W.rate;
       if (W.snow) this.audio.snowShot();
       else if (W.sniper) { this.audio.awpShot(); }   /* 노리쇠 소리·탄피는 노리쇠가 당겨질 때(약 0.55초 뒤) */
+      else if (W.pistol) this.audio.deagleShot();    /* 🔫 데저트 이글 .50 AE 총성 */
       else this.audio.shot();
       const tiredPre = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
-      this.vm.shoot(1 + tiredPre * 0.7, W.sniper ? (this.devOn('infAmmo') ? 99 : P.ammo) : undefined);
-      if (!W.snow && !W.sniper) this.ejectShell('rifle');
+      this.vm.shoot(1 + tiredPre * 0.7, (W.sniper || W.pistol) ? (this.devOn('infAmmo') ? 99 : P.ammo) : undefined);
+      if (!W.snow && !W.sniper) this.ejectShell(W.pistol ? 'pistol' : 'rifle');
       /* 🎯 저격총 .338 탄피는 발사 순간이 아니라 노리쇠가 끝까지 당겨지는 순간에 나온다
          (viewmodel 이 onAwpBoltPull 로 알려 준다 — 발사 0.25초 뒤 · 당김 최대 지점) */
       this.updateAmmo();
-      $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 1 : (W.sniper ? 1 : 6)));
+      $('ammoBox').classList.toggle('low', P.ammo <= (W.snow ? 1 : (W.sniper ? 1 : (W.pistol ? 2 : 6))));
 
       /* stamina drain + fatigue recoil & spread — 에땁은 한 발에 7 */
       if (!this.devOn('infStam')) {
-        P.stamina = Math.max(0, P.stamina - (W.sniper ? 7 : 1.3));
+        P.stamina = Math.max(0, P.stamina - (W.sniper ? 7 : (W.pistol ? 2.0 : 1.3)));
       }
       this.stamDelay = 1.6;
       const tired = P.stamina < 60 ? (60 - P.stamina) / 60 : 0;
 
       /* recoil — 눈덩이는 묵직하게 한 발씩, 저격총은 한 방에 확 */
       const adsK = (P.ads ? 0.55 : 1) * (1 + tired * 1.15);
-      this.recP += (W.sniper ? 0.042 : (W.snow ? 0.024 : 0.011)) * adsK + Math.random() * 0.004 * (1 + tired);
-      this.recY += (Math.random() - 0.5) * ((W.sniper ? 0.016 : (W.snow ? 0.012 : 0.008)) + tired * 0.014) * adsK;
-      if (this.settings.shake) this.shake = Math.min(0.5, this.shake + (W.sniper ? 0.14 : (W.snow ? 0.075 : 0.05)) * adsK);
+      this.recP += (W.sniper ? 0.042 : (W.pistol ? 0.030 : (W.snow ? 0.024 : 0.011))) * adsK + Math.random() * 0.004 * (1 + tired);
+      this.recY += (Math.random() - 0.5) * ((W.sniper ? 0.016 : (W.pistol ? 0.011 : (W.snow ? 0.012 : 0.008))) + tired * 0.014) * adsK;
+      if (this.settings.shake) this.shake = Math.min(0.5, this.shake + (W.sniper ? 0.14 : (W.pistol ? 0.105 : (W.snow ? 0.075 : 0.05))) * adsK);
 
       /* direction */
       const spd = Math.hypot(P.vel.x, P.vel.z);
       const spread = W.sniper
         ? (P.ads ? 0.0006 + tired * 0.008 : 0.026 + Math.min(0.026, spd * 0.0038) + tired * 0.024)
-        : (P.ads
-          ? (0.0025 + Math.min(0.015, spd * 0.0022) + tired * 0.016)
-          : (0.034 + Math.min(0.032, spd * 0.0045) + tired * 0.030));
+        : (W.pistol
+          ? (P.ads ? 0.0020 + Math.min(0.014, spd * 0.0020) + tired * 0.014
+                   : 0.026 + Math.min(0.024, spd * 0.0040) + tired * 0.026)
+          : (P.ads
+            ? (0.0025 + Math.min(0.015, spd * 0.0022) + tired * 0.016)
+            : (0.034 + Math.min(0.032, spd * 0.0045) + tired * 0.030)));
       const yaw = this.camera.rotation.y + (Math.random() - Math.random()) * spread;
       const pitch = clamp(this.camera.rotation.x + (Math.random() - Math.random()) * spread, -1.55, 1.55);
       const dir = V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
@@ -7684,7 +7781,7 @@
 
       if (P.ammo === 0 && (this.unlimitedReserve() || P.reserve > 0)) {
         /* 🎯 저격총은 5발째 탄피가 나가고 노리쇠가 열린 것을 잠깐 보여 준 다음 장전 */
-        this.reload(W.sniper ? 0.45 : 0);
+        this.reload(W.sniper ? 0.45 : (W.pistol ? 0.40 : 0));   /* 🔫 마지막 탄 — 슬라이드가 걸린 모습을 잠깐 보여 준 뒤 장전 */
       }
     }
 
@@ -7781,6 +7878,7 @@
         if (!this.P.reloading || this.weapon !== wid) return;
         this.vm.reload();
         if (W.sniper) this.audio.reloadAwp(W.reload);
+        else if (W.pistol) this.audio.reloadDeagle(W.reload, this.P.ammo <= 0);
         else if (W.snow) this.audio.reloadSnow(W.reload);
         else this.audio.reload();
       };
@@ -7809,7 +7907,7 @@
       }
       $('ammoNum').textContent = this.P.ammo;
       $('ammoRes').textContent = this.unlimitedReserve() ? '/∞' : '/' + this.P.reserve;
-      $('ammoBox').classList.toggle('low', this.P.ammo <= 6);
+      $('ammoBox').classList.toggle('low', this.P.ammo <= (WM.pistol ? 2 : (WM.sniper ? 1 : 6)));
       /* 예비탄까지 다 쓴 상태 (예비탄 무제한인 판에서는 해당 없음) */
       if ($('ammoBox')) $('ammoBox').classList.toggle('empty', !this.unlimitedReserve() && this.P.ammo <= 0 && this.P.reserve <= 0);
     }
@@ -8364,6 +8462,7 @@
     ejectShell(kind) {
       const cam = this.camera;
       const sniper = kind === 'sniper';
+      const pistol = kind === 'pistol';    /* 🔫 데저트 이글 .50 AE 탄피 */
       const right = V3(1, 0, 0).applyQuaternion(cam.quaternion);
       const up = V3(0, 1, 0).applyQuaternion(cam.quaternion);
       const fwd = V3(0, 0, -1).applyQuaternion(cam.quaternion);
@@ -8372,8 +8471,10 @@
          (지향·정조준·반동·장전 모션 모두 그대로 따라간다) */
       const p = sniper
         ? new THREE.Vector3(0.032, 0.042, -0.010)     // 🎯 에땁 오른쪽 배출구 (새 리시버 블록)
-        : new THREE.Vector3(0.0265, 0.0205, -0.2135); // 🔫 M4A1 리시버 오른쪽
-      const gunGroup = sniper ? this.vm.awp : this.vm.gun;
+        : (pistol
+          ? new THREE.Vector3(0.030, 0.075, -0.185)   // 🔫 데저트 이글 오른쪽 배출구 (모델 무게중심 보정 포함)
+          : new THREE.Vector3(0.0265, 0.0205, -0.2135)); // 🔫 M4A1 리시버 오른쪽
+      const gunGroup = sniper ? this.vm.awp : (pistol ? this.vm.deagle : this.vm.gun);
       if (this.vm && gunGroup) {
         gunGroup.updateMatrixWorld(true);
         p.applyMatrix4(gunGroup.matrixWorld);      // 뷰모델 씨은 = 카메라 공간
@@ -8388,13 +8489,18 @@
           this._shellGeoSniper = new THREE.CylinderGeometry(0.0155, 0.0145, 0.078, 8);
           this._shellMatSniper = new THREE.MeshLambertMaterial({ color: 0xd9ae52 });
         }
+      } else if (pistol) {
+        if (!this._shellGeoPistol) {
+          this._shellGeoPistol = new THREE.CylinderGeometry(0.0072, 0.0068, 0.030, 6);
+          this._shellMatPistol = new THREE.MeshLambertMaterial({ color: 0xe4bb62 });
+        }
       } else if (!this._shellGeo) {
         this._shellGeo = new THREE.CylinderGeometry(0.0095, 0.0095, 0.036, 6);
         this._shellMat = new THREE.MeshBasicMaterial({ color: 0xe8c46a });
       }
-      const m = new THREE.Mesh(sniper ? this._shellGeoSniper : this._shellGeo,
+      const m = new THREE.Mesh(sniper ? this._shellGeoSniper : (pistol ? this._shellGeoPistol : this._shellGeo),
         fest ? (sniper ? this._shellMatCandyA : this._shellMatCandyM)
-             : (sniper ? this._shellMatSniper : this._shellMat));
+             : (sniper ? this._shellMatSniper : (pistol ? this._shellMatPistol : this._shellMat)));
       m.position.copy(p);
       const rY = U.rand(0, 6.28);
       m.rotation.set(Math.PI / 2, rY, 0);
@@ -8410,7 +8516,7 @@
         right.z * out + up.z * rise + fwd.z * ahead
       );
       const spin = [U.rand(-26, -16), U.rand(-14, 14), U.rand(-34, -18)];
-      this.shellsW.push({ m, v, spin, life: 5.0, floor: false, half: sniper ? 0.017 : 0.0105, flat: [Math.PI / 2, rY, 0] });
+      this.shellsW.push({ m, v, spin, life: 5.0, floor: false, half: sniper ? 0.017 : (pistol ? 0.0075 : 0.0105), flat: [Math.PI / 2, rY, 0] });
       while (this.shellsW.length > 40) { const o = this.shellsW.shift(); this.scene.remove(o.m); }
     }
 
@@ -9814,14 +9920,15 @@
       invuln: (on) => { game.P.hp = MAXHP; },
       /* ❄️ 무기·눈싸움 확인용 */
       setWeapon: (k) => {
-        const id = (k === 'snowball' || k === 'awp' || k === 'ak47' || k === 'karambit') ? k : 'm4a1';
+        const id = (k === 'snowball' || k === 'awp' || k === 'ak47' || k === 'karambit' || k === 'deagle') ? k : 'm4a1';
         game.settings.weapon = id;
         game.applyWeapon();
         return game.weapon;
       },
       /* 🔫🔪 검증용 — 골드 상점 무기 해금 */
       unlockWeapon: (id) => {
-        if (id === 'ak47') game.profile.ak47Unlocked = true;
+        if (id === 'deagle') game.profile.deagleUnlocked = true;
+        else if (id === 'ak47') game.profile.ak47Unlocked = true;
         else if (id === 'karambit') game.profile.karambitUnlocked = true;
         else if (id === 'awp') game.profile.awpUnlocked = true;
         else return false;
@@ -9883,6 +9990,7 @@
           xmasUnlocked: !!game.profile.xmasSkinUnlocked, snowballUnlocked: !!game.profile.snowballUnlocked,
           santaUnlocked: !!game.profile.santaUnlocked, awpUnlocked: !!game.profile.awpUnlocked,
           ak47Unlocked: !!game.profile.ak47Unlocked, karambitUnlocked: !!game.profile.karambitUnlocked,
+          deagleUnlocked: !!game.profile.deagleUnlocked,
           gold: game.goldCoins(), coins: game.coins(), charSkin: game.charSkinId(), invTab: game._invTab || 'gun',
           vmGun: game.vm.gun ? game.vm.gun.visible : null,
           vmSnow: game.vm.snowGun ? game.vm.snowGun.visible : null,
