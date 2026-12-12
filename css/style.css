@@ -722,6 +722,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 
 #boot{position:absolute;inset:0;z-index:80;display:grid;place-items:center;background:#06070a;transition:opacity .4s}
 #boot.done{opacity:0;pointer-events:none}
+/* 🛡 부팅 실패 — 오류 문구와 '다시 시도' 가 보이도록 (줄바꿈 허용) */
+#boot.boot-error{pointer-events:auto}
+#boot.boot-error #bootTxt{line-height:1.5;color:#ffb4ad;letter-spacing:.02em;white-space:normal}
 .boot-in{text-align:center;width:min(70vw,280px)}
 .boot-bar{height:2px;background:#1b2028;overflow:hidden;margin-bottom:10px}
 .boot-bar i{display:block;height:100%;width:8%;background:var(--amber);transition:width .3s}

@@ -357,18 +357,20 @@
 
       this.bindUI();
       this.bindInput();
-      this.bindNetworkHash();
+      /* 🛡 부팅 화면은 여기서 먼저 걷는다 — 아래의 계정·네트워크 초기화가
+         (서버 응답·저장 값 문제로) 실패해도 '불러오는 중…' 에 갇히지 않게. */
+      bootProgress(100);
+      hideBoot();
+      /* 나머지 초기화는 하나씩 따로 감싼다 — 하나가 실패해도 게임은 뜬다 */
+      safeInit('network hash', () => this.bindNetworkHash());
       /* ☁ 저장된 계정으로 이어하기 (로그인 안 했으면 예전처럼 로컬 플레이) */
-      this.accountInit();
-      this.resize();
-      window.addEventListener('resize', () => this.resize());
-      window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
+      safeInit('account', () => this.accountInit());
+      safeInit('resize', () => this.resize());
+      window.addEventListener('resize', () => { try { this.resize(); } catch (e) {} });
+      window.addEventListener('orientationchange', () => setTimeout(() => { try { this.resize(); } catch (e) {} }, 200));
       document.addEventListener('visibilitychange', () => {
         if (document.hidden && this.state === 'playing') this.pause();
       });
-
-      $('bootFill').style.width = '100%';
-      setTimeout(() => $('boot').classList.add('done'), 220);
       const VER = ($('verTag') && $('verTag').textContent.trim()) || 'ALPHA v1.7.5';
       const checkUpdate = () => {
         if (this.state !== 'menu') return;
@@ -2684,7 +2686,7 @@
       if (id === 'lobbyScreen') { this.syncMapUI(); this.syncCoinChips(); this.syncAttendPill(); }
       /* 판 밖으로 나가면 말하던 웨이브 안내를 끊는다 */
       if (id !== 'pause') this.stopWaveTts();
-      this.updateBgm();
+      safeInit('bgm', () => this.updateBgm());
     }
     hideScreens() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); }
 
@@ -3426,10 +3428,13 @@
     ensureBgm() {
       if (this._bgm) return this._bgm;
       if (typeof Audio === 'undefined') return null;
-      const el = new Audio('audio/lobby_bgm.mp3?v=278');
-      el.loop = true;
-      el.preload = 'auto';
-      el.volume = 0;
+      let el;
+      try {
+        el = new Audio('audio/lobby_bgm.mp3?v=279');
+        el.loop = true;
+        el.preload = 'auto';
+        el.volume = 0;
+      } catch (e) { return null; }
       this._bgm = el;
       /* 첫 터치·키로 브라우저의 자동재생 잠금이 풀리면 바로 시작 */
       const kick = () => { this._bgmGesture = true; this.updateBgm(); };
@@ -9645,6 +9650,64 @@
   }
 
   function r2(n) { return Math.round(n * 100) / 100; }
+
+  /* ============================================================
+     🛡 부팅 안전장치
+     · bootProgress/hideBoot : 부팅 화면 진행률·닫기 (없는 요소여도 조용히 넘어간다)
+     · bootFail : 부팅 화면에 실제 오류 문구 + '다시 시도' 버튼을 띄운다
+     · safeInit : 중요하지 않은 초기화를 감싼다 — 실패해도 게임 시작을 막지 않는다
+     ============================================================ */
+  function bootProgress(pct) {
+    try {
+      const f = document.getElementById('bootFill');
+      if (f) f.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    } catch (e) {}
+  }
+  function hideBoot() {
+    try {
+      const b = document.getElementById('boot');
+      if (!b) return;
+      b.classList.remove('boot-error');
+      setTimeout(() => { try { b.classList.add('done'); } catch (e) {} }, 160);
+    } catch (e) {}
+  }
+  function bootFail(msg, err) {
+    window.__lsfBootError = { msg: String(msg || '오류'), detail: err ? String(err.stack || err.message || err) : '' };
+    try { console.error('[boot]', msg, err); } catch (e) {}
+    try {
+      const b = document.getElementById('boot');
+      if (b) { b.classList.remove('done'); b.classList.add('boot-error'); }
+      const t = document.getElementById('bootTxt');
+      const detail = err && (err.message || err.name) ? ' — ' + (err.message || err.name) : '';
+      if (t) t.textContent = String(msg || '시작하지 못했어요') + detail;
+      bootProgress(100);
+      const fill = document.getElementById('bootFill');
+      if (fill) fill.style.background = '#e0554f';
+      let box = document.getElementById('bootRetry');
+      if (!box) {
+        box = document.createElement('button');
+        box.id = 'bootRetry';
+        box.type = 'button';
+        box.textContent = '다시 시도';
+        box.style.cssText = 'margin-top:14px;padding:10px 18px;border-radius:8px;border:0;background:#f59e0b;color:#1a1204;font-weight:700;font-size:14px;cursor:pointer';
+        box.onclick = () => { try { location.reload(); } catch (e) {} };
+        const host = b && (b.querySelector('.boot-in') || b);
+        if (host) host.appendChild(box);
+      }
+      /* 어디에 붙였든 화면 가운데 보이도록 */
+      const host2 = b && b.querySelector('.boot-in');
+      if (host2) {
+        host2.style.textAlign = 'center';
+        if (t) t.style.whiteSpace = 'normal';
+      }
+    } catch (e) {}
+  }
+  function safeInit(label, fn) {
+    try { return fn(); } catch (e) {
+      try { console.warn('[boot] ' + label + ' 초기화 실패', e); } catch (e2) {}
+      return null;
+    }
+  }
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
@@ -9654,10 +9717,20 @@
      ============================================================ */
   function boot() {
     if (!window.THREE) {
-      document.getElementById('bootTxt').textContent = 'Three.js를 불러오지 못했어요 · 인터넷 연결을 확인해 주세요';
+      bootFail('Three.js 를 불러오지 못했어요 · 인터넷 연결을 확인해 주세요');
       return;
     }
-    const game = new Game();
+    let game;
+    try {
+      game = new Game();
+    } catch (err) {
+      /* 🛡 어떤 이유로든 게임 초기화가 실패하면 '불러오는 중…' 에 갇히지 않고
+         실제 오류 문구를 보여 준다 (사용자가 상황을 알 수 있게) */
+      bootFail('게임을 시작하지 못했어요', err);
+      return;
+    }
+    bootProgress(100);
+    hideBoot();
     window.__lsf = {
       game,
       state: () => ({
@@ -9883,7 +9956,7 @@
       trySlide: (force) => game.startSlide(force !== false),
     };
     /* 🎵 메인/로비 BGM — 첫 화면부터 준비해 두고, 첫 터치에 맞춰 재생을 시도한다 */
-    try { game.updateBgm(); } catch (e) {}
+    safeInit('bgm', () => game.updateBgm());
     window.__lsfReady = true;
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
