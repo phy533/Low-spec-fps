@@ -883,7 +883,9 @@ window.LSF = window.LSF || {};
 
   /* ---------- audio ---------- */
   U.Audio = class {
-    constructor() { this.ctx = null; this.on = true; this.noiseBuf = null; this.gunBuf = null; this.gunTrying = false; }
+    constructor() { this.ctx = null; this.on = true; this.noiseBuf = null; this.gunBuf = null; this.gunTrying = false;
+      /* 🎯 카스 AWP 효과음 세트 — 이름 → 디코드된 AudioBuffer */
+      this.sfx = {}; this.sfxTrying = {}; }
     init() {
       if (this.ctx) return;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -898,6 +900,64 @@ window.LSF = window.LSF || {};
       this.master.gain.value = 0.5;
       this.master.connect(this.ctx.destination);
       this.loadGunSample();
+      this.loadSfx();
+    }
+    /* 🎯 카스 AWP 효과음 세트 — 총성 · 노리쇠 · 탄창 빼기/끼우기 (audio/awp_*.mp3)
+       lmg_fire01.mp3 와 같이 한 번만 디코드해 두고, 재생할 때마다 새 소스로 얹는다 */
+    loadSfx() {
+      this.loadSfxOne('awpShot', 'audio/awp_shot.mp3');
+      this.loadSfxOne('awpBolt', 'audio/awp_bolt.mp3');
+      this.loadSfxOne('awpClipOut', 'audio/awp_clipout.mp3');
+      this.loadSfxOne('awpClipIn', 'audio/awp_clipin.mp3');
+      this.loadSfxOne('m4ClipOut', 'audio/m4a1_clipout.mp3');
+      this.loadSfxOne('m4ClipIn', 'audio/m4a1_clipin.mp3');
+      this.loadSfxOne('m4Bolt', 'audio/m4a1_bolt_release.mp3');
+    }
+    loadSfxOne(name, url) {
+      if (!this.ctx || this.sfx[name] || this.sfxTrying[name]) return;
+      if (!window.fetch) return;
+      this.sfxTrying[name] = true;
+      const ctx = this.ctx;
+      fetch(url, { cache: 'force-cache' })
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('sfx ' + r.status))))
+        .then((ab) => new Promise((res, rej) => {
+          let settled = false;
+          const ok = (b) => { if (!settled) { settled = true; res(b); } };
+          const bad = (e) => { if (!settled) { settled = true; rej(e || new Error('decode')); } };
+          try {
+            const p = ctx.decodeAudioData(ab, ok, bad);
+            if (p && p.then) p.then(ok).catch(bad);
+          } catch (e) { bad(e); }
+        }))
+        .then((b) => { this.sfx[name] = b; this.sfxTrying[name] = false; })
+        .catch(() => { this.sfxTrying[name] = false; });
+    }
+    /* 샘플 한 조각 — delay(초) 뒤에 vol 로, rate 로 피치를 살짝 바꿔 재생
+       · 끝에 20ms 페이드를 넣어 잘린 소리의 '딸깍'을 막는다
+       · 버퍼가 아직 없으면 false — 부르는 쪽이 합성음으로 대신한다 */
+    playSfx(name, o) {
+      o = o || {};
+      if (!this.on || !this.ctx) return false;
+      const b = this.sfx[name];
+      if (!b) return false;
+      const rate = o.rate || 1;
+      const dur = (b.duration || 0.2) / rate;
+      const t = this.ctx.currentTime + Math.max(0, o.delay || 0);
+      const src = this.ctx.createBufferSource();
+      src.buffer = b;
+      src.playbackRate.value = rate;
+      const g = this.ctx.createGain();
+      const v = o.vol == null ? 1 : o.vol;
+      g.gain.setValueAtTime(v, t);
+      if (dur > 0.06) {
+        g.gain.setValueAtTime(v, t + dur - 0.02);
+        g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      }
+      const p = this._panNode(o.pan);
+      src.connect(g);
+      if (p) { g.connect(p); p.connect(this.master); } else g.connect(this.master);
+      src.start(t); src.stop(t + dur + 0.02);
+      return true;
     }
     /* 🎯 M4A1 진짜 총성 — audio/lmg_fire01.mp3 를 한 번만 디코드해 두고 매 발마다 새 소스로 겹쳐 재생 */
     loadGunSample() {
@@ -1009,13 +1069,16 @@ window.LSF = window.LSF || {};
       this._tone(135, 38, 0.11, 0.34, 'sawtooth');
     }
     enemyShot() { this._noise(0.14, 0.24, 'bandpass', 1700, 1.1, 280); }
-    /* 🎯 AWP 저격총 — 묵직하게 터지는 저음 크랙 + 넓게 퍼지는 산울림
-       · 아주 짧은 고역 크랙(방아쇠·약실 폭발) → 넓은 대역의 폭발 본체 → 40Hz 서브 베이스
-       · 그 뒤 벌판을 타고 좌우로 번지는 메아리 3번 */
+    /* 🎯 AWP 저격총 — 카스 AWP 총성 샘플 (audio/awp_shot.mp3)
+       · 샘플을 아직 못 받았거나 디코드가 실패하면 아래 합성음으로 대신한다
+       · 음량: lmg_fire01.mp3(0.85)보다 살짝 크게, 다른 소리를 덮지 않을 만큼만 (0.45) */
     awpShot() {
       if (!this.on) return;
       this.init();
       if (!this.ctx) return;
+      /* 0) 카스 AWP 총성 — 매 발 피치를 아주 조금 흔들어 반복감을 없앤다 */
+      if (this.playSfx('awpShot', { vol: 0.45, rate: 0.99 + Math.random() * 0.02 })) return;
+      /* --- 폴백: 샘플이 없을 때의 합성음 (저음 크랙 + 넓은 폭발 + 서브 베이스 + 메아리) --- */
       /* 0) 방아쇠가 끊기는 순간의 날카로운 크랙 */
       this._nzAt(0, 0.030, 0.60, 'highpass', 3400, 0.7, 1500, 0);
       this._nzAt(0.004, 0.045, 0.34, 'bandpass', 2600, 1.1, 1200, 0);
@@ -1037,10 +1100,25 @@ window.LSF = window.LSF || {};
        ① 끝까지 당겨진 '철컥' ② 앞으로 미는 쇠 마찰 ③ 약실에 물리는 '착' ④ 손잡이 잠금
        opts.push / opts.lock = 지금부터 그 동작까지 걸리는 시간(초) — 장전·사격 뒤 사이클이 서로 다르다 */
     awpBolt(opts) {
-      if (!this.on || !this.ctx) return;
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
       opts = opts || {};
       const push = Math.max(0, opts.push == null ? 0.07 : opts.push);
       const lock = Math.max(push + 0.05, opts.lock == null ? 0.30 : opts.lock);
+      /* 카스 AWP 노리쇠 샘플이 있으면 그것으로 — 당기는 순간과 미는 순간 두 번 */
+      if (this.sfx.awpBolt) {
+        /* ① 노리쇠를 끝까지 당겨 손잡이가 걸리는 '철컥' — 지금 이 순간 */
+        if (!opts.noDraw) this.playSfx('awpBolt', { vol: 0.55, rate: 0.98 + Math.random() * 0.04 });
+        /* ② 5발째처럼 노리쇠를 열어 두는 경우에는 미는 소리를 내지 않는다 (장전 끝에 다시 난다) */
+        if (!opts.hold) {
+          this.playSfx('awpBolt', { delay: push, vol: 0.50, rate: 1.06 });
+          /* ③ 손잡이를 내려 잠그는 작은 딸깍 — 샘플이 채우지 못하는 마지막 박자 */
+          this._tnAt(lock + 0.02, 780, 420, 0.04, 0.10, 'square');
+        }
+        return;
+      }
+      /* --- 폴백: 샘플이 없을 때의 합성음 --- */
       /* ① 노리쇠가 끝까지 당겨져 손잡이가 걸리는 단단한 금속음 + 탄피 배출 딸깍 */
       this._tnAt(0, 1500, 780, 0.045, 0.15, 'square');
       this._nzAt(0, 0.05, 0.22, 'bandpass', 3000, 1.6, 1400);
@@ -1060,6 +1138,15 @@ window.LSF = window.LSF || {};
     reloadAwp(dur) {
       dur = dur || 3.4;
       const at = (p) => Math.max(0, p * dur);
+      /* 카스 AWP 탄창 샘플 — 뷰모델 박자에 맞춰 배치한다
+         · 빼기: p=0.12 에 탄창이 내려가기 시작 → 0.13초 뒤 멈치 클릭, 그 뒤 탄창이 툭 빠진다
+         · 끼우기: p=0.53 에 시작 → 0.42초 뒤 '착' 이 탄창이 끝까지 물리는 p≈0.65 에 맞는다 */
+      if (this.sfx.awpClipOut && this.sfx.awpClipIn) {
+        this.playSfx('awpClipOut', { delay: at(0.115), vol: 0.45 });
+        this.playSfx('awpClipIn', { delay: at(0.53), vol: 0.50 });
+        return;
+      }
+      /* --- 폴백: 샘플이 없을 때의 합성음 --- */
       /* ① 탄창 멈치를 누르고 빈 탄창이 툭 빠진다 */
       this._tnAt(at(0.11), 560, 260, 0.04, 0.17, 'square');
       this._nzAt(at(0.11), 0.05, 0.19, 'bandpass', 1800, 1.5, 800);
@@ -1109,6 +1196,17 @@ window.LSF = window.LSF || {};
     headshot() { this._tone(2200, 1500, 0.09, 0.16, 'sawtooth'); }
     kill() { this._tone(700, 1400, 0.12, 0.13, 'triangle'); }
     reload() {
+      /* 🎯 M4A1 장전 — 카스 M4A1 탄창·노리쇠 샘플이 있으면 그걸로 3단계를 뷰모델 박자에 맞춘다
+         · 빼기: 0.30초(p≈0.10) 탄창이 내려오기 시작 → 0.18초 뒤 '툭' 빠지는 소리
+         · 끼우기: 1.18초(p≈0.40) 새 탄창이 올라오기 시작 → 0.44초 뒤 '착' = p≈0.55 자리 물림
+         · 노리쇠: 2.21초(p≈0.75) 손바닥으로 멈치를 친다 */
+      if (this.sfx.m4ClipOut && this.sfx.m4ClipIn && this.sfx.m4Bolt) {
+        this.playSfx('m4ClipOut', { delay: 0.30, vol: 0.45 });
+        this.playSfx('m4ClipIn', { delay: 1.18, vol: 0.50 });
+        this.playSfx('m4Bolt', { delay: 2.21, vol: 0.50 });
+        return;
+      }
+      /* --- 폴백: 샘플이 없을 때의 합성음 --- */
       // 1) 320ms (p=0.11): mag release click & pull out
       setTimeout(() => { this._tone(480, 220, 0.05, 0.18, 'triangle'); this._noise(0.11, 0.18, 'bandpass', 1400, 1.4, 700); }, 320);
       // 2) 1620ms (p=0.55): insert & lock fresh mag (solid clack-thump)

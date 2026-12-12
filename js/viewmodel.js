@@ -129,6 +129,7 @@
       this.boltOpen = 0;      // 1 = 노리쇠 열려 있음 (5발째 뒤)
       this.boltHold = false;  // 이번 발사 뒤 노리쇠를 열어 둘지
       this.awpEjectPending = false; // 🎯 발사 뒤 노리쇠를 끝까지 당기는 순간에 탄피를 뺀다
+      this.awpCloseDone = false;    // 장전 끝에 열린 노리쇠를 밀어 잠그는 소리를 한 번만
       this.poseHip = Object.assign({}, this.poseHipM4);
       this.adsPos = Object.assign({}, this.adsM4);
       this.reloadDurM4 = 2.95;
@@ -841,6 +842,7 @@
         this.awpEjectPending = false;
         this.awpPullAtReload = 0;
         this.awpPullDone = false;
+        this.awpCloseDone = false;
         this.awpEjectAtPull = false;
         this.awpAmmo = 5;
         if (this.awpBolt) { this.awpBolt.rotation.z = 0; this.awpBolt.position.set(0.024, 0.018, -0.060); }
@@ -1224,6 +1226,7 @@
         this.awpEjectPending = false;
         this.awpPullAtReload = this.boltOpen ? 0 : 1;
         this.awpPullDone = false;
+        this.awpCloseDone = false;
         this.awpEjectAtPull = (this.awpAmmo > 0);
         return;
       }
@@ -1655,6 +1658,11 @@
         } else if (this.boltOpen) {
           rot = 1.45; pull = 0.105;
           if (p >= 0.80) {
+            /* 🔥 마지막 탄 뒤 열어 둔 노리쇠를 장전 끝에 앞으로 밀고 잠그는 순간 — 그 박자에 소리 */
+            if (!this.awpPullAtReload && !this.awpCloseDone) {
+              this.awpCloseDone = true;
+              if (this.onAwpBoltPull) this.onAwpBoltPull(false, { noDraw: true, push: 0, lock: (0.91 - p) * this.reloadDur });
+            }
             const k = sm((p - 0.80) / 0.11);
             rot = 1.45 * (1 - k);
             pull = 0.105 * (1 - k);
@@ -1707,7 +1715,7 @@
         if (t >= 0.30 && this.awpEjectPending) {
           this.awpEjectPending = false;
           /* 사격 뒤 사이클 — 앞으로 미는 0.37 · 잠그는 0.60 박자에 소리를 맞춘다 */
-          if (this.onAwpBoltPull) this.onAwpBoltPull(true, { push: 0.37 - t, lock: 0.60 - t });
+          if (this.onAwpBoltPull) this.onAwpBoltPull(true, { push: 0.37 - t, lock: 0.60 - t, hold: !!this.boltHold });
         }
         if (t < 0) { /* 반동 여운 — 노리쇠는 그대로 두고 오른손도 그립에 둔다 */ }
         else if (t < 0.10) { rot = 1.45 * sm(t / 0.10); boltK = sm(t / 0.07); }
