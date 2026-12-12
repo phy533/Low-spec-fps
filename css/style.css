@@ -669,6 +669,22 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .tbtn.leanr{left:calc(60px + var(--safeL));top:calc(148px + var(--safeT) + clamp(92px,21vh,136px));width:44px;height:44px;font-size:13px}
 .tbtn.leanl.on,.tbtn.leanr.on{border-color:#7dd3fc;color:#dbeafe;background:rgba(125,211,252,.26)}
 
+/* 🎯 AWP 조준 조이스틱 — 스코프 중 전용 시점 스틱 (버튼 위치 편집에서 같이 옮길 수 있다) */
+.awp-pad{position:absolute;right:calc(244px + var(--safeR));bottom:calc(18px + var(--safeB));
+  width:112px;height:112px;border-radius:50%;z-index:16;pointer-events:auto;touch-action:none;
+  background:radial-gradient(circle at 50% 50%, rgba(12,24,34,.30) 0%, rgba(12,24,34,.50) 58%, rgba(12,24,34,.72) 100%);
+  border:1px solid rgba(150,208,255,.35);box-shadow:inset 0 0 20px rgba(0,0,0,.28)}
+.awp-pad.hidden{display:none}
+.awp-pad.on{border-color:rgba(196,238,255,.9);box-shadow:inset 0 0 20px rgba(120,200,255,.22),0 0 12px rgba(120,200,255,.18)}
+.awp-pad .aim-knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+  background:rgba(206,238,255,.18);border:1px solid rgba(200,236,255,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.awp-pad.on .aim-knob{background:rgba(214,244,255,.36);border-color:rgba(230,248,255,.92)}
+.awp-pad b{position:absolute;left:0;right:0;bottom:-13px;text-align:center;font-family:var(--mono);
+  font-size:8.5px;font-weight:800;letter-spacing:.18em;color:rgba(206,234,255,.7)}
+#hudEditor .awp-pad{outline:1px dashed rgba(255,194,71,.85);outline-offset:6px}
+#hudEditor .awp-pad.sel{outline-style:solid;outline-color:#fff;outline-width:2px}
+
 /* ---------- scoreboard ---------- */
 #sbWrap{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(3,4,6,.72);pointer-events:auto}
 .sb{width:min(92vw,560px);background:rgba(10,12,16,.97);border:1px solid var(--line);border-top:2px solid var(--amber);padding:14px 16px}
@@ -1396,3 +1412,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .lb-gear.lb-note svg{width:clamp(13px,3.2vh,17px);height:auto;aspect-ratio:1/1;flex:0 0 auto}
 .lb-gear.lb-note b{font-family:var(--mono);font-size:clamp(9px,2.05vh,11.5px);font-weight:800;
   letter-spacing:.04em;line-height:1;white-space:nowrap}
+
+/* 🛒 일반 상점 카테고리 탭 — 인벤토리 탭과 같은 모양, 위 여백만 조금 줄인다 */
+#goldShopModal .inv-tabs{margin:2px 0 8px}
+@media (max-height:470px){ #goldShopModal .inv-tabs{margin:0 0 6px} }

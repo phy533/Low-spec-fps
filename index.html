@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=275">
+<link rel="stylesheet" href="css/style.css?v=276">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -185,6 +185,8 @@
     <div class="tbtn sprint" id="btnSprint"><span>달리기</span></div>
     <div class="tbtn leanl" id="btnLeanL"><span>◀</span></div>
     <div class="tbtn leanr" id="btnLeanR"><span>▶</span></div>
+    <!-- 🎯 AWP 조준 조이스틱 — 스코프를 보는 동안만 나타난다 (버튼 위치 편집에서 옮길 수 있음) -->
+    <div id="awpAimPad" class="awp-pad hidden"><i id="awpAimKnob" class="aim-knob"></i><b>AIM</b></div>
   </div>
 
   <!-- ============ MENU (타이틀) ============ -->
@@ -195,7 +197,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.13</span>
+      <span class="ver" id="verTag">ALPHA v1.8.14</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -407,7 +409,25 @@
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
         <div class="log-item">
-          <div class="log-ver">ALPHA v1.8.13</div>
+          <div class="log-ver">ALPHA v1.8.14</div>
+          <ul>
+            <li>🎯 <b>AWP 조준 조이스틱</b> — 스코프를 보는 동안 오른쪽 아래에 <b>전용 시점 스틱(AIM)</b>이 뜹니다. 그 손으로 스틱을 밀어 <b>부드럽게 조준</b>하고, <b>다른 손으로 발사</b>를 따로 누를 수 있습니다. <b>버튼 위치 편집</b>에서 위치·크기를 바꿀 수 있습니다</li>
+            <li>🚫 설정의 <b>발사 중 시점 회전</b>은 없앴습니다 (조준 조이스틱이 그 역할을 대신합니다)</li>
+            <li>❄️ <b>스노우볼 건 빙결</b> — 적이 눈덩이에 맞으면 <b>2.5초 동안 이동 속도 절반</b>, <b>3발째</b> 맞으면 <b>3초 동안 완전히 얼어붙습니다</b> (파란 얼음 결정이 몸을 감싸고, 얼었을 때 흘러가는 시간이 표시됩니다)</li>
+            <li>🌫 <b>사망 후 로비로 돌아오면 화면이 뿌옇게 남던 문제</b>를 고쳤습니다 — 죽은 화면 블러·붉은 테두리를 로비로 나갈 때 같이 걷어 냅니다</li>
+            <li>🛣 <b>대로 양옆 보도를 도로에 합쳤습니다</b> — 파란 줄 안쪽(보도 + 차도)이 턱·경계선 없이 <b>하나의 넓은 아스팔트</b>로 이어집니다 (보도 턱이 도로를 가로지르지 않습니다)</li>
+            <li>🏙 <b>건물 네 채를 2×2 로 정렬</b>했습니다 — 북쪽에 떨어져 있던 <b>D 건물을 A 와 같은 높이·Bb 와 같은 폭</b>으로 옮겼습니다 (계단·문·주변 엄폐물도 같이 이동)</li>
+            <li>🧱 <b>바깥 담장</b>을 완전히 평평하게 — 위를 덮고 있던 눈 판(튀어나온 턱)과 모서리 기둥 장식을 없앴습니다</li>
+            <li>🚪 <b>건물 남쪽 문</b>이 문틀에서 1.8m 벗어나 벽을 뚫고 떠 있던 것을 <b>문틀 안</b>으로 맞췄습니다</li>
+            <li>🛒 <b>상점 NPC</b>를 카운터 <b>정가운데 뒤</b>에 세우고, <b>가게 안 바닥에 눈더미가 쌓이지 않게</b> 했습니다</li>
+            <li>🧊 <b>컨테이너가 계단을 뚫고 있던 문제</b>를 고쳤습니다 — 건물 D 동쪽 벽 옆 빈 자리로 옮겼습니다</li>
+            <li>🪜 <b>외부 콘크리트 계단</b>을 건물 벽에 <b>틈없이 붙였습니다</b> (계단·참·난간 모두)</li>
+            <li>🛒 <b>일반 상점에 카테고리 탭</b>을 넣었습니다 — 인벤토리처럼 <b>무기</b> · <b>스킨</b></li>
+            <li>💎 <b>AWP 가격을 2000 골드 코인</b>으로 올렸습니다</li>
+          </ul>
+        </div>
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.14</div>
           <ul>
             <li>🎯 <b>AWP 소리를 카스 원본 효과음 세트</b>로 바꿨습니다 — <b>총성 · 노리쇠 철컥 · 탄창 빼기/끼우기</b> 소리가 <b>실제로 그 동작을 하는 순간</b>에 맞춰 납니다</li>
             <li>🔫 <b>M4A1 장전 소리</b>도 카스 원본으로 바꿨습니다 — <b>탄창 빼는 소리 → 새 탄창 끼우는 소리 → 노리쇠 멈치 치는 소리</b>가 손놀림과 같은 박자로 납니다</li>
@@ -429,7 +449,6 @@
             <li>🎄 <b>크리스마스 AWP</b>가 나왔습니다 — 크리스마스 상점에서 <b>100코인</b>. 진홍 스톡 · 솔잎 리시버 · 금색 트림 · 지팡이 사탕 줄무늬, 반짝이는 전구와 흔들리는 별 참, 축제색 <b>.338 예광탄과 탄피</b>까지 (인벤토리 소총 탭에서 기본 AWP ↔ 크리스마스 AWP)</li>
             <li>🎄 <b>크리스마스 M4A1</b>도 한정 스킨답게 강화했습니다 — 전구 반짝임 · 금색 트림 · 사탕 줄무늬 탄창 · 흔들리는 별 참 · 축제색 불꽃과 예광탄·탄피</li>
             <li>🎯 AWP <b>.338 탄피</b>는 이제 발사 순간이 아니라 <b>노리쇠를 끝까지 당기는 순간</b>에 튀어나옵니다 (발사 0.25초 뒤 · 장전 첫 노리쇠 당김도 같음)</li>
-            <li>🔫 설정에 <b>발사 중 시점 회전</b>을 넣었습니다(기본 꺼짐) — 켜면 <b>발사 버튼을 누른 채로 끌어도</b> 사격을 계속하면서 그 손으로 시점을 돌립니다</li>
             <li>🛷 <b>슬라이드</b>를 전용 버튼으로 뺐습니다 — 슬라이드 버튼을 눌러야만 미끄러지고(쿨타임 1.5초 · 기력 5), 앉기와는 따로 동작합니다. HUD 편집기에서 위치·크기를 바꿀 수 있습니다</li>
             <li>📋 로비 왼쪽 위 <b>← 메인으로</b> 옆에 <b>[패치노트]</b> 버튼을 넣었습니다 — 누르면 바로 <b>업데이트 로그</b>가 열립니다</li>
             <li>📐 기본 HUD 버튼 자리를 다시 잡아 <b>서로 겹치던 문제</b>를 고쳤습니다 — 달리기 ↔ 재장전, 왼쪽 기울이기(◀ ▶) ↔ 미니맵이 더 이상 겹치지 않습니다</li>
@@ -886,10 +905,6 @@
         <button class="toggle on" id="shakeTog">ON</button>
       </div>
       <div class="setting row">
-        <span>발사 중 시점 회전<small class="hint-line">발사 버튼을 누른 채로 끌면 그 손으로도 시점을 돌립니다</small></span>
-        <button class="toggle" id="fireLookTog">꺼짐</button>
-      </div>
-      <div class="setting row">
         <span>미니맵<small class="hint-line">왼쪽에 지도·적·팀원을 보여 줍니다 (대전에서는 적 위치를 숨겨요)</small></span>
         <button class="toggle on" id="minimapTog">ON</button>
       </div>
@@ -1052,6 +1067,7 @@
       <div class="tbtn sprint ed-btn" data-id="btnSprint"><span>달리기</span></div>
       <div class="tbtn leanl ed-btn" data-id="btnLeanL"><span>◀</span></div>
       <div class="tbtn leanr ed-btn" data-id="btnLeanR"><span>▶</span></div>
+      <div class="awp-pad ed-btn" data-id="awpAim"><i class="aim-knob"></i><b>AIM</b></div>
       <!-- 🎯 AWP 배율 조정 슬라이더 — 게임 안 스코프(.sc-wrap)와 똑같은 마크업·클래스를 써서
            편집한 위치·크기가 실제 조준 화면에서 100% 똑같이 나온다 -->
       <div class="sc-wrap ed-btn" data-id="awpZoom">
@@ -1108,7 +1124,7 @@
     </div>
   </section>
 
-  <!-- ============ 🛒 일반 코인 상점 (M4A1 카모 스킨) ============ -->
+  <!-- ============ 🛒 일반 코인 상점 (무기 · 스킨) ============ -->
   <section class="screen" id="goldShopModal">
     <div class="panel wide">
       <header>
@@ -1118,6 +1134,10 @@
           <button class="x" id="goldShopClose" type="button">✕</button>
         </div>
       </header>
+      <div class="inv-tabs" id="goldShopTabs">
+        <button class="inv-tab on" data-goldtab="weapon" type="button">무기</button>
+        <button class="inv-tab" data-goldtab="skin" type="button">스킨</button>
+      </div>
       <div class="shop-body" id="goldShopBody"></div>
     </div>
   </section>
@@ -1269,14 +1289,14 @@
     </div>
   </section>
 
-<script src="js/util.js?v=275"></script>
-<script src="js/map_anyang.js?v=275"></script>
-<script src="js/world.js?v=275"></script>
-<script src="js/soldier.js?v=275"></script>
-<script src="js/viewmodel.js?v=275"></script>
-<script src="js/net.js?v=275"></script>
-<script src="js/db.js?v=275"></script>
-<script src="js/game.js?v=275"></script>
+<script src="js/util.js?v=276"></script>
+<script src="js/map_anyang.js?v=276"></script>
+<script src="js/world.js?v=276"></script>
+<script src="js/soldier.js?v=276"></script>
+<script src="js/viewmodel.js?v=276"></script>
+<script src="js/net.js?v=276"></script>
+<script src="js/db.js?v=276"></script>
+<script src="js/game.js?v=276"></script>
 <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(() => {}); }</script>
 </body>
 </html>

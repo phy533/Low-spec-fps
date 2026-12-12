@@ -44,7 +44,7 @@
   const CASH_WAVE = 10;       // 웨이브 클리어
   const SHOP_RANGE = 3.2;     // NPC 상호작용 거리(m)
   const M4_SKIN_PRICE = 100;  // 🎨 M4A1 카모 스킨 — 일반 상점 가격(골드 코인)
-  const AWP_PRICE = 1000;     // 🎯 AWP — 일반 상점 가격(골드 코인)
+  const AWP_PRICE = 2000;     // 🎯 AWP — 일반 상점 가격(골드 코인)
   const LEAN_ANGLE = 0.314;  // ≈ 18°
   const ROOM_CHARS = '0123456789';
 
@@ -251,7 +251,7 @@
 
       this.settings = {
         sens: 1.0, adsSens: 0.7, name: '플레이어', sound: true, shake: true, adsMode: 'toggle', skin: 'default', charSkin: 'default', btnPos: {}, map: 'arena',
-        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid', awpZoom: 2.0, minimap: true, fireLook: false,
+        aimAssist: false, autoFire: false, weapon: 'm4a1', gfx: 'mid', awpZoom: 2.0, minimap: true,
         awpSkin: 'default'
       };
       this.profile = {
@@ -844,8 +844,25 @@
     }
     openGoldShop() {
       this.syncCoinChips();
+      this.syncGoldShopTabs();
       this.renderGoldShop();
       this.showScreen('goldShopModal');
+      this.audio.ui();
+    }
+    /* 🛒 일반 상점 — 인벤토리처럼 무기 · 스킨 두 칸 */
+    goldShopTab() { return this._goldShopTab === 'skin' ? 'skin' : 'weapon'; }
+    syncGoldShopTabs() {
+      const cur = this.goldShopTab();
+      document.querySelectorAll('#goldShopTabs .inv-tab').forEach((b) => {
+        b.classList.toggle('on', b.getAttribute('data-goldtab') === cur);
+      });
+    }
+    setGoldShopTab(t) {
+      const v = t === 'skin' ? 'skin' : 'weapon';
+      if (v === this._goldShopTab) return;
+      this._goldShopTab = v;
+      this.syncGoldShopTabs();
+      this.renderGoldShop();
       this.audio.ui();
     }
     /* ============================================================
@@ -853,12 +870,19 @@
        ============================================================ */
     renderGoldShop() {
       this.syncCoinChips();
+      this.syncGoldShopTabs();
       const body = $('goldShopBody');
       if (!body) return;
       const defs = this.camoDefs();
       const have = this.goldCoins();
       const price = M4_SKIN_PRICE;
-      body.innerHTML = this.goldShopAwpCard(have) + (Object.keys(defs).map((id) => {
+      /* 무기 칸 — 총기류(AWP) */
+      if (this.goldShopTab() === 'weapon') {
+        body.innerHTML = this.goldShopAwpCard(have);
+        return;
+      }
+      /* 스킨 칸 — M4A1 카모 4종 */
+      body.innerHTML = (Object.keys(defs).map((id) => {
         const d = defs[id];
         const equipped = this.settings.skin === id;
         const owned = this.m4SkinsOwned().indexOf(id) >= 0;
@@ -2543,6 +2567,14 @@
       go('btnShop', () => { this.enterFullscreen(); this.audio.ui(); this.openShop(); });
       go('shopClose', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
       go('goldShopClose', () => { this.showScreen('lobbyScreen'); this.audio.ui(); });
+      /* 🛒 일반 상점 카테고리 — 무기 · 스킨 (인벤토리와 같은 탭 디자인) */
+      const goldTabs = $('goldShopTabs');
+      if (goldTabs) {
+        goldTabs.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-goldtab]');
+          if (b) this.setGoldShopTab(b.getAttribute('data-goldtab'));
+        });
+      }
       /* 🎨 일반 상점 — M4A1 카모 스킨 */
       const goldBody = $('goldShopBody');
       if (goldBody) {
@@ -2946,12 +2978,6 @@
         $('soundTog').classList.toggle('on', this.settings.sound);
         this.saveSettings();
       });
-      go('fireLookTog', () => {
-        this.settings.fireLook = !this.settings.fireLook;
-        $('fireLookTog').textContent = this.settings.fireLook ? '켜짐' : '꺼짐';
-        $('fireLookTog').classList.toggle('on', this.settings.fireLook);
-        this.saveSettings();
-      });
       go('shakeTog', () => {
         this.settings.shake = !this.settings.shake;
         $('shakeTog').textContent = this.settings.shake ? '켜짐' : '꺼짐';
@@ -3054,10 +3080,6 @@
       $('soundTog').classList.toggle('on', this.settings.sound);
       $('shakeTog').textContent = this.settings.shake ? '켜짐' : '꺼짐';
       $('shakeTog').classList.toggle('on', this.settings.shake);
-      if ($('fireLookTog')) {
-        $('fireLookTog').textContent = this.settings.fireLook ? '켜짐' : '꺼짐';
-        $('fireLookTog').classList.toggle('on', !!this.settings.fireLook);
-      }
       this.syncMinimapUI();
       $('adsModeTog').textContent = this.settings.adsMode === 'toggle' ? '토글' : '홀드';
       $('adsModeTog').classList.toggle('on', true);
@@ -3125,6 +3147,9 @@
         const p = bp[id];
         el.style.transform = p ? this.btnTransform(p, id) : '';
       });
+      /* 🎯 AWP 조준 조이스틱 — 편집기에서는 data-id="awpAim" 으로 저장된다 */
+      const aimPad = $('awpAimPad');
+      if (aimPad) aimPad.style.transform = bp.awpAim ? this.btnTransform(bp.awpAim, 'awpAim') : '';
       /* 🎯 AWP 배율 조정 슬라이더 — 스코프 안(.sc-wrap)에도 같은 위치·크기를 적용 */
       const zs = document.querySelector('#awpScope .sc-wrap');
       if (zs) {
@@ -3213,6 +3238,101 @@
       if (el) el.classList.toggle('on', on);
       if ($('cross')) $('cross').style.opacity = on ? '0' : '';
       if (on) this.setAwpZoom(this.awpZoom, false);
+      /* 🎯 스코프 중에는 전용 조준 조이스틱을 띄운다 (발사 버튼과 따로 한 손으로) */
+      this.syncAwpAimPad(on);
+    }
+    /* 🎯 AWP 조준 조이스틱 — 스코프를 보는 동안만 오른쪽에 뜨는 전용 시점 스틱 */
+    ensureAimPad() {
+      if (!this.aim) this.aim = { active: false, id: -1, vx: 0, vy: 0, cx: 0, cy: 0 };
+      return this.aim;
+    }
+    syncAwpAimPad(on) {
+      const el = $('awpAimPad');
+      const pad = this.ensureAimPad();
+      if (!on) {
+        pad.active = false; pad.id = -1; pad.vx = 0; pad.vy = 0;
+        const kn = $('awpAimKnob');
+        if (kn) kn.style.transform = 'translate(0,0)';
+      }
+      if (!el) return;
+      el.classList.toggle('hidden', !on);
+      el.classList.toggle('on', !!on && pad.active);
+    }
+    bindAwpAimPad() {
+      const el = $('awpAimPad');
+      if (!el) return;
+      const pad = this.ensureAimPad();
+      const R = 44;                       /* 스틱이 끝까지 꺽이는 반경(px) */
+      const setVec = (cx, cy, px, py) => {
+        const dx = px - cx, dy = py - cy;
+        const len = Math.hypot(dx, dy) || 1;
+        const k = Math.min(1, len / R);
+        pad.vx = (dx / len) * k;
+        pad.vy = (dy / len) * k;
+        const m = Math.min(len, R);
+        const kn = $('awpAimKnob');
+        if (kn) kn.style.transform = `translate(${(dx / len) * m}px, ${(dy / len) * m}px)`;
+      };
+      const center = () => {
+        const r = el.getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      };
+      const start = (e) => {
+        if (this.state !== 'playing' || this.P.dead) return;
+        const t = (e.changedTouches && e.changedTouches[0]) || null;
+        const c = center();
+        pad.active = true;
+        pad.id = t ? t.identifier : -1;
+        pad.cx = c[0]; pad.cy = c[1];
+        pad.vx = 0; pad.vy = 0;
+        el.classList.add('on');
+        if (t) setVec(c[0], c[1], t.clientX, t.clientY);
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+      };
+      const move = (e) => {
+        if (!pad.active) return;
+        let t = null;
+        if (pad.id === -1) t = e;
+        else {
+          const list = e.touches || e.changedTouches || [];
+          for (let i = 0; i < list.length; i++) if (list[i].identifier === pad.id) { t = list[i]; break; }
+        }
+        if (!t) return;
+        const c = center();
+        pad.cx = c[0]; pad.cy = c[1];
+        setVec(c[0], c[1], t.clientX, t.clientY);
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+      };
+      const end = () => {
+        if (!pad.active) return;
+        pad.active = false; pad.id = -1; pad.vx = 0; pad.vy = 0;
+        el.classList.remove('on');
+        const kn = $('awpAimKnob');
+        if (kn) kn.style.transform = 'translate(0,0)';
+      };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchmove', move, { passive: false });
+      el.addEventListener('touchend', end);
+      el.addEventListener('touchcancel', end);
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+    }
+    /* 매 프레임 — 스틱을 민 만큼 시점이 계속 돈다 (조준 감도 · 배율 반영) */
+    updateAwpAim(dt) {
+      const pad = this.aim;
+      if (!pad || !pad.active) return;
+      if (!this.awpScopeOn) return;          /* 스코프를 내리면 스틱도 무시 */
+      const P = this.P;
+      if (this.state !== 'playing' || P.dead) return;
+      const zoomK = clamp(2.6 / Math.max(1, this.awpZoom), 0.45, 2.6);
+      const adsK = this.settings.adsSens / Math.max(0.1, this.settings.sens);
+      const rate = 2.6 * this.settings.sens * adsK * zoomK;
+      P.yaw -= pad.vx * rate * dt;
+      P.pitch = clamp(P.pitch - pad.vy * rate * 0.78 * dt, -1.45, 1.45);
+      if (Math.abs(pad.vx) > 0.02 || Math.abs(pad.vy) > 0.02) this.lookInputT = 0;
     }
     bindAwpZoom() {
       const track = $('awpZoomTrack');
@@ -3720,45 +3840,9 @@
         el.addEventListener('mouseleave', (e) => { if (el.classList.contains('on')) end(e); });
       };
       holdBtn('btnFire', () => { this.input.fire = true; this.fire(); }, () => { this.input.fire = false; });
-      /* 🔫 발사 중 시점 회전 (설정 · 기본 꺼짐) — 발사 버튼을 누른 채로 끌면
-         그 손가락으로도 시점이 돌아가고, 사격은 계속된다. 오른쪽 시점 드래그와 같은 감도식. */
-      const fireBtn = $('btnFire');
-      if (fireBtn) {
-        let flId = null, flx = 0, fly = 0;   /* flId: 터치 identifier, -1 = 마우스 */
-        const flStart = (e) => {
-          if (!this.settings.fireLook) { flId = null; return; }
-          const t = (e.changedTouches && e.changedTouches[0]) || null;
-          flId = t ? t.identifier : -1;
-          flx = t ? t.clientX : e.clientX;
-          fly = t ? t.clientY : e.clientY;
-        };
-        const flMove = (e) => {
-          if (flId === null || !this.settings.fireLook) return;
-          let t = null;
-          if (flId === -1) t = e;
-          else {
-            const list = e.touches || e.changedTouches || [];
-            for (let i = 0; i < list.length; i++) if (list[i].identifier === flId) { t = list[i]; break; }
-          }
-          if (!t || this.state !== 'playing') return;
-          const dx = t.clientX - flx, dy = t.clientY - fly;
-          if (!dx && !dy) return;
-          flx = t.clientX; fly = t.clientY;
-          const sc = this.lookSpeed() * 1.25;
-          this.P.yaw -= dx * sc;
-          this.P.pitch = clamp(this.P.pitch - dy * sc, -1.45, 1.45);
-          this.lookInputT = 0;
-          if (e.cancelable) e.preventDefault();
-        };
-        const flEnd = () => { flId = null; };
-        fireBtn.addEventListener('touchstart', flStart, { passive: true });
-        fireBtn.addEventListener('touchmove', flMove, { passive: false });
-        fireBtn.addEventListener('touchend', flEnd);
-        fireBtn.addEventListener('touchcancel', flEnd);
-        fireBtn.addEventListener('mousedown', flStart);
-        fireBtn.addEventListener('mousemove', flMove);
-        window.addEventListener('mouseup', flEnd);
-      }
+      /* 🎯 AWP 조준 조이스틱 — 스코프를 보는 동안만 오른쪽에 뜨는 전용 시점 스틱.
+         스틱을 밀고 있는 동안 그 방향으로 시점이 계속 돌아가고, 다른 손으로 발사 버튼을 따로 누를 수 있다. */
+      this.bindAwpAimPad();
       holdBtn('btnAds', () => {
         if (this.settings.adsMode === 'toggle') {
           this.input.ads = !this.input.ads;
@@ -3991,6 +4075,9 @@
        🏕️ 3D 로비 — 내 캐릭터가 장착한 총을 들고 서 있는 대기 공간
        ============================================================ */
     enterLobby() {
+      /* 로비는 언제나 선명하게 — 사망 블러·피격 테두리 잔여값을 지우고 들어간다 */
+      if ($('gl')) $('gl').classList.remove('dead-blur');
+      if ($('hurt')) $('hurt').style.opacity = 0;
       this._attendAutoShown = false;
       this.buildLobbyScene();
       this.state = 'lobby';
@@ -5391,6 +5478,10 @@
 
     quitMatch() {
       this.syncAwpScope(false);
+      /* 💀 죽어서 화면이 흐려진 채(game.dead-blur) 로비로 돌아오면 로비까지 뿌옇게 남는다 — 반드시 같이 걷어 낸다 */
+      if ($('gl')) $('gl').classList.remove('dead-blur');
+      if ($('hurt')) $('hurt').style.opacity = 0;
+      clearTimeout(this._hurtT);
       clearInterval(this._helloT);
       this.hideScreens();
       $('hud').classList.add('hidden');
@@ -5733,8 +5824,12 @@
       const e = {
         id, s: sol, pos: pos.clone(), yaw: 0, hp: maxHp, maxHp, boss, alive: true,
         fireT: U.rand(0.7, 1.8), strafe: U.rand(-1, 1), phase: U.rand(0, 9),
-        deadT: 0, speed: boss ? 3.4 : U.rand(2.6, 3.5), lastSeen: 0
+        deadT: 0, speed: boss ? 3.4 : U.rand(2.6, 3.5), lastSeen: 0,
+        /* ❄️ 스노우볼 상태 — slowT(느려짐 남은 초) · frozenT(얼음 남은 초) · snowHits(맞은 수) */
+        slowT: 0, frozenT: 0, snowHits: 0, frost: null
       };
+      /* 얼었을 때 몸을 덮는 반투명 얼음 결정 */
+      this.attachEnemyFrost(e);
       this.enemies.set(id, e);
       return e;
     }
@@ -5799,13 +5894,18 @@
           this.net.broadcast({ t: 'fire', i: from, k: msg.k, a: msg.a, b: msg.b });
           break;
         }
+        case 'frz': {
+          const en = this.enemies.get(msg.i);
+          if (en) this.setEnemyFrozen(en, Number(msg.f) || 0);
+          break;
+        }
         case 'ehit': {
           if (this.mode === 'dm' || !this.isAuthority) break;
           const e = this.enemies.get(msg.i);
           if (!e || !e.alive) break;
           const wd = msg.w === 'snowball' ? WEAPONS.snowball : WEAPONS.m4a1;
           const part = msg.part === 'head' ? 'head' : (msg.part === 'limb' ? 'limb' : 'body');
-          this.damageEnemy(e, part, from, wd[part]);
+          this.damageEnemy(e, part, from, wd[part], msg.w === 'snowball');
           break;
         }
         case 'dmg': {
@@ -6093,13 +6193,15 @@
             const sol = new LSF.Soldier(boss ? 'boss' : 'red');
             sol.group.position.set(e.x, e.y, e.z);
             if (boss) { sol.group.scale.setScalar(1.85); try { sol.setTag('BOSS'); } catch (err) {} this.scene.add(sol.group); } else this.scene.add(sol.group);
-            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, maxHp: e.m || (boss ? Math.round(3000 * this.bossHpMul()) : ENEMY_HP), boss, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9) };
+            en = { id: e.i, s: sol, pos: V3(e.x, e.y, e.z), target: V3(e.x, e.y, e.z), yaw: e.a, hp: e.h, maxHp: e.m || (boss ? Math.round(3000 * this.bossHpMul()) : ENEMY_HP), boss, alive: !e.d, deadT: 0, strafe: 0, phase: U.rand(0, 9), slowT: 0, frozenT: 0, snowHits: 0, frost: null };
+            this.attachEnemyFrost(en);
             this.enemies.set(e.i, en);
           }
           en.target.set(e.x, e.y, e.z);
           en.yaw = e.a;
           en.hp = e.h;
           if (e.d && en.alive) { en.alive = false; en.s.die(); en.deadT = 0; }
+          if (e.f !== undefined) this.setEnemyFrozen(en, e.f || 0);
           en.s.setHP(e.h, en.maxHp || ENEMY_HP);
         });
         for (const [id, en] of this.enemies) {
@@ -6131,7 +6233,7 @@
         }
         const es = [];
         for (const e of this.enemies.values()) {
-          es.push({ i: e.id, x: r2(e.pos.x), y: r2(e.pos.y), z: r2(e.pos.z), a: r2(e.yaw), h: e.hp, m: e.maxHp || 100, b: e.boss ? 1 : 0, d: e.alive ? 0 : 1 });
+          es.push({ i: e.id, x: r2(e.pos.x), y: r2(e.pos.y), z: r2(e.pos.z), a: r2(e.yaw), h: e.hp, m: e.maxHp || 100, b: e.boss ? 1 : 0, d: e.alive ? 0 : 1, f: e.frozenT > 0 ? r2(e.frozenT) : 0 });
         }
         this.net.broadcast({
           t: 'snap', p: ps, e: es, w: this.wave, l: this.enemies.size + this.waveQueue.length,
@@ -6149,7 +6251,7 @@
     /* ============================================================
        DAMAGE / DEATH
        ============================================================ */
-    damageEnemy(e, part, byId, amount) {
+    damageEnemy(e, part, byId, amount, snowHit) {
       if (!e.alive) return;
       const dmg = amount !== undefined ? Math.max(1, Math.round(amount))
         : (part === 'head' ? WPN.head : part === 'limb' ? WPN.limb : WPN.body);
@@ -6158,6 +6260,8 @@
       e.s.muzzleFlash = 0;
       if (e.hp <= 0) {
         e.alive = false; e.deadT = 0;
+        e.frozenT = 0; e.slowT = 0;
+        if (e.frost) e.frost.visible = false;
         e.s.die();
         const killerId = byId || this.myId;
         this.score += 100 + (this.wave * 10);
@@ -6191,6 +6295,53 @@
         }
         this.addEffect(this.bloodBurst(e.pos.clone().setY(e.pos.y + 1.2), 8));
       }
+      /* ❄️ 스노우볼 명중 — 1발: 2.5초 동안 이동 50% · 3발 누적: 3초 완전 동결(빙결 틴트) */
+      if (snowHit && e.alive) {
+        e.slowT = 2.5;
+        e.snowHits = (e.snowHits || 0) + 1;
+        if (e.snowHits >= 3) {
+          e.snowHits = 0;
+          e.slowT = 3.0;
+          e.frozenT = 3.0;
+          if (e.frost) e.frost.visible = true;
+          this.noteFrozen(e);
+          this.pushFeed('❄️ 적이 얼었어요!', 'wave');
+        }
+      }
+    }
+    /* 동결된 적이 있으면 모두에게도 알려 준다 (얼음 틴트는 스냅샷의 f 값으로 따라온다) */
+    noteFrozen(e) {
+      if (this.netRole === 'host' && this.net.ready) {
+        try { this.net.broadcast({ t: 'frz', i: e.id, f: 3.0 }); } catch (err) {}
+      }
+    }
+    setEnemyFrozen(e, sec) {
+      e.frozenT = Math.max(0, sec || 0);
+      if (e.frost) e.frost.visible = e.frozenT > 0;
+    }
+    attachEnemyFrost(e) {
+      if (!e || e.frost || !e.s || !e.s.group) return;
+      const g = new THREE.Group();
+      const iceMat = new THREE.MeshLambertMaterial({ color: 0xbfe6fb, transparent: true, opacity: 0.42, depthWrite: false });
+      const edgeMat = new THREE.MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.5, depthWrite: false });
+      /* 몸을 감싸는 다면체 얼음 결정 — 머리·몸통을 함께 얼린다 */
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.58, 0), iceMat);
+      core.scale.set(1.0, 1.62, 0.82);
+      core.position.y = 0.95;
+      core.renderOrder = 2;
+      g.add(core);
+      const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), iceMat);
+      head.position.y = 1.62;
+      head.renderOrder = 2;
+      g.add(head);
+      const rim = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 0), edgeMat);
+      rim.scale.set(1.02, 1.6, 0.84);
+      rim.position.y = 0.95;
+      rim.renderOrder = 3;
+      g.add(rim);
+      g.visible = false;
+      e.s.group.add(g);
+      e.frost = g;
     }
 
     damagePlayer(tid, dmg, byId) {
@@ -7011,7 +7162,7 @@
           if (snow) this.audio.snowHit();
         } else {
           this.hitFeedback(bestPart === 'head');
-          if (this.isAuthority) this.damageEnemy(best, bestPart, this.myId, dmgOf(bestPart));
+          if (this.isAuthority) this.damageEnemy(best, bestPart, this.myId, dmgOf(bestPart), snow);
           else this.net.send({ t: 'ehit', i: best.id, part: bestPart, w: this.weapon });
           this.addEffect(snow ? this.snowBurst(endPoint, bestPart === 'head' ? 14 : 9) : this.bloodBurst(endPoint, 5));
           if (snow) this.audio.snowHit();
@@ -7193,6 +7344,18 @@
           if (d < tD) { tD = d; tgt = t; }
         }
         if (!tgt) continue;
+        /* ❄️ 얼어 있는 동안은 아무것도 못 한다 — 제자리에 굳은 채 3초 */
+        if (e.frozenT > 0) {
+          e.frozenT = Math.max(0, e.frozenT - dt);
+          if (e.frost) e.frost.visible = e.frozenT > 0;
+          if (e.slowT > 0) e.slowT = Math.max(0, e.slowT - dt);
+          e.s.animate(dt, 0, false);
+          continue;
+        }
+        if (e.slowT > 0) e.slowT = Math.max(0, e.slowT - dt);
+        /* ❄️ 눈덩이에 맞은 직후에는 이동 속도가 절반 */
+        const baseSpeed = e.speed;
+        if (e.slowT > 0) e.speed = baseSpeed * 0.5;
         const dx = tgt.pos.x - e.pos.x, dz = tgt.pos.z - e.pos.z;
         const dist = Math.hypot(dx, dz) || 0.001;
         /* 표적이 옥상·2층처럼 높은 곳에 있으면 계단 경로점으로, 아니면 표적으로 */
@@ -7300,6 +7463,7 @@
         else e.stuckT = 0;
         e.s.group.position.copy(e.pos);
         e.s.animate(dt, Math.hypot(mvx, mvz), true);
+        e.speed = baseSpeed;
 
         /* shooting — 총구에서 실제 탄환이 날아간다 (피할 수 있다) */
         e.fireT -= dt;
@@ -8702,6 +8866,7 @@
 
       /* playing */
       this.syncChatVisible();
+      this.updateAwpAim(dt);
       this.updatePlayer(dt);
       this.updateEnemies(dt);
       this.updateRemotes(dt);
@@ -8965,7 +9130,16 @@
       freeze: (on) => { game.freezeAI = !!on; },
       tick: (n, dt) => { n = n || 1; dt = dt || 0.05; for (let i = 0; i < n; i++) game.update(dt); game.render(); },
       lastShot: () => game.lastShot,
-      enemies: () => [...game.enemies.values()].map(e => ({ id: e.id, hp: e.hp, alive: e.alive, pos: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)] })),
+      enemies: () => [...game.enemies.values()].map(e => ({ id: e.id, hp: e.hp, alive: e.alive, pos: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)], snow: e.snowHits || 0, slow: +(e.slowT || 0).toFixed(2), frozen: +(e.frozenT || 0).toFixed(2), frost: !!(e.frost && e.frost.visible) })),
+      aimPad: () => {
+        const el = document.getElementById('awpAimPad');
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const pad = game.aim || {};
+        return { visible: !el.classList.contains('hidden') && r.width > 0, on: el.classList.contains('on'),
+          rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)],
+          vx: +(pad.vx || 0).toFixed(3), vy: +(pad.vy || 0).toFixed(3), active: !!pad.active };
+      },
       invuln: (on) => { game.P.hp = MAXHP; },
       /* ❄️ 무기·눈싸움 확인용 */
       setWeapon: (k) => {

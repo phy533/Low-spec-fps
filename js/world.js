@@ -560,6 +560,11 @@
     }
     /* 눈더미 — 낮게 퍼진 흰 덩어리 (장식, 충돌 없음) */
     snowDrift(x, z, r, h, ry, deco) {
+      /* 가게 안 바닥에는 눈더미가 쌓이지 않는다 (문 열린 실내) */
+      if (this.shopRect) {
+        const S = this.shopRect;
+        if (x > S.x0 - 0.2 && x < S.x1 + 0.2 && z > S.z0 - 0.2 && z < S.z1 + 0.2) return null;
+      }
       const hh = h || r * 0.4;
       /* 지오메트리 하나를 같이 쓴다 (수십 개를 깔아도 렉 없게) */
       if (!this._driftGeo) {
@@ -769,20 +774,8 @@
       make(x0, z1, x1, z1);
       make(x0, z0, x0, z1);
       make(x1, z0, x1, z1);
-      /* 위에 덮인 눈 — 벽 두께만큼 부드럽게 */
-      const cap = (w, d, x, z) => {
-        const m = this.snowCap(x, H, z, w, d, 0, 0.085);
-        this.rayMeshes.push(m);
-      };
-      cap(Math.abs(x1 - x0) + t, t + 0.1, (x0 + x1) / 2, z0);
-      cap(Math.abs(x1 - x0) + t, t + 0.1, (x0 + x1) / 2, z1);
-      cap(t + 0.1, Math.abs(z1 - z0) + t, x0, (z0 + z1) / 2);
-      cap(t + 0.1, Math.abs(z1 - z0) + t, x1, (z0 + z1) / 2);
-      /* 모서리 기둥 4개만 */
-      const pil = this.texMat('concreteDark', 1, 1);
-      [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach((p) => {
-        this.box(1.6, H + 0.5, 1.6, p[0], (H + 0.5) / 2, p[1], pil, { kind: 'wall' });
-      });
+      /* 바깥 담장은 이음매 없이 평평하게 — 위를 덮던 눈 판(튀어나온 턱)과
+         모서리 기둥(벽보다 0.25m 튀어나오던 장식)은 걷어 냈다. */
     }
 
     /* ============================================================
@@ -797,28 +790,26 @@
       const S = this.scene;
       const B = this.bounds;
 
-      /* ---- 도로 ---- */
+      /* ---- 도로 ----
+         🛣 대로는 양옆 보도까지 포함해 폭 22m 하나의 아스팔트 — 턱·경계선 없이 이어진다 */
       const roadMat = (() => {
-        const t = U.tex.snowRoad().clone(); t.needsUpdate = true; t.repeat.set(5, 40);
+        const t = U.tex.snowRoad().clone(); t.needsUpdate = true; t.repeat.set(8.5, 40);
         return new THREE.MeshLambertMaterial({ map: t });
       })();
-      const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 120), roadMat);
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(22, 120), roadMat);
       road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, 1); S.add(road); this.rayMeshes.push(road);
       const cross = new THREE.Mesh(new THREE.PlaneGeometry(106, 11), roadMat);
       cross.rotation.x = -Math.PI / 2; cross.position.set(0, 0.024, 32); S.add(cross); this.rayMeshes.push(cross);
       const cross2 = new THREE.Mesh(new THREE.PlaneGeometry(106, 9), roadMat);
       cross2.rotation.x = -Math.PI / 2; cross2.position.set(0, 0.024, -34); S.add(cross2); this.rayMeshes.push(cross2);
 
-      /* 보도 (0.14 높이) */
-      const swMat = this.texMat('concrete', 3, 34);
-      [[-8.75, 1, 4.5, 120], [8.75, 1, 4.5, 120]].forEach(p => {
-        this.box(p[2], 0.28, p[3], p[0], 0.0, p[1], swMat, { kind: 'walk' });
-      });
+      /* 보도 — 대로변(대로 폭 22m 안쪽)은 도로에 합쳐 버리고, 가로수길 보도만 남긴다.
+         대로를 가로지르던 보도도 좌우 두 토막으로 나눠 도로 위에 턱이 생기지 않게 한다. */
       const swMat2 = this.texMat('concrete', 30, 3);
-      this.box(106, 0.28, 3.6, 0, 0, 24.6, swMat2, { kind: 'walk' });
-      this.box(106, 0.28, 3.4, 0, 0, 39.4, swMat2, { kind: 'walk' });
-      this.box(106, 0.28, 3.2, 0, 0, -27.2, swMat2, { kind: 'walk' });
-      this.box(106, 0.28, 3.2, 0, 0, -40.6, swMat2, { kind: 'walk' });
+      [[24.6, 3.6], [39.4, 3.4], [-27.2, 3.2], [-40.6, 3.2]].forEach(p => {
+        this.box(42, 0.28, p[1], -32, 0, p[0], swMat2, { kind: 'walk' });
+        this.box(42, 0.28, p[1], 32, 0, p[0], swMat2, { kind: 'walk' });
+      });
 
       /* 차선 표시 */
       const mark = U.glow(0xd8d4b8);
@@ -847,13 +838,14 @@
       this.building(Bb, { door: 'west', stair: 'north' });
       const C = { x0: -32, x1: -16, z0: 4, z1: 20, h: 6.6 };
       this.building(C, { door: 'south', stair: 'south' });
-      const D = { x0: 15, x1: 30, z0: -50, z1: -34, h: 6.6 };
+      /* 🏙 네 채를 2×2 로 — D 를 A 와 같은 z(-24..-6) · Bb 와 같은 x(15..30) 로 옮겼다 */
+      const D = { x0: 15, x1: 30, z0: -24, z1: -6, h: 6.6 };
       this.building(D, { door: 'west', stair: 'north' });
 
       /* 단층 상가 — 두 큰 건물 사이 좁은 길을 기준으로 가운데 정렬 (z -8..6) */
       this.shop(-44, -40.2, -8, 6);
       /* 🛒 상점 NPC — 단층 상가 안, 출입구 쪽을 바라보고 카운터 뒤에 선다 */
-      this.shopKeeper(-42.55, 0);
+      this.shopKeeper(-42.15, -1);
 
       /* ---- 엄폐물 ---- */
       // 모래주머니 진지
@@ -874,7 +866,7 @@
       this.crate(11.6, 25.0, 1.0); this.crate(40.0, 6.0, 1.1); this.crate(41.2, 7.4, 0.9);
       this.crate(-40.0, 20.0, 1.0); this.crate(-41.4, 21.2, 0.85); this.crate(2.0, -46.0, 1.05);
       this.crate(0.6, -46.6, 0.9); this.crate(44.0, -10.0, 1.0); this.crate(-2.0, 44.0, 1.0);
-      this.barrel(-6.6, 9.4); this.barrel(-7.3, 9.9); this.barrel(20.4, -8.4); this.barrel(9.4, 1.2);
+      this.barrel(-6.6, 9.4); this.barrel(-7.3, 9.9); this.barrel(12.9, -8.2); this.barrel(9.4, 1.2);
       this.barrel(-24.0, 26.0); this.barrel(34.0, 24.0); this.barrel(12.0, -44.0); this.barrel(-44.0, -16.0);
       this.barrel(-12.4, -12.6); this.barrel(13.0, 3.6); this.barrel(13.8, 4.6); this.barrel(1.8, -34.2);
       this.barrel(-19.4, 30.6);
@@ -883,7 +875,7 @@
       this.barrier(0, 6.0, 0.06); this.barrier(2.4, 16.4, -0.1);
       this.barrier(-2.8, -10.0, 0.14); this.barrier(20.0, 32.4, Math.PI / 2);
       this.barrier(-34.0, 26.0, 0.0); this.barrier(36.0, 0.0, Math.PI / 2);
-      this.barrier(-10.0, -24.0, 0.0); this.barrier(28.0, -26.0, 0.3);
+      this.barrier(-10.0, -24.0, 0.0); this.barrier(36.5, -26.5, 0.3);
       this.barrier(-30.0, -44.0, Math.PI / 2); this.barrier(6.0, 34.0, 0.0);
 
       // 차량
@@ -900,7 +892,7 @@
       this.container(-46.0, 34.0, 0.0, 0xb4533a);
       this.container(-46.0, 40.2, 0.06, 0x3f7d99);
       this.container(46.0, -34.0, Math.PI / 2, 0x6d8a55);
-      this.container(24.0, -52.0, 0.0, 0xa8724a);
+      this.container(36.5, -12.0, 0.0, 0xa8724a);   /* D 동쪽 벽 옆 — 계단과 겹치지 않는 자리 */
 
       // 가로등 · 나무 · 거리 가구
       this.lamp(-10.4, 22.0, 0); this.lamp(10.4, 2.0, Math.PI); this.lamp(-10.4, -18.0, 0);
@@ -948,8 +940,8 @@
         [-22.0, 20.4, 1.4, 0.28], [-26.0, 3.6, 1.5, 0.30], [-31.0, 4.2, 1.2, 0.24],
         [14.6, -44.0, 1.5, 0.30], [14.6, -37.0, 1.3, 0.26], [30.4, -40.0, 1.7, 0.34],
         [22.0, -33.6, 1.4, 0.28], [26.0, -50.4, 1.5, 0.30], [18.0, -49.8, 1.2, 0.24],
-        /* 상가 */
-        [-39.8, -4.0, 1.2, 0.26], [-42.0, 6.4, 1.4, 0.28], [-39.9, 3.0, 1.0, 0.22],
+        /* 상가 (가게 안으로 밀려 들어가지 않게 출입구 밖에) */
+        [-39.4, -11.0, 1.2, 0.26], [-42.0, 8.6, 1.4, 0.28], [-39.2, 10.4, 1.0, 0.22],
         /* 경계 담장 밑 */
         [-50.8, -52.0, 1.8, 0.44], [-50.6, -20.0, 1.6, 0.38], [-50.9, 8.0, 1.9, 0.46],
         [-50.5, 36.0, 1.7, 0.40], [-50.8, 52.2, 1.8, 0.44],
@@ -1494,8 +1486,9 @@
       const fh = 3.2;
 
       const doorW = 2.2;
+      const doorX = x0 + 2.7;   /* 계단 랜딩(옥상으로 올라가는 단) 가운데에 문을 맞춘다 */
       if (o.door === 'south') {
-        const dx = x0 + 2.7;   /* 계단 랜딩(옥상으로 올라가는 단) 가운데에 문을 맞춘다 */
+        const dx = doorX;
         this.wallSeg(x0, z1, dx - doorW / 2, z1, 0, H, matF, t);
         this.wallSeg(dx + doorW / 2, z1, x1, z1, 0, H, matF, t);
         this.wallSeg(dx - doorW / 2, z1, dx + doorW / 2, z1, 2.35, H, matF, t);
@@ -1559,7 +1552,8 @@
 
       const halfW = doorW / 2 - 0.02;
       if (o.door === 'south') {
-        const ddx = (x0 + x1) / 2 - 3.0;
+        /* 두 문짝 모두 문틀(구멍) 안에 — 예전엔 문짝만 1.8m 옆에 놓여 벽을 뚫고 떠 있었다 */
+        const ddx = doorX;
         this.door(ddx - doorW / 2, z1, 'x', halfW, 1.25);
         this.door(ddx + doorW / 2, z1, 'x', halfW, Math.PI - 1.25);
       } else {
@@ -1568,26 +1562,32 @@
         this.door(x0, ddz + doorW / 2, 'z', halfW, -Math.PI + 1.25);
       }
 
-      /* 계단·참 — 마지막 발판과 옥상 바닥을 같은 높이로 맞춰 틈 없이 이어진다 */
+      /* 계단·참 — 마지막 발판과 옥상 바닥을 같은 높이로 맞춰 틈 없이 이어진다
+         · 계단 안쪽 면을 건물 벽 바깥면(z1+0.17 / z0-0.17)에 딱 붙여 세운다 */
       const roofTop = H + 0.15;
       const steps = 14, rise = roofTop / steps, run = 0.8;
+      const wallHalf = 0.17;            /* 벽 두께 0.34 의 절반 */
+      const flight = 1.05;              /* 계단 폭 2.1 의 절반 */
+      const railOff = flight - 0.06;    /* 난간은 계단 안쪽으로 살짝 */
       if (o.stair === 'south') {
-        const sx = x1 + 0.55, sz = z1 + 1.7;
+        const sx = x1 + 0.55, sz = z1 + wallHalf + flight;
         this.stairs(sx, sz, -1, 0, steps, rise, run, 2.1, 'concreteDark', { x: x0 + 2.7, z: z1 - 1.2 });
-        this.railingStair(sx, sz - 1.1, 0, sx - steps * run, sz - 1.1, roofTop);
-        this.railingStair(sx, sz + 1.1, 0, sx - steps * run, sz + 1.1, roofTop);
+        this.railingStair(sx, sz - railOff, 0, sx - steps * run, sz - railOff, roofTop);
+        this.railingStair(sx, sz + railOff, 0, sx - steps * run, sz + railOff, roofTop);
         this.box(3.9, 0.3, 2.5, x0 + 2.7, H + 0.012, z1 + 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       } else {
-        const sx = x0 - 0.55, sz = z0 - 1.7;
+        const sx = x0 - 0.55, sz = z0 - wallHalf - flight;
         this.stairs(sx, sz, 1, 0, steps, rise, run, 2.1, 'concreteDark', { x: x1 - 2.7, z: z0 + 1.2 });
-        this.railingStair(sx, sz - 1.1, 0, sx + steps * run, sz - 1.1, roofTop);
-        this.railingStair(sx, sz + 1.1, 0, sx + steps * run, sz + 1.1, roofTop);
+        this.railingStair(sx, sz - railOff, 0, sx + steps * run, sz - railOff, roofTop);
+        this.railingStair(sx, sz + railOff, 0, sx + steps * run, sz + railOff, roofTop);
         this.box(3.9, 0.3, 2.5, x1 - 2.7, H + 0.012, z0 - 1.05, this.texMat('metal', 1, 1), { kind: 'landing' });
       }
     }
 
     shop(x0, x1, z0, z1) {
       const h = 3.4, t = 0.26;
+      /* 가게 안(바닥) — 눈더미·장식이 들어오지 않게 영역을 기억해 둔다 */
+      this.shopRect = { x0, x1, z0, z1 };
       this.wallSeg(x0, z0, x1, z0, 0, h, 'bricks', t);
       this.wallSeg(x0, z1, x1, z1, 0, h, 'bricks', t);
       this.wallSeg(x0, z0, x0, z1, 0, h, 'bricks', t);
