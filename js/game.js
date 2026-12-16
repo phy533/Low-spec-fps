@@ -64,6 +64,7 @@
   const SHOP_PRICES = { med: 50, drink: 40 };
   const CASH_KILL = 5;        // 적 1킬
   const CASH_WAVE = 10;       // 웨이브 클리어
+  const DM_PREP_TIME = 5.0;   // ⚔️ 데스매치 준비 시간(초) — 이 동안은 이동·사격 금지
   const SHOP_RANGE = 3.2;     // NPC 상호작용 거리(m)
   const M4_SKIN_PRICE = 100;  // 🎨 M4A1 카모 스킨 — 일반 상점 가격(골드 코인)
   const AWP_PRICE = 2000;     // 🎯 AWP — 일반 상점 가격(골드 코인)
@@ -276,6 +277,15 @@
       this.wave = 0;
       this.waveQueue = [];
       this.waveBreak = 0;
+      /* ⏭ 웨이브 스킵 — 협동은 전원 찬성이 모여야 넘어간다 */
+      this.skipVotes = new Set();   // 방장 기준: 찬성한 플레이어 id
+      this.skipVotesView = [];      // 손님 기준: 방장이 알려 준 찬성 목록
+      this.skipMine = false;        // 손님 기준: 내가 찬성했는지
+      this.skipTotal = 0;           // 찬성이 필요한 인원 (방장이 알려 준다)
+      /* ⚔️ 데스매치 준비 시간(5초) — 방장 권한, 스냅샷으로 손님과 맞춘다 */
+      this.dmPrep = 0;
+      this.dmSpawnMap = null;       // 방장: 플레이어별 시작 지점
+      this.pendingDmSpawns = null;  // 손님: 'go' 와 함께 받은 시작 지점
       this.killsMe = 0;
       this.deathsMe = 0;
       /* 💵 인게임 전용 재화 · 🛒 상점 상태 (판마다 beginMatch 에서 0으로) */
@@ -3148,6 +3158,7 @@
       });
       go('btnToMenu', () => { $('over').classList.remove('on'); this.quitMatch(); });
       go('pauseBtn', () => this.pause());
+      go('btnWaveSkip', () => this.pressWaveSkip());
       go('fsBtn', () => this.toggleFullscreen());
       go('sbBtn', () => this.toggleScoreboard());
       go('sbClose', () => this.toggleScoreboard(false));
@@ -3474,7 +3485,7 @@
       if (typeof Audio === 'undefined') return null;
       let el;
       try {
-        el = new Audio('audio/lobby_bgm.mp3?v=282');
+        el = new Audio('audio/lobby_bgm.mp3?v=283');
         el.loop = true;
         el.preload = 'auto';
         el.volume = 0;
@@ -5580,7 +5591,13 @@
       if (this.netRole !== 'host') return;
       this.audio.ui();
       this.syncMapUI();
-      this.net.broadcast({ t: 'go', m: this.mode, mapId: this.mapId });
+      /* ⚔️ 데스매치 — 시작 전에 지도를 먼저 고르고, 플레이어별 반대편 시작 지점을 정해 함께 보낸다 */
+      let sp = null;
+      if (this.mode === 'dm') {
+        if (!this.world || this.world.mapId !== this.mapId) this.loadMap(this.mapId, false);
+        sp = this.prepareDmSpawns();
+      }
+      this.net.broadcast({ t: 'go', m: this.mode, mapId: this.mapId, sp: sp || undefined });
       this.beginMatch(true);
     }
 
@@ -5613,12 +5630,15 @@
     onPeerClose(id) {
       if (this.netRole === 'host') {
         this.players.delete(id);
+        /* ⏭ 나간 사람의 찬성표는 버리고, 남은 인원이 전원 찬성이면 바로 넘어간다 */
+        if (this.skipVotes.delete(id)) { /* 지워졌다 */ }
         const r = this.remotes.get(id);
         if (r) { this.scene.remove(r.s.group); this.remotes.delete(id); }
         this.updateLobbyList();
         this.broadcastLobby();
         this.pushFeed('플레이어가 나갔어요', '');
         if (this.state === 'playing') this.net.broadcast({ t: 'left', i: id });
+        if (this.mode === 'coop' && this.state === 'playing' && this.waveBreak > 0) this.syncSkipVotes();
       } else {
         if (this.state === 'playing' || this.state === 'paused') {
           this.toast('방 연결이 끊어졌어요');
@@ -6018,6 +6038,21 @@
       if (this.mode === 'coop' && this.netRole === 'client') {
         // wait for host waves/snapshots
       }
+      /* ⏭ 웨이브 스킵 찬성 초기화 */
+      this.skipVotes.clear(); this.skipMine = false; this.skipVotesView = [];
+      this.skipTotal = Math.max(1, this.skipVoterIds().length);
+      this.updateSkipUI();
+      /* ⚔️ 데스매치 — 서로 반대편 시작 지점 + 5초 준비 시간 */
+      this.dmPrep = 0;
+      if (this.mode !== 'dm') { this.dmSpawnMap = null; this.pendingDmSpawns = null; }
+      if (this.mode === 'dm') {
+        this.applyDmSpawn();
+        if (this.isAuthority) {
+          this.dmPrep = DM_PREP_TIME;
+          this.pushFeed('⚔ 데스매치 · 5초 뒤 시작', 'wave');
+        }
+      }
+      this.renderDmPrepUI();
     }
 
     clearEnemies() {
@@ -6075,6 +6110,9 @@
       this.freezeAI = false;
       this.clearActors();
       this.players.clear();
+      /* ⏭ 스킵 찬성 · ⚔️ 데스매치 준비/시작 지점 상태 되돌리기 */
+      this.skipVotes.clear(); this.skipVotesView = []; this.skipMine = false; this.skipTotal = 0;
+      this.dmPrep = 0; this.dmSpawnMap = null; this.pendingDmSpawns = null;
       if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
       this.net.close();
       this.netRole = null;
@@ -6083,6 +6121,8 @@
       if (this.lobbyMode === 'sandbox') this.lobbyMode = 'solo';
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
       this.enterLobby();
+      /* 로비로 돌아온 뒤 버튼·카운트다운 표시를 깔끔하게 정리 */
+      this.updateSkipUI(); this.renderDmPrepUI();
     }
 
     pause() {
@@ -6135,6 +6175,10 @@
         for (let i = 0; i < count; i++) this.waveQueue.push({ t: i * 0.55, boss: false });
       }
       this.waveBreak = 0;
+      /* ⏭ 새 웨이브가 시작되면 스킵 찬성표는 비운다 */
+      this.skipVotes.clear();
+      this.skipMine = false;
+      if (this.isAuthority) this.broadcastSkipVotes(true);
       this.audio.wave();
       this.pushFeed(isBossWave ? ('⚠ 웨이브 ' + n + ' · 보스 등장!') : ('웨이브 ' + n + ' 시작'), 'wave');
       this.showWaveBanner(isBossWave ? ('⚠ 웨이브 ' + n + ' · 보스 등장!') : ('웨이브 ' + n + ' 시작'));
@@ -6292,7 +6336,12 @@
     updateWaves(dt) {
       if (this.mode === 'dm' || this.mode === 'sb') return;
       if (this.mode === 'sandbox' && !this.sandboxWaves) return;
-      if (!this.isAuthority) return;
+      if (!this.isAuthority) {
+        /* 🌊 협동 손님 — 남은 준비 시간은 방장 스냅샷이 기준이고, 그 사이는 직접 줄여
+           숫자가 뚝뚝 끊기지 않게 한다 */
+        if (this.waveBreak > 0) this.waveBreak = Math.max(0, this.waveBreak - dt);
+        return;
+      }
       for (let i = this.waveQueue.length - 1; i >= 0; i--) {
         const q = this.waveQueue[i];
         q.t -= dt;
@@ -6339,6 +6388,206 @@
         return;
       }
       $('enemyLeft').textContent = '적 ' + (this.enemies.size + this.waveQueue.length);
+    }
+
+    /* ============================================================
+       ⏭ 웨이브 스킵 — 협동은 모두가 찬성해야 넘어간다
+       · 솔로: 누르면 바로 다음 웨이브
+       · 협동: 누르면 ‘찬성’ 투표 → 전원 찬성 시 시작 (방장이 판정·방송)
+       ============================================================ */
+    /* 지금 스킵 버튼을 쓸 수 있는 순간인가 — 웨이브 사이 준비 시간일 때만 */
+    canSkipWave() {
+      if (this.state !== 'playing') return false;
+      if (this.mode !== 'solo' && this.mode !== 'coop') return false;
+      return this.waveBreak > 0.05;
+    }
+
+    /* 찬성해야 하는 인원 — 지금 접속해 있는 협동 플레이어 전원 */
+    skipVoterIds() { return [...this.players.keys()]; }
+
+    pressWaveSkip() {
+      if (this.state !== 'playing') return;
+      if (!this.canSkipWave()) { this.toast('다음 웨이브 준비 중에만 넘길 수 있어요', 1800); return; }
+      this.audio.ui();
+      if (this.mode === 'coop' && this.inRoom()) {
+        if (this.netRole === 'host') {
+          this.hostToggleSkipVote('H');
+        } else {
+          this.skipMine = !this.skipMine;
+          try { this.net.send({ t: 'skip', on: this.skipMine ? 1 : 0 }); } catch (e) {}
+          this.updateSkipUI();
+        }
+        return;
+      }
+      /* 솔로 — 바로 다음 웨이브 */
+      this.doWaveSkip();
+    }
+
+    /* 방장: 플레이어 한 명의 찬성/취소를 뒤집고 전원에게 알린다 */
+    hostToggleSkipVote(id) {
+      if (this.mode !== 'coop' || !this.isAuthority) return;
+      if (!(this.waveBreak > 0)) return;
+      if (this.skipVotes.has(id)) this.skipVotes.delete(id);
+      else this.skipVotes.add(id);
+      this.syncSkipVotes();
+    }
+
+    /* 방장: 지금 찬성 상태를 모두에게 방송하고, 전원 찬성이면 바로 넘긴다 */
+    syncSkipVotes() {
+      if (!this.isAuthority) return;
+      const ids = this.skipVoterIds();
+      /* 남아 있지 않은 플레이어의 표는 버린다 (중간에 나간 사람) */
+      for (const id of [...this.skipVotes]) if (!this.players.has(id)) this.skipVotes.delete(id);
+      this.skipTotal = ids.length;
+      this.broadcastSkipVotes();
+      this.updateSkipUI();
+      this.maybeSkipFromVotes();
+    }
+
+    broadcastSkipVotes(reset) {
+      if (this.netRole !== 'host' || !this.net.ready) return;
+      const ids = this.skipVoterIds();
+      try {
+        this.net.broadcast({ t: 'skipv', v: [...this.skipVotes], n: ids.length, r: reset ? 1 : 0 });
+      } catch (e) {}
+    }
+
+    /* 접속 중인 모든 협동 플레이어가 찬성했으면 웨이브를 넘긴다 */
+    maybeSkipFromVotes() {
+      if (this.mode !== 'coop' || !this.isAuthority) return;
+      if (!(this.waveBreak > 0)) return;
+      const ids = this.skipVoterIds();
+      if (!ids.length) return;
+      for (const id of ids) if (!this.skipVotes.has(id)) return;
+      this.doWaveSkip();
+    }
+
+    /* 실제로 다음 웨이브를 시작한다 (권한이 있는 쪽만 호출) */
+    doWaveSkip() {
+      if (!this.isAuthority) return;
+      if (this.mode !== 'solo' && this.mode !== 'coop') return;
+      if (!(this.waveBreak > 0)) return;
+      const next = this.wave + 1;
+      this.pushFeed('⏭ 웨이브 스킵 · 웨이브 ' + next + ' 바로 시작', 'wave');
+      this.startWave(next);        /* waveBreak 0 · 찬성 초기화 · 손님 방송까지 같이 */
+      this.updateSkipUI();
+    }
+
+    /* ⏭ 버튼·찬성 인원 표시 (솔로·협동 공통) */
+    updateSkipUI() {
+      const wrap = $('waveSkipWrap'), btn = $('btnWaveSkip'), vote = $('waveSkipVote');
+      if (!wrap || !btn) return;
+      const show = this.canSkipWave();
+      wrap.classList.toggle('hidden', !show);
+      if (!show) { btn.classList.remove('on'); if (vote) vote.classList.add('hidden'); return; }
+      if (this.mode === 'coop' && this.inRoom()) {
+        const total = Math.max(1, this.skipTotal || this.skipVoterIds().length || 1);
+        const view = this.netRole === 'host' ? [...this.skipVotes] : (this.skipVotesView || []);
+        const mineOn = this.netRole === 'host' ? this.skipVotes.has('H') : !!this.skipMine;
+        let n = view.length;
+        /* 손님 — 방장의 집계가 돌아오기 전에도 내 표는 바로 보이게 */
+        if (this.netRole === 'client' && this.skipMine && this.myId && !view.includes(this.myId)) n += 1;
+        btn.textContent = mineOn ? '✅ 찬성함' : '⏭ 스킵 찬성';
+        btn.classList.toggle('on', mineOn);
+        if (vote) {
+          vote.classList.remove('hidden');
+          vote.textContent = '찬성 ' + Math.min(n, total) + '/' + total;
+        }
+      } else {
+        btn.textContent = '⏭ 웨이브 스킵';
+        btn.classList.remove('on');
+        if (vote) vote.classList.add('hidden');
+      }
+    }
+
+    /* 협동 웨이브 시작 안내 — 호스트가 하는 것과 같은 배너·피드·TTS 를 손님도 */
+    waveAnnounce(n) {
+      const isBoss = n > 0 && n % 10 === 0;
+      const txt = isBoss ? ('⚠ 웨이브 ' + n + ' · 보스 등장!') : ('웨이브 ' + n + ' 시작');
+      this.pushFeed(txt, 'wave');
+      this.showWaveBanner(txt);
+      this.sayWave(isBoss ? (n + '웨이브, 보스 등장') : ('웨이브 ' + n + ' 시작'));
+      if (isBoss) this.audio.wave();
+    }
+
+    /* ============================================================
+       ⚔️ 데스매치 — 시작 지점은 서로 반대편, 준비 시간 5초
+       ============================================================ */
+    /* 지도 스폰 지점 중 서로 가장 멀리 떨어지는 자리들을 플레이어 수만큼 고른다 */
+    dmSpawnPoints(n) {
+      const src = ((this.world && this.world.spawns) || []).filter(s => s && this.world.pointFree(s.x, s.z, 0.85));
+      if (!src.length) return [{ x: 0, y: 0, z: 20, yaw: Math.PI }];
+      const start = (this.world && this.world.start) || src[0];
+      const chosen = [start];
+      while (chosen.length < Math.max(1, n) && chosen.length < src.length) {
+        let pick = null, pickD = -1;
+        for (const s of src) {
+          if (chosen.includes(s)) continue;
+          let d = Infinity;
+          for (const c of chosen) d = Math.min(d, Math.hypot(s.x - c.x, s.z - c.z));
+          if (d > pickD) { pickD = d; pick = s; }
+        }
+        if (!pick || pickD < 6) break;   /* 너무 가까운 자리면 억지로 채우지 않는다 */
+        chosen.push(pick);
+      }
+      return chosen;
+    }
+
+    /* 방장: 플레이어마다 반대편 시작 지점을 정해 둔다 (호스트가 먼저, 그다음 손님) */
+    prepareDmSpawns() {
+      if (!this.world) return null;
+      const ids = [...this.players.keys()];
+      const pts = this.dmSpawnPoints(Math.max(1, ids.length));
+      const map = {};
+      ids.forEach((id, i) => {
+        const s = pts[i % pts.length] || (this.world.start || { x: 0, y: 0, z: 20 });
+        /* 가운데(0,0) 쪽을 바라보게 — 2명이면 사실상 서로 마주 본다 */
+        const a = Math.atan2(s.x - 0, s.z - 0);
+        map[id] = { x: s.x, y: (s.y || 0) + 0.02, z: s.z, a };
+      });
+      this.dmSpawnMap = map;
+      return ids.map(id => Object.assign({ i: id }, map[id]));
+    }
+
+    /* 내 시작 지점으로 자리를 잡고 그쪽을 바라본다 (반대편 스폰) */
+    applyDmSpawn() {
+      const map = this.dmSpawnMap || this.pendingDmSpawns;
+      if (!map) return false;
+      const list = Array.isArray(map) ? map : Object.keys(map).map(i => Object.assign({ i }, map[i]));
+      const mine = list.find(s => s && s.i === this.myId);
+      if (!mine) return false;
+      this.P.pos.set(mine.x, mine.y, mine.z);
+      this.P.vel.set(0, 0, 0);
+      this.P.yaw = mine.a || 0;
+      this.P.pitch = 0;
+      this.P.onGround = true;
+      return true;
+    }
+
+    /* 준비 시간동안 이동·사격을 막는다 */
+    dmPrepBlocking() {
+      return this.mode === 'dm' && this.dmPrep > 0 && this.state === 'playing';
+    }
+
+    updateDmPrep(dt) {
+      if (this.mode !== 'dm') { if (this.dmPrep) { this.dmPrep = 0; this.renderDmPrepUI(); } return; }
+      if (this.isAuthority && this.dmPrep > 0) {
+        this.dmPrep = Math.max(0, this.dmPrep - dt);
+        if (this.dmPrep === 0) {
+          this.pushFeed('⚔ 전투 시작!', 'wave');
+          this.showWaveBanner('전투 시작!');
+          this.audio.wave();
+        }
+      }
+      this.renderDmPrepUI();
+    }
+
+    renderDmPrepUI() {
+      const box = $('dmPrep'), num = $('dmPrepNum');
+      if (!box) return;
+      const on = this.mode === 'dm' && this.dmPrep > 0 && this.state === 'playing';
+      box.classList.toggle('hidden', !on);
+      if (on && num) num.textContent = Math.max(1, Math.ceil(this.dmPrep));
     }
 
     /* 보스 체력 배율 — 웨이브 20·30… 으로 갈수록, 협동 인원이 많을수록 두둑해진다 */
@@ -6438,6 +6687,11 @@
             this.net.sendTo(from, { t: 'go', m: this.mode, mapId: this.mapId });
             this.toast(name + ' 님이 들어왔어요');
           }
+          /* ⏭ 웨이브 준비 중에 들어온 사람도 지금 찬성 현황을 본다 */
+          if (this.state === 'playing' && this.mode === 'coop' && this.waveBreak > 0) {
+            try { this.net.sendTo(from, { t: 'skipv', v: [...this.skipVotes], n: this.skipVoterIds().length, r: 0 }); } catch (e) {}
+            this.syncSkipVotes();
+          }
           this.updateLobbyList();
           this.broadcastLobby();
           break;
@@ -6490,8 +6744,12 @@
           break;
         }
         case 'dmg': {
-          if (this.mode !== 'dm') break;
-          /* k=1 이면 근접 백스탭 — 즉사 대미지로 처리한다 */
+          /* ⚔️ 데스매치 · ❄️ 눈싸움 — 손님이 쏘아 맞힌 상대 플레이어의 피해 (예전에는
+             데스매치에서만 받아서 눈싸움에서는 맞아도 내 피가 닳지 않았다) */
+          if (this.mode !== 'dm' && this.mode !== 'sb') break;
+          if (!msg.i || msg.i === from) break;      /* 내 총에 내가 맞는 건 막는다 */
+          const tgt = this.players.get(msg.i);
+          if (!tgt || tgt.dead) break;
           this.damagePlayer(msg.i, msg.k ? 999 : clamp(Number(msg.d) || 0, 0, 100), from);
           break;
         }
@@ -6525,6 +6783,16 @@
           break;
         }
         case 'revive': this.hostRevive(from, msg.i); break;
+        case 'skip': {
+          /* ⏭ 협동 웨이브 스킵 — 손님의 찬성/취소 표 */
+          if (this.mode !== 'coop') break;
+          if (!this.players.has(from)) break;
+          if (this.waveBreak > 0) {
+            if (msg.on) this.skipVotes.add(from); else this.skipVotes.delete(from);
+          }
+          this.syncSkipVotes();
+          break;
+        }
         case 'nuke': {
           /* 손님이 요청한 핵폭탄 — 방장이 판정하고 모두에게 방송 */
           if (this.mode !== 'sandbox') break;
@@ -6566,9 +6834,20 @@
         case 'go':
           this.mode = msg.m || this.mode;
           if (msg.mapId && LSF.World.isMap(msg.mapId)) this.loadMap(msg.mapId, false);
+          /* ⚔️ 데스매치 — 방장이 정한 서로 반대편 시작 지점 */
+          this.pendingDmSpawns = Array.isArray(msg.sp) ? msg.sp : null;
           this.hideScreens();
           this.beginMatch(false);
           break;
+        case 'skipv': {
+          /* ⏭ 협동 웨이브 스킵 찬성 현황 (방장 → 모두) */
+          this.skipVotesView = Array.isArray(msg.v) ? msg.v.filter(x => typeof x === 'string').slice(0, 8) : [];
+          this.skipTotal = Math.max(1, Number(msg.n) || 1);
+          if (msg.r) this.skipMine = false;
+          else if (this.myId && this.skipVotesView.includes(this.myId)) this.skipMine = true;
+          this.updateSkipUI();
+          break;
+        }
         case 'snap':
           this.applySnapshot(msg);
           break;
@@ -6589,9 +6868,22 @@
           if (p) p.hp = msg.h;
           if (msg.i === this.myId) {
             const wasAlive = !this.P.dead;
+            const before = this.P.hp;
             this.P.hp = msg.h;
             if (msg.h <= 0 && wasAlive) this.localDied();
-            else if (msg.h > 0) this.P.hp = msg.h;
+            else if (msg.h > 0) {
+              this.P.hp = msg.h;
+              /* 💥 맞았을 때 화면 깜박임·흔들림 — 숫자만 줄고 맞은 느낌이 없던 문제 */
+              if (msg.h < before - 0.5 && !this.P.dead) {
+                this.audio.hurt();
+                const base = this.hurtBase ? this.hurtBase() : 0;
+                $('hurt').style.opacity = Math.min(0.92, base + 0.28 + Math.min(40, before - msg.h) / 40);
+                clearTimeout(this._hurtT);
+                this._hurtT = setTimeout(() => { $('hurt').style.opacity = this.hurtBase ? this.hurtBase() : 0; }, 200);
+                if (this.settings.shake) this.shake = Math.min(0.4, this.shake + 0.14);
+              }
+              this.updateHP();
+            }
           }
           break;
         }
@@ -6738,11 +7030,41 @@
 
     applySnapshot(msg) {
       if (msg.w !== undefined) {
+        const prevWave = this.wave, prevBreak = this.waveBreak;
         this.wave = msg.w;
         this.score = msg.s || 0;
-        $('waveNum').textContent = msg.w;
+        /* 🌊 협동 준비 시간 — 호스트와 같은 "다음 N초" 카운트다운을 손님도 본다 */
+        const wb = Math.max(0, Number(msg.wb) || 0);
+        this.waveBreak = wb;
+        if (wb > 0) {
+          const sec = Math.max(1, Math.ceil(wb));
+          $('waveNum').textContent = (msg.w === 0 ? '준비 ' : '다음 ') + sec + '초';
+        } else {
+          $('waveNum').textContent = msg.w;
+        }
         $('enemyLeft').textContent = '적 ' + (msg.l || 0);
         if ($('scoreNum')) $('scoreNum').textContent = msg.s || 0;
+        /* 🌊 웨이브 시작·준비 안내도 호스트와 똑같이 (배너 · 피드 · TTS) */
+        if (this.mode === 'coop') {
+          if (msg.w > prevWave) {
+            this.skipMine = false;
+            this.waveAnnounce(msg.w);
+          } else if (msg.w === 0 && prevBreak === 0 && wb > 0) {
+            this.skipMine = false;
+            this.showWaveBanner('전투 준비 ' + Math.max(1, Math.ceil(wb)) + '초');
+          }
+        }
+        /* ⚔️ 데스매치 준비 시간 */
+        if (msg.q !== undefined) {
+          const q = Math.max(0, Number(msg.q) || 0);
+          /* 준비가 끝나는 순간 — 호스트와 같이 '전투 시작!' 안내 */
+          if (this.mode === 'dm' && this.dmPrep > 0 && q === 0) {
+            this.pushFeed('⚔ 전투 시작!', 'wave');
+            this.showWaveBanner('전투 시작!');
+            this.audio.wave();
+          }
+          this.dmPrep = q;
+        }
         if (this.mode === 'dm' || this.mode === 'sb') {
           const mine = this.P.kills || 0;
           let best = 0;
@@ -6819,7 +7141,9 @@
         }
         this.net.broadcast({
           t: 'snap', p: ps, e: es, w: this.wave, l: this.enemies.size + this.waveQueue.length,
-          s: this.score
+          s: this.score,
+          /* 🌊 다음 웨이브까지 남은 시간(손님 카운트다운) · ⚔️ 데스매치 준비 남은 시간 */
+          wb: r2(Math.max(0, this.waveBreak || 0)), q: r2(Math.max(0, this.dmPrep || 0))
         });
       } else if (this.netRole === 'client') {
         this.net.send({
@@ -7226,6 +7550,12 @@
       if (keys['KeyS'] || keys['ArrowDown']) iz += 1;
       if (keys['KeyA']) ix -= 1;
       if (keys['KeyD']) ix += 1;
+      /* ⚔️ 데스매치 준비 시간 — 서 있는 자리에서 시점만 돌릴 수 있다 */
+      if (this.dmPrepBlocking()) {
+        ix = 0; iz = 0;
+        P.sprint = false; P.crouch = false; P.prone = false; P.slide.t = 0;
+        this.stick.active = false;
+      }
       const mag = Math.hypot(ix, iz);
       if (mag > 1) { ix /= mag; iz /= mag; }
 
@@ -7314,7 +7644,7 @@
       P.vel.x = damp(P.vel.x, tx, accel, dt);
       P.vel.z = damp(P.vel.z, tz, accel, dt);
 
-      if (this.input.jump || keys['Space']) { this.tryJump(); this.input.jump = false; }
+      if (this.input.jump || keys['Space']) { if (!this.dmPrepBlocking()) this.tryJump(); this.input.jump = false; }
       if (keys['ControlLeft'] || keys['KeyC']) { if (!this._crouchHeld) { this.crouchTap(); this._crouchHeld = true; } }
       else this._crouchHeld = false;
 
@@ -7613,6 +7943,8 @@
       const P = this.P;
       const W = this.wpn();
       if (P.reloading || P.dead || this.state !== 'playing') return;
+      /* ⚔️ 데스매치 준비 시간에는 쌀 수 없다 */
+      if (this.dmPrepBlocking()) return;
       /* 🔒 발사 쿨다운 — 버튼을 연타해도 쿨다운 중에는 절대 나가지 않는다
          (AWP 1.3초 · 스노우볼 건 0.62초 등 단발 무기의 연사 방지) */
       if (this.gunCool > 0) return;
@@ -9563,6 +9895,7 @@
       this.updateEnemies(dt);
       this.updateRemotes(dt);
       this.updateWaves(dt);
+      this.updateDmPrep(dt);
       this.updateMedkits(dt);
       this.updateEffects(dt);
       this.updateDrops(dt);
@@ -9600,6 +9933,8 @@
           for (const [id, p] of this.players) if (id !== this.myId) best = Math.max(best, p.kills || 0);
           $('teamR').textContent = best;
         }
+        /* ⏭ 웨이브 스킵 버튼·찬성 인원 표시 갱신 */
+        this.updateSkipUI();
       }
     }
 
@@ -9868,6 +10203,13 @@
         players: [...game.players.entries()].map(([i, p]) => ({ i, n: p.name, k: p.kills, d: p.deaths })),
         fps: Math.round(game.lastFps), room: game.net.code
       }),
+      /* 🌊 웨이브 준비 시간 · ⏭ 스킵 찬성 · ⚔️ 데스매치 준비 상태 (검증용) */
+      wave: () => ({
+        mode: game.mode, role: game.netRole, wave: game.wave, break: +(game.waveBreak || 0).toFixed(2),
+        canSkip: game.canSkipWave(), mine: !!game.skipMine, total: game.skipTotal,
+        votes: [...game.skipVotes], view: game.skipVotesView || [], prep: +(game.dmPrep || 0).toFixed(2)
+      }),
+      skip: () => { game.pressWaveSkip(); return true; },
       ads: (on) => { game.input.ads = !!on; },
       snapADS: (on) => {
         game.input.ads = !!on;
