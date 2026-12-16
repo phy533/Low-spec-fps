@@ -7049,6 +7049,10 @@
           if (msg.w > prevWave) {
             this.skipMine = false;
             this.waveAnnounce(msg.w);
+          } else if (prevBreak === 0 && wb > 0 && msg.w > 0) {
+            /* 방금 웨이브를 끝냈다 — 호스트와 같은 클리어 안내 */
+            this.pushFeed('웨이브 ' + msg.w + ' 클리어!', 'wave');
+            this.showWaveBanner('웨이브 ' + msg.w + ' 클리어!');
           } else if (msg.w === 0 && prevBreak === 0 && wb > 0) {
             this.skipMine = false;
             this.showWaveBanner('전투 준비 ' + Math.max(1, Math.ceil(wb)) + '초');
