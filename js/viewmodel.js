@@ -167,8 +167,8 @@
       this.deagleHammer = 1;      // 1 = 젖혀짐(격발 대기)
       this.deagleEmpty = false;   // 이번 장전이 빈 탄창 장전인가
       /* 🕷️ 웹 슈터 — 손목 장치를 화면 오른쪽 아래에 내밀고 손가락으로 쏘는 자세 */
-      this.poseHipWeb = { x: 0.125, y: -0.155, z: -0.480, rx: 1.300, ry: -0.300, rz: -0.080 };
-      this.adsWeb = { x: 0.095, y: -0.135, z: -0.450, rx: 1.300, ry: -0.300 };
+      this.poseHipWeb = { x: 0.135, y: -0.120, z: -0.480, rx: 1.300, ry: -0.300, rz: -0.080 };
+      this.adsWeb = { x: 0.100, y: -0.105, z: -0.450, rx: 1.300, ry: -0.300 };
       this.reloadDurWeb = 0;
       this.setWeapon('m4a1');
     }
