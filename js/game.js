@@ -65,6 +65,7 @@
   const CASH_KILL = 5;        // 적 1킬
   const CASH_WAVE = 10;       // 웨이브 클리어
   const DM_PREP_TIME = 5.0;   // ⚔️ 데스매치 준비 시간(초) — 이 동안은 이동·사격 금지
+  const DM_TEAM_KILLS = 25;   // ⚔️ 팀 데스매치 — 먼저 이만큼 킬을 채운 팀이 이긴다
   const SHOP_RANGE = 3.2;     // NPC 상호작용 거리(m)
   const M4_SKIN_PRICE = 100;  // 🎨 M4A1 카모 스킨 — 일반 상점 가격(골드 코인)
   const AWP_PRICE = 2000;     // 🎯 AWP — 일반 상점 가격(골드 코인)
@@ -286,6 +287,10 @@
       this.dmPrep = 0;
       this.dmSpawnMap = null;       // 방장: 플레이어별 시작 지점
       this.pendingDmSpawns = null;  // 손님: 'go' 와 함께 받은 시작 지점
+      /* ⚔️ 팀 데스매치 — 방장이 개인전/팀전을 고르고, 각자 레드·블루를 고른다 */
+      this.dmTeamMode = false;      // true = 팀전(레드 vs 블루)
+      this.dmTeamScore = { red: 0, blue: 0 };  // 손님: 방장 스냅샷으로 받은 팀 합산 킬
+      this.dmWinner = null;         // 이미 끝난 매치의 승리 팀
       this.killsMe = 0;
       this.deathsMe = 0;
       /* 💵 인게임 전용 재화 · 🛒 상점 상태 (판마다 beginMatch 에서 0으로) */
@@ -3351,6 +3356,16 @@
       document.querySelectorAll('#roomVisBtns .lb-vis-btn').forEach((b) => {
         b.addEventListener('click', () => this.setRoomPublic(b.getAttribute('data-vis') === 'public'));
       });
+      /* ⚔️ 대기실 팀전 — 방장은 개인전/팀전, 모두는 내 팀(레드·블루) */
+      document.querySelectorAll('#dmFormatBtns .lb-vis-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (this.netRole !== 'host') { this.toast('방장만 개인전·팀전을 바꿀 수 있어요', 2200); return; }
+          this.setDmTeamMode(b.getAttribute('data-dmformat') === 'team');
+        });
+      });
+      document.querySelectorAll('#dmTeamBtns .lb-team-btn').forEach((b) => {
+        b.addEventListener('click', () => this.pickTeam(b.getAttribute('data-team')));
+      });
       go('openRoomsRefresh', () => { this.audio.ui(); this.refreshOpenRooms(); });
       const orList = $('openRoomsList');
       if (orList) {
@@ -3543,9 +3558,6 @@
         const p = bp[id];
         el.style.transform = p ? this.btnTransform(p, id) : '';
       });
-      /* 🎯 AWP 조준 조이스틱 — 편집기에서는 data-id="awpAim" 으로 저장된다 */
-      const aimPad = $('awpAimPad');
-      if (aimPad) aimPad.style.transform = bp.awpAim ? this.btnTransform(bp.awpAim, 'awpAim') : '';
       /* 🎯 AWP 배율 조정 슬라이더 — 스코프 안(.sc-wrap)에도 같은 위치·크기를 적용 */
       const zs = document.querySelector('#awpScope .sc-wrap');
       if (zs) {
@@ -3570,7 +3582,7 @@
     applyBtnAlpha(val) {
       const a = clamp(val === undefined ? this.btnAlpha() : Number(val), 0.2, 1);
       const v = a.toFixed(2);
-      ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnSlide', 'btnSprint', 'btnLeanL', 'btnLeanR', 'awpAimPad'].forEach((id) => {
+      ['btnFire', 'btnAds', 'btnReload', 'btnJump', 'btnCrouch', 'btnSlide', 'btnSprint', 'btnLeanL', 'btnLeanR'].forEach((id) => {
         const el = $(id);
         if (el) el.style.opacity = v;
       });
@@ -3672,101 +3684,7 @@
       if (el) el.classList.toggle('on', on);
       if ($('cross')) $('cross').style.opacity = on ? '0' : '';
       if (on) this.setAwpZoom(this.awpZoom, false);
-      /* 🎯 스코프 중에는 전용 조준 조이스틱을 띄운다 (발사 버튼과 따로 한 손으로) */
-      this.syncAwpAimPad(on);
-    }
-    /* 🎯 AWP 조준 조이스틱 — 스코프를 보는 동안만 오른쪽에 뜨는 전용 시점 스틱 */
-    ensureAimPad() {
-      if (!this.aim) this.aim = { active: false, id: -1, vx: 0, vy: 0, cx: 0, cy: 0 };
-      return this.aim;
-    }
-    syncAwpAimPad(on) {
-      const el = $('awpAimPad');
-      const pad = this.ensureAimPad();
-      if (!on) {
-        pad.active = false; pad.id = -1; pad.vx = 0; pad.vy = 0;
-        const kn = $('awpAimKnob');
-        if (kn) kn.style.transform = 'translate(0,0)';
-      }
-      if (!el) return;
-      el.classList.toggle('hidden', !on);
-      el.classList.toggle('on', !!on && pad.active);
-    }
-    bindAwpAimPad() {
-      const el = $('awpAimPad');
-      if (!el) return;
-      const pad = this.ensureAimPad();
-      const R = 44;                       /* 스틱이 끝까지 꺽이는 반경(px) */
-      const setVec = (cx, cy, px, py) => {
-        const dx = px - cx, dy = py - cy;
-        const len = Math.hypot(dx, dy) || 1;
-        const k = Math.min(1, len / R);
-        pad.vx = (dx / len) * k;
-        pad.vy = (dy / len) * k;
-        const m = Math.min(len, R);
-        const kn = $('awpAimKnob');
-        if (kn) kn.style.transform = `translate(${(dx / len) * m}px, ${(dy / len) * m}px)`;
-      };
-      const center = () => {
-        const r = el.getBoundingClientRect();
-        return [r.left + r.width / 2, r.top + r.height / 2];
-      };
-      const start = (e) => {
-        if (this.state !== 'playing' || this.P.dead) return;
-        const t = (e.changedTouches && e.changedTouches[0]) || null;
-        const c = center();
-        pad.active = true;
-        pad.id = t ? t.identifier : -1;
-        pad.cx = c[0]; pad.cy = c[1];
-        pad.vx = 0; pad.vy = 0;
-        el.classList.add('on');
-        if (t) setVec(c[0], c[1], t.clientX, t.clientY);
-        if (e.cancelable) e.preventDefault();
-        e.stopPropagation();
-      };
-      const move = (e) => {
-        if (!pad.active) return;
-        let t = null;
-        if (pad.id === -1) t = e;
-        else {
-          const list = e.touches || e.changedTouches || [];
-          for (let i = 0; i < list.length; i++) if (list[i].identifier === pad.id) { t = list[i]; break; }
-        }
-        if (!t) return;
-        const c = center();
-        pad.cx = c[0]; pad.cy = c[1];
-        setVec(c[0], c[1], t.clientX, t.clientY);
-        if (e.cancelable) e.preventDefault();
-        e.stopPropagation();
-      };
-      const end = () => {
-        if (!pad.active) return;
-        pad.active = false; pad.id = -1; pad.vx = 0; pad.vy = 0;
-        el.classList.remove('on');
-        const kn = $('awpAimKnob');
-        if (kn) kn.style.transform = 'translate(0,0)';
-      };
-      el.addEventListener('touchstart', start, { passive: false });
-      el.addEventListener('touchmove', move, { passive: false });
-      el.addEventListener('touchend', end);
-      el.addEventListener('touchcancel', end);
-      el.addEventListener('mousedown', start);
-      el.addEventListener('mousemove', move);
-      window.addEventListener('mouseup', end);
-    }
-    /* 매 프레임 — 스틱을 민 만큼 시점이 계속 돈다 (조준 감도 · 배율 반영) */
-    updateAwpAim(dt) {
-      const pad = this.aim;
-      if (!pad || !pad.active) return;
-      if (!this.awpScopeOn) return;          /* 스코프를 내리면 스틱도 무시 */
-      const P = this.P;
-      if (this.state !== 'playing' || P.dead) return;
-      const zoomK = clamp(2.6 / Math.max(1, this.awpZoom), 0.45, 2.6);
-      const adsK = this.settings.adsSens / Math.max(0.1, this.settings.sens);
-      const rate = 2.6 * this.settings.sens * adsK * zoomK;
-      P.yaw -= pad.vx * rate * dt;
-      P.pitch = clamp(P.pitch - pad.vy * rate * 0.78 * dt, -1.45, 1.45);
-      if (Math.abs(pad.vx) > 0.02 || Math.abs(pad.vy) > 0.02) this.lookInputT = 0;
+      /* 🎯 예전의 AWP 전용 조준 조이스틱은 없앴다 — 스코프 중에도 오른쪽 화면 드래그로 시점을 돌린다 */
     }
     bindAwpZoom() {
       const track = $('awpZoomTrack');
@@ -4295,9 +4213,6 @@
         el.addEventListener('mouseleave', (e) => { if (el.classList.contains('on')) end(e); });
       };
       holdBtn('btnFire', () => { this.input.fire = true; this.fire(); }, () => { this.input.fire = false; });
-      /* 🎯 AWP 조준 조이스틱 — 스코프를 보는 동안만 오른쪽에 뜨는 전용 시점 스틱.
-         스틱을 밀고 있는 동안 그 방향으로 시점이 계속 돌아가고, 다른 손으로 발사 버튼을 따로 누를 수 있다. */
-      this.bindAwpAimPad();
       holdBtn('btnAds', () => {
         if (this.settings.adsMode === 'toggle') {
           this.input.ads = !this.input.ads;
@@ -4635,12 +4550,13 @@
       if (inRoom && $('lobbyMode')) {
         $('lobbyMode').textContent = this.modeLabel();
       }
+      this.syncLobbyTeamUI();
       this.syncLobbyStartButton();
     }
 
     /* 지금 모드 이름 (방 안•로비 공통) */
     modeLabel() {
-      if (this.mode === 'dm') return '데스매치 · 서로 사격';
+      if (this.mode === 'dm') return this.dmTeamMode ? '⚔️ 팀 데스매치 · 레드 vs 블루' : '데스매치 · 서로 사격';
       if (this.mode === 'sb') return '❄️ 눈싸움 · 스노우볼 건 대전';
       return '협동 웨이브 · 같이 방어';
     }
@@ -4658,6 +4574,42 @@
       }
       if (lab) lab.textContent = label; else b.textContent = label;
       b.disabled = dis;
+    }
+
+    /* ⚔️ 대기실 팀 설정 — 방장은 개인전/팀전, 모두는 내 팀(레드·블루)을 고른다 */
+    syncLobbyTeamUI() {
+      const box = $('dmTeamBox');
+      if (!box) return;
+      const inDm = (this.lobbyMode === 'dm' || this.mode === 'dm') && !!this.netRole;
+      box.classList.toggle('hidden', !inDm);
+      if (!inDm) return;
+      const host = this.netRole === 'host';
+      document.querySelectorAll('#dmFormatBtns .lb-vis-btn').forEach((b) => {
+        const wantTeam = b.getAttribute('data-dmformat') === 'team';
+        const on = (wantTeam === !!this.dmTeamMode);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.disabled = !host;
+        b.classList.toggle('ro', !host);
+      });
+      const mine = this.myTeamId();
+      document.querySelectorAll('#dmTeamBtns .lb-team-btn').forEach((b) => {
+        const t = b.getAttribute('data-team');
+        const on = !!(this.dmTeamMode && mine === t);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.disabled = !this.dmTeamMode;
+      });
+      const pick = $('dmTeamPick');
+      if (pick) pick.classList.toggle('dim', !this.dmTeamMode);
+      const note = $('dmTeamNote');
+      if (note) {
+        note.textContent = this.dmTeamMode
+          ? (host ? '팀전 — 각자 레드·블루를 고를 수 있어요 · 아군끼리는 피해가 없어요'
+                  : '팀전 — 버튼을 눌러 내 팀을 바꿀 수 있어요')
+          : (host ? '개인전 — 팀전으로 바꾸면 레드 vs 블루로 시작해요'
+                  : '방장이 팀전으로 바꾸면 팀을 고를 수 있어요');
+      }
     }
 
     lobbyStart() {
@@ -5221,8 +5173,10 @@
         }
       }
       const slots = [-1.3, 1.3, -2.6, 2.6, -3.9, 3.9];
+      const showTeam = (this.lobbyMode === 'dm' || this.mode === 'dm') && !!this.dmTeamMode;
       mates.forEach((m, i) => {
-        const color = i % 2 ? '#a8e060' : '#7dd3fc';
+        const tm = showTeam ? this.teamOf(m.id) : null;
+        const color = tm ? this.teamColor(tm) : (i % 2 ? '#a8e060' : '#7dd3fc');
         let ent = L.mates.get(m.id);
         if (!ent) {
           const sk = (this.players.get(m.id) || {}).sk === 'santa' ? 'santa' : 'default';
@@ -5234,10 +5188,10 @@
           sol.tag.position.set(0, sol.skin === 'santa' ? 2.54 : 2.16, 0);
           sol.setHP(100);
           L.scene.add(sol.group);
-          ent = { s: sol, name: m.name, id: m.id };
+          ent = { s: sol, name: m.name, id: m.id, color };
           L.mates.set(m.id, ent);
-        } else if (ent.name !== m.name) {
-          ent.name = m.name;
+        } else if (ent.name !== m.name || ent.color !== color) {
+          ent.name = m.name; ent.color = color;
           ent.s.setName(m.name, color);
         }
         /* 상대가 산타 복장이면 로비에서도 산타로 */
@@ -5372,19 +5326,22 @@
 
     broadcastLobby() {
       if (this.netRole !== 'host' || !this.net.ready) return;
-      const list = [...this.players.entries()].map(([i, p]) => ({ i, n: p.name, sk: p.sk || 'default' }));
-      this.net.broadcast({ t: 'lobby', p: list, m: this.mode, mapId: this.mapId });
+      const list = [...this.players.entries()].map(([i, p]) => ({ i, n: p.name, sk: p.sk || 'default', tm: p.tm === 'red' || p.tm === 'blue' ? p.tm : null }));
+      this.net.broadcast({ t: 'lobby', p: list, m: this.mode, mapId: this.mapId, tt: this.dmTeamMode ? 1 : 0 });
     }
 
     updateLobbyList() {
       const ul = $('playerList');
+      const showTeam = (this.lobbyMode === 'dm' || this.mode === 'dm') && !!this.dmTeamMode;
       if (ul) {
         ul.innerHTML = '';
         let i = 0;
         for (const [id, p] of this.players) {
           const li = document.createElement('li');
           if (id === 'H' || id === this.myId) li.classList.add('host');
-          li.innerHTML = '<span class="dot"></span><span>' + escapeHtml(p.name) + '</span>' +
+          const tm = (p.tm === 'red' || p.tm === 'blue') ? p.tm : null;
+          li.innerHTML = '<span class="dot' + (showTeam && tm ? ' ' + tm : '') + '"></span><span>' + escapeHtml(p.name) + '</span>' +
+            (showTeam && tm ? '<span class="tm-tag ' + tm + '">' + (tm === 'red' ? '🔴' : '🔵') + ' ' + this.teamName(tm) + '</span>' : '') +
             '<span class="tag">' + (id === 'H' ? 'HOST' : (id === this.myId ? 'YOU' : 'GUEST')) + '</span>';
           ul.appendChild(li);
           i++;
@@ -5405,6 +5362,7 @@
       }
       this.syncLobbyPlayers();
       this.syncLobbyStartButton();
+      this.syncLobbyTeamUI();
       /* 인원이 바뀌면 공개 방 목록의 n/8 도 바로 갱신 */
       if (this.netRole === 'host' && this.roomPublic && this.roomCodeNow() && (this.players.size || 1) !== this._roomBeatN) {
         this.sendRoomHeartbeat();
@@ -5591,13 +5549,14 @@
       if (this.netRole !== 'host') return;
       this.audio.ui();
       this.syncMapUI();
-      /* ⚔️ 데스매치 — 시작 전에 지도를 먼저 고르고, 플레이어별 반대편 시작 지점을 정해 함께 보낸다 */
+      /* ⚔️ 데스매치 — 시작 전에 지도를 먼저 고르고, 플레이어별 시작 지점을 정해 함께 보낸다 */
       let sp = null;
       if (this.mode === 'dm') {
         if (!this.world || this.world.mapId !== this.mapId) this.loadMap(this.mapId, false);
+        if (this.dmTeamMode) this.balanceTeams();
         sp = this.prepareDmSpawns();
       }
-      this.net.broadcast({ t: 'go', m: this.mode, mapId: this.mapId, sp: sp || undefined });
+      this.net.broadcast({ t: 'go', m: this.mode, mapId: this.mapId, tt: this.dmTeamMode ? 1 : 0, sp: sp || undefined });
       this.beginMatch(true);
     }
 
@@ -5610,6 +5569,8 @@
       this.netRole = null;
       this.players.clear();
       this.remoteState = {};
+      /* ⚔️ 팀전 설정은 방에 돌아간다 */
+      this.dmTeamMode = false; this.dmWinner = null; this.dmTeamScore = { red: 0, blue: 0 };
       clearInterval(this._helloT);
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
       if ($('joinCode')) $('joinCode').value = '';
@@ -5963,6 +5924,9 @@
       this.saveSettings();
       this.clearActors();
       this.score = 0; this.wave = 0; this.killsMe = 0; this.deathsMe = 0;
+      /* 새 판은 모두 0킬부터 — 팀 합산 점수도 여기서 비운다 */
+      this.P.kills = 0; this.P.deaths = 0;
+      for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; }
       /* 💵 인게임 재화는 매 판 0부터 — 로비 코인과 완전히 별개 */
       this.cash = 0;
       this.shopOpen = false;
@@ -6044,15 +6008,22 @@
       this.updateSkipUI();
       /* ⚔️ 데스매치 — 서로 반대편 시작 지점 + 5초 준비 시간 */
       this.dmPrep = 0;
+      this.dmWinner = null;
+      this.dmTeamScore = { red: 0, blue: 0 };
       if (this.mode !== 'dm') { this.dmSpawnMap = null; this.pendingDmSpawns = null; }
       if (this.mode === 'dm') {
         this.applyDmSpawn();
         if (this.isAuthority) {
           this.dmPrep = DM_PREP_TIME;
-          this.pushFeed('⚔ 데스매치 · 5초 뒤 시작', 'wave');
+          this.pushFeed(this.dmTeamMode ? '⚔ 팀 데스매치 · 5초 뒤 시작' : '⚔ 데스매치 · 5초 뒤 시작', 'wave');
+        }
+        if (this.dmTeamMode) {
+          const mine = this.myTeamId();
+          if (mine) this.pushFeed('내 팀 · ' + this.teamTagHtml(this.myId) + ' ' + this.teamName(mine) + ' 팀 · ' + DM_TEAM_KILLS + '킬 선취', 'wave');
         }
       }
       this.renderDmPrepUI();
+      this.syncMatchHud();
     }
 
     clearEnemies() {
@@ -6113,6 +6084,7 @@
       /* ⏭ 스킵 찬성 · ⚔️ 데스매치 준비/시작 지점 상태 되돌리기 */
       this.skipVotes.clear(); this.skipVotesView = []; this.skipMine = false; this.skipTotal = 0;
       this.dmPrep = 0; this.dmSpawnMap = null; this.pendingDmSpawns = null;
+      this.dmTeamMode = false; this.dmWinner = null; this.dmTeamScore = { red: 0, blue: 0 };
       if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
       this.net.close();
       this.netRole = null;
@@ -6511,6 +6483,81 @@
     }
 
     /* ============================================================
+       ⚔️ 팀 데스매치 — 레드 / 블루
+       · 방장이 개인전 ↔ 팀전을 바꾸고, 각자 자기 팀을 고른다
+       · 팀전에서는 새로 들어온 사람이 인원이 적은 팀으로 자동 배정된다
+       ============================================================ */
+    isTeamDm() { return this.mode === 'dm' && !!this.dmTeamMode; }
+    teamOf(id) {
+      const p = this.players.get(id);
+      const t = p && p.tm;
+      return (t === 'red' || t === 'blue') ? t : null;
+    }
+    myTeamId() { return this.teamOf(this.myId); }
+    teamName(t) { return t === 'red' ? '레드' : t === 'blue' ? '블루' : ''; }
+    teamColor(t) { return t === 'red' ? '#ff5a5a' : '#5fc8ff'; }
+    /* 킬 피드·목록에 붙는 팀 점 (HTML) */
+    teamTagHtml(id) {
+      const t = this.teamOf(id);
+      return t ? '<i class="tm-dot ' + t + '"></i>' : '';
+    }
+    /* 호스트: 지금 인원이 적은 팀 (같으면 레드) */
+    pickOpenTeam() {
+      let red = 0, blue = 0;
+      for (const p of this.players.values()) {
+        if (p.tm === 'red') red++;
+        else if (p.tm === 'blue') blue++;
+      }
+      return red <= blue ? 'red' : 'blue';
+    }
+    /* 호스트: 팀이 비어 있는 사람을 인원이 적은 팀으로 채운다 */
+    balanceTeams() {
+      if (!this.dmTeamMode) return;
+      for (const [id, p] of this.players) {
+        if (!p || p.tm === 'red' || p.tm === 'blue') continue;
+        p.tm = this.pickOpenTeam();
+      }
+    }
+    /* ⚔️ 방장: 개인전 ↔ 팀전 */
+    setDmTeamMode(on) {
+      if (this.lobbyMode !== 'dm' && this.mode !== 'dm') return;
+      if (this.netRole !== 'host') { this.toast('방장만 개인전·팀전을 바꿀 수 있어요', 2200); return; }
+      this.dmTeamMode = !!on;
+      if (this.dmTeamMode) this.balanceTeams();
+      else for (const p of this.players.values()) p.tm = null;
+      this.audio.ui();
+      this.broadcastLobby();
+      this.updateLobbyList();
+      this.syncLobbyPlayers();
+      this.syncLobbyRoom();
+      this.syncLobbyTeamUI();
+      this.toast(this.dmTeamMode ? '⚔ 팀전 — 레드 vs 블루 (아군끼리는 피해 없음)' : '⚔ 개인전 — 모두가 서로 사격', 2400);
+    }
+    /* 내 팀 고르기 — 방장이면 바로, 손님이면 방장에게 부탁 */
+    pickTeam(t) {
+      if (t !== 'red' && t !== 'blue') return;
+      if (this.lobbyMode !== 'dm' && this.mode !== 'dm') return;
+      if (!this.netRole) { this.toast('방에 들어가야 팀을 고를 수 있어요', 2000); return; }
+      if (!this.dmTeamMode) { this.toast('방장이 팀전으로 바꾸면 팀을 고를 수 있어요', 2200); return; }
+      if (this.state !== 'lobby') { this.toast('경기 중에는 팀을 바꿀 수 없어요 · 다음 판 전에 골라 주세요', 2400); return; }
+      this.audio.ui();
+      if (this.netRole === 'host') this.setTeamById(this.myId, t);
+      else { this.net.send({ t: 'team', tm: t }); this.toast(this.teamName(t) + ' 팀으로 바꿨어요', 1600); }
+    }
+    /* ⚔️ 호스트: 팀 지정 → 모두에게 바로 알린다 */
+    setTeamById(id, t) {
+      if (t !== 'red' && t !== 'blue') return;
+      if (this.state !== 'lobby') return;   /* 팀은 대기실에서만 바꾼다 */
+      const p = this.players.get(id);
+      if (!p) return;
+      p.tm = t;
+      this.broadcastLobby();
+      this.updateLobbyList();
+      this.syncLobbyPlayers();
+      this.syncLobbyTeamUI();
+    }
+
+    /* ============================================================
        ⚔️ 데스매치 — 시작 지점은 서로 반대편, 준비 시간 5초
        ============================================================ */
     /* 지도 스폰 지점 중 서로 가장 멀리 떨어지는 자리들을 플레이어 수만큼 고른다 */
@@ -6533,20 +6580,79 @@
       return chosen;
     }
 
-    /* 방장: 플레이어마다 반대편 시작 지점을 정해 둔다 (호스트가 먼저, 그다음 손님) */
+    /* 방장: 플레이어마다 시작 지점을 정해 둔다.
+       · 팀전 — 레드 팀은 한쪽 끝, 블루 팀은 가장 먼 반대편 끝에 모여 서로 마주 본다
+       · 개인전 — 예전처럼 서로 가장 먼 자리들을 골라 흩어 놓는다 */
     prepareDmSpawns() {
       if (!this.world) return null;
+      if (this.dmTeamMode) this.balanceTeams();
       const ids = [...this.players.keys()];
-      const pts = this.dmSpawnPoints(Math.max(1, ids.length));
       const map = {};
+      if (this.dmTeamMode) {
+        const src = this.dmSpawnPool();
+        const anchors = this.dmTeamAnchors(src);
+        const used = new Set();
+        const place = (list, mine, foe) => {
+          list.forEach((id) => {
+            const s = this.dmSpawnNear(src, mine, used, foe) || this.dmSpawnNear(src, mine, used, null) || mine;
+            used.add(s);
+            map[id] = {
+              x: s.x, y: (s.y || 0) + 0.02, z: s.z,
+              a: Math.atan2(s.x - foe.x, s.z - foe.z),   /* 상대 진영을 바라본다 (정면 = -Z) */
+              tm: this.teamOf(id)
+            };
+          });
+        };
+        place(ids.filter(id => this.teamOf(id) === 'red'), anchors.red, anchors.blue);
+        place(ids.filter(id => this.teamOf(id) === 'blue'), anchors.blue, anchors.red);
+        /* 팀이 없는 사람(이론상 없음)은 남는 자리로 */
+        for (const id of ids) {
+          if (map[id]) continue;
+          const s = this.dmSpawnNear(src, anchors.red, used, anchors.blue) || this.dmSpawnNear(src, anchors.red, used, null) || anchors.red;
+          used.add(s);
+          map[id] = { x: s.x, y: (s.y || 0) + 0.02, z: s.z, a: Math.atan2(s.x - anchors.blue.x, s.z - anchors.blue.z), tm: null };
+        }
+        this.dmSpawnMap = map;
+        return ids.map(id => Object.assign({ i: id }, map[id]));
+      }
+      const pts = this.dmSpawnPoints(Math.max(1, ids.length));
       ids.forEach((id, i) => {
         const s = pts[i % pts.length] || (this.world.start || { x: 0, y: 0, z: 20 });
         /* 가운데(0,0) 쪽을 바라보게 — 2명이면 사실상 서로 마주 본다 */
         const a = Math.atan2(s.x - 0, s.z - 0);
-        map[id] = { x: s.x, y: (s.y || 0) + 0.02, z: s.z, a };
+        map[id] = { x: s.x, y: (s.y || 0) + 0.02, z: s.z, a, tm: null };
       });
       this.dmSpawnMap = map;
       return ids.map(id => Object.assign({ i: id }, map[id]));
+    }
+
+    /* 지도에서 쓸 수 있는 시작 지점들 */
+    dmSpawnPool() {
+      const src = ((this.world && this.world.spawns) || []).filter(s => s && this.world.pointFree(s.x, s.z, 0.85));
+      return src.length ? src.slice() : [{ x: 0, y: 0, z: 20 }];
+    }
+    /* 두 팀 진영 — 레드 = 기본 시작 지점, 블루 = 거기서 가장 먼 지점 */
+    dmTeamAnchors(src) {
+      const red = (this.world && this.world.start) || src[0] || { x: 0, y: 0, z: 20 };
+      let blue = red, bd = -1;
+      for (const s of src) {
+        const d = Math.hypot(s.x - red.x, s.z - red.z);
+        if (d > bd) { bd = d; blue = s; }
+      }
+      return { red, blue };
+    }
+    /* 그 팀 진영에 가장 가까운, 아직 안 쓴 시작 지점
+       (foe 를 주면 상대 진영 절반으로 넘어간 자리는 비워 둔다) */
+    dmSpawnNear(src, anchor, used, foe) {
+      const foeDist = foe ? Math.hypot(anchor.x - foe.x, anchor.z - foe.z) : 0;
+      let best = null, bd = Infinity;
+      for (const s of src) {
+        if (used.has(s)) continue;
+        if (foe && Math.hypot(s.x - foe.x, s.z - foe.z) < foeDist * 0.5) continue;
+        const d = Math.hypot(s.x - anchor.x, s.z - anchor.z);
+        if (d < bd) { bd = d; best = s; }
+      }
+      return best;
     }
 
     /* 내 시작 지점으로 자리를 잡고 그쪽을 바라본다 (반대편 스폰) */
@@ -6556,6 +6662,10 @@
       const list = Array.isArray(map) ? map : Object.keys(map).map(i => Object.assign({ i }, map[i]));
       const mine = list.find(s => s && s.i === this.myId);
       if (!mine) return false;
+      if (mine.tm === 'red' || mine.tm === 'blue') {
+        const p = this.players.get(this.myId);
+        if (p) p.tm = mine.tm;
+      }
       this.P.pos.set(mine.x, mine.y, mine.z);
       this.P.vel.set(0, 0, 0);
       this.P.yaw = mine.a || 0;
@@ -6678,14 +6788,19 @@
         case 'hello': {
           const name = (msg.n || '플레이어').toString().slice(0, 12);
           const sk = msg.sk === 'santa' ? 'santa' : 'default';
-          this.players.set(from, { name, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk });
+          /* ⚔️ 팀전이면 새로 온 사람은 인원이 적은 팀으로 */
+          const tm = this.dmTeamMode ? this.pickOpenTeam() : null;
+          this.players.set(from, { name, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk, tm });
           this.net.sendTo(from, {
-            t: 'welcome', i: from, m: this.mode, mapId: this.mapId,
-            p: [...this.players.entries()].map(([i, p]) => ({ i, n: p.name, sk: p.sk || 'default' }))
+            t: 'welcome', i: from, m: this.mode, mapId: this.mapId, tt: this.dmTeamMode ? 1 : 0,
+            p: [...this.players.entries()].map(([i, p]) => ({ i, n: p.name, sk: p.sk || 'default', tm: p.tm === 'red' || p.tm === 'blue' ? p.tm : null }))
           });
           if (this.state === 'playing') {
-            this.net.sendTo(from, { t: 'go', m: this.mode, mapId: this.mapId });
-            this.toast(name + ' 님이 들어왔어요');
+            /* 경기 중에 들어온 사람도 팀전·시작 지점을 그대로 받는다 */
+            const spNow = (this.mode === 'dm' && this.dmSpawnMap)
+              ? Object.keys(this.dmSpawnMap).map(i => Object.assign({ i }, this.dmSpawnMap[i])) : null;
+            this.net.sendTo(from, { t: 'go', m: this.mode, mapId: this.mapId, tt: this.dmTeamMode ? 1 : 0, sp: spNow || undefined });
+            this.toast(name + ' 님이 들어왔어요' + (tm ? ' · ' + this.teamName(tm) + ' 팀' : ''));
           }
           /* ⏭ 웨이브 준비 중에 들어온 사람도 지금 찬성 현황을 본다 */
           if (this.state === 'playing' && this.mode === 'coop' && this.waveBreak > 0) {
@@ -6750,7 +6865,18 @@
           if (!msg.i || msg.i === from) break;      /* 내 총에 내가 맞는 건 막는다 */
           const tgt = this.players.get(msg.i);
           if (!tgt || tgt.dead) break;
+          /* ⚔️ 팀전 — 아군 오사는 방장 판정에서도 막는다 */
+          if (this.mode === 'dm' && this.dmTeamMode) {
+            const a = this.teamOf(from), b = this.teamOf(msg.i);
+            if (a && b && a === b) break;
+          }
           this.damagePlayer(msg.i, msg.k ? 999 : clamp(Number(msg.d) || 0, 0, 100), from);
+          break;
+        }
+        case 'team': {
+          /* ⚔️ 팀전 — 손님이 고른 팀 */
+          if (this.mode !== 'dm' || !this.dmTeamMode) break;
+          this.setTeamById(from, msg.tm);
           break;
         }
         case 'respawn': {
@@ -6811,31 +6937,44 @@
           clearInterval(this._helloT);
           this.myId = msg.i;
           this.mode = msg.m || 'coop';
+          this.dmTeamMode = !!msg.tt && this.mode === 'dm';
           if (msg.mapId && LSF.World.isMap(msg.mapId)) {
             this.pendingMapId = msg.mapId;
             this.loadMap(msg.mapId, false);
           }
           this.players.clear();
-          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: p.sk || 'default' }));
-          if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: this.charSkinId() });
+          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: p.sk || 'default', tm: p.tm === 'red' || p.tm === 'blue' ? p.tm : null }));
+          if (!this.players.has(this.myId)) this.players.set(this.myId, { name: this.P.name, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: this.charSkinId(), tm: null });
           $('lobbyMode').textContent = this.modeLabel();
           this.updateLobbyList();
+          this.syncLobbyTeamUI();
           break;
         case 'lobby':
           this.mode = msg.m || this.mode;
+          this.dmTeamMode = !!msg.tt && this.mode === 'dm';
           if (msg.mapId && LSF.World.isMap(msg.mapId)) {
             this.pendingMapId = msg.mapId;
             this.loadMap(msg.mapId, false);
           }
           this.players.clear();
-          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: p.sk || 'default' }));
+          (msg.p || []).forEach(p => this.players.set(p.i, { name: p.n, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk: p.sk || 'default', tm: p.tm === 'red' || p.tm === 'blue' ? p.tm : null }));
+          if ($('lobbyMode')) $('lobbyMode').textContent = this.modeLabel();
           this.updateLobbyList();
+          this.syncLobbyPlayers();
+          this.syncLobbyTeamUI();
           break;
         case 'go':
           this.mode = msg.m || this.mode;
+          this.dmTeamMode = !!msg.tt && this.mode === 'dm';
           if (msg.mapId && LSF.World.isMap(msg.mapId)) this.loadMap(msg.mapId, false);
-          /* ⚔️ 데스매치 — 방장이 정한 서로 반대편 시작 지점 */
+          /* ⚔️ 데스매치 — 방장이 정한 시작 지점 (팀별 진영 포함) */
           this.pendingDmSpawns = Array.isArray(msg.sp) ? msg.sp : null;
+          if (this.pendingDmSpawns) {
+            this.pendingDmSpawns.forEach(s => {
+              const p = s && this.players.get(s.i);
+              if (p && (s.tm === 'red' || s.tm === 'blue')) p.tm = s.tm;
+            });
+          }
           this.hideScreens();
           this.beginMatch(false);
           break;
@@ -6991,10 +7130,13 @@
       const p = this.players.get(id);
       const want = sk === 'santa' ? 'santa' : ((p && p.sk) === 'santa' ? 'santa' : 'default');
       const sol = new LSF.Soldier('blue', want);
-      sol.setName(name || (p && p.name) || '플레이어', '#5fc8ff');
+      /* ⚔️ 팀전 — 이름표를 팀 색(레드/블루)으로 */
+      const tm = (this.mode === 'dm' && this.dmTeamMode) ? this.teamOf(id) : null;
+      const tagCol = tm ? this.teamColor(tm) : '#5fc8ff';
+      sol.setName(name || (p && p.name) || '플레이어', tagCol);
       this.scene.add(sol.group);
       r = {
-        s: sol, pos: V3(0, 0, 0), target: V3(0, 0, 0), yaw: 0, tyaw: 0, pitch: 0,
+        s: sol, pos: V3(0, 0, 0), target: V3(0, 0, 0), yaw: 0, tyaw: 0, pitch: 0, tagColor: tagCol,
         name: name || (p && p.name) || '플레이어', dead: false, crouch: false, prone: false, inited: false
       };
       this.remotes.set(id, r);
@@ -7070,10 +7212,10 @@
           this.dmPrep = q;
         }
         if (this.mode === 'dm' || this.mode === 'sb') {
-          const mine = this.P.kills || 0;
-          let best = 0;
-          for (const [id, p] of this.players) if (id !== this.myId) best = Math.max(best, p.kills || 0);
-          $('teamB').textContent = mine; $('teamR').textContent = best;
+          if (msg.tr !== undefined || msg.tb !== undefined) {
+            this.dmTeamScore = { red: Math.max(0, Number(msg.tr) || 0), blue: Math.max(0, Number(msg.tb) || 0) };
+          }
+          this.syncMatchHud();
         }
       }
       (msg.p || []).forEach(p => {
@@ -7147,7 +7289,9 @@
           t: 'snap', p: ps, e: es, w: this.wave, l: this.enemies.size + this.waveQueue.length,
           s: this.score,
           /* 🌊 다음 웨이브까지 남은 시간(손님 카운트다운) · ⚔️ 데스매치 준비 남은 시간 */
-          wb: r2(Math.max(0, this.waveBreak || 0)), q: r2(Math.max(0, this.dmPrep || 0))
+          wb: r2(Math.max(0, this.waveBreak || 0)), q: r2(Math.max(0, this.dmPrep || 0)),
+          /* ⚔️ 팀전 — 레드·블루 합산 킬 */
+          tr: this.dmTeamKills().red, tb: this.dmTeamKills().blue
         });
       } else if (this.netRole === 'client') {
         this.net.send({
@@ -7257,6 +7401,11 @@
     }
 
     damagePlayer(tid, dmg, byId) {
+      /* ⚔️ 팀전 — 아군 오사 방지 (쏜 사람·맞은 사람이 같은 팀이면 피해 없음) */
+      if (this.mode === 'dm' && this.dmTeamMode && byId && byId !== tid) {
+        const a = this.teamOf(byId), b = this.teamOf(tid);
+        if (a && b && a === b) return;
+      }
       const tgt = this.players.get(tid);
       if (!tgt || tgt.dead) return;
       tgt.hp = Math.max(0, tgt.hp - dmg);
@@ -7290,8 +7439,12 @@
       if (victimId !== 'H' && victimId !== this.myId && v.pos) this.deathScreamAt(v.pos);
       const kn = killerId === 'H' ? this.P.name : (this.players.get(killerId) || {}).name || '?';
       const vn = victimId === 'H' ? this.P.name : (v.name || '?');
-      this.net.broadcast({ t: 'feed', x: kn + ' ⟶ ' + vn, k: 'kill' });
-      if (this.netRole === 'host') this.pushFeed(kn + ' ⟶ ' + vn, 'kill');
+      /* ⚔️ 팀전 — 킬 피드에도 레드·블루 색 점 */
+      const feedLine = (this.mode === 'dm' && this.dmTeamMode && killerId && killerId !== victimId)
+        ? this.teamTagHtml(killerId) + kn + ' ⟶ ' + this.teamTagHtml(victimId) + vn
+        : kn + ' ⟶ ' + vn;
+      this.net.broadcast({ t: 'feed', x: feedLine, k: 'kill' });
+      if (this.netRole === 'host') this.pushFeed(feedLine, 'kill');
       if (killerId === 'H') {
         this.P.kills++;
         const kr = this.players.get('H'); if (kr) kr.kills = this.P.kills;
@@ -7299,6 +7452,62 @@
       }
       if (victimId === 'H') this.localDied();
       if (this.mode === 'coop' && this.isAuthority) this.checkCoopWipe();
+      /* ⚔️ 팀전 — 25킬을 먼저 채운 팀이 이긴다 */
+      if (this.mode === 'dm' && this.isAuthority) this.checkDmTeamWin();
+    }
+
+    /* ============================================================
+       ⚔️ 팀 스코어보드 · 승리 판정
+       ============================================================ */
+    dmTeamKills() {
+      let red = 0, blue = 0;
+      for (const [, p] of this.players) {
+        if (p.tm === 'red') red += p.kills || 0;
+        else if (p.tm === 'blue') blue += p.kills || 0;
+      }
+      return { red, blue };
+    }
+    /* 방장은 지금 값, 손님은 방장이 보내 준 스냅샷 값 */
+    dmTeamScoreNow() {
+      if (this.isAuthority) return this.dmTeamKills();
+      return this.dmTeamScore || { red: 0, blue: 0 };
+    }
+    /* 상단 스코어보드 — 팀전은 레드 vs 블루 합산 킬, 개인전은 예전 그대로 */
+    syncMatchHud() {
+      if (this.mode === 'dm' && this.dmTeamMode) {
+        const s = this.dmTeamScoreNow();
+        if ($('teamB')) $('teamB').textContent = s.blue;
+        if ($('teamR')) $('teamR').textContent = s.red;
+        if ($('matchGoal')) {
+          const mine = this.myTeamId();
+          $('matchGoal').textContent = (mine ? (mine === 'red' ? '🔴 레드' : '🔵 블루') : '팀전') + ' · ' + DM_TEAM_KILLS + '킬 선취';
+        }
+        return;
+      }
+      if (this.mode === 'dm' || this.mode === 'sb') {
+        const mine = this.P.kills || 0;
+        let best = 0;
+        for (const [id, p] of this.players) if (id !== this.myId) best = Math.max(best, p.kills || 0);
+        if ($('teamB')) $('teamB').textContent = mine;
+        if ($('teamR')) $('teamR').textContent = best;
+        if ($('matchGoal')) $('matchGoal').textContent = '25킬 선취';
+      }
+    }
+    checkDmTeamWin() {
+      if (this.mode !== 'dm' || !this.dmTeamMode || !this.isAuthority || this.dmWinner) return;
+      const s = this.dmTeamKills();
+      if (s.red < DM_TEAM_KILLS && s.blue < DM_TEAM_KILLS) return;
+      this.endDmMatch(s.red >= DM_TEAM_KILLS ? 'red' : 'blue', s);
+    }
+    endDmMatch(win, score) {
+      if (this.dmWinner) return;
+      this.dmWinner = win;
+      const s = score || this.dmTeamKills();
+      this.dmTeamScore = { red: s.red || 0, blue: s.blue || 0 };
+      if (this.netRole === 'host') {
+        try { this.net.broadcast({ t: 'end', dm: 1, win, red: s.red || 0, blue: s.blue || 0 }); } catch (e) {}
+      }
+      this.showOver({ dm: 1, win, red: s.red || 0, blue: s.blue || 0, s: this.score });
     }
 
     checkCoopWipe() {
@@ -7318,9 +7527,21 @@
     respawnPlayer(id) {
       const p = this.players.get(id);
       if (!p) return;
-      const s = this.world.randomSpawn(4, this.P.pos);
+      let s, yaw;
+      if (this.mode === 'dm' && this.dmTeamMode) {
+        /* ⚔️ 팀전 — 죽어도 내 진영 쪽에서 다시 시작한다 (적진 한가운데에 서지 않게) */
+        const pool = this.dmSpawnPool();
+        const anchors = this.dmTeamAnchors(pool);
+        const t = this.teamOf(id);
+        const mine = t === 'blue' ? anchors.blue : anchors.red;
+        const foe = t === 'blue' ? anchors.red : anchors.blue;
+        s = this.dmSpawnNear(pool, mine, new Set(), foe) || this.dmSpawnNear(pool, mine, new Set(), null) || mine;
+        yaw = Math.atan2(s.x - foe.x, s.z - foe.z);
+      } else {
+        s = this.world.randomSpawn(4, this.P.pos);
+        yaw = Math.atan2(-(0 - s.x), -(0 - s.z));
+      }
       p.dead = false; p.hp = MAXHP;
-      const yaw = Math.atan2(-(0 - s.x), -(0 - s.z));
       this.net.broadcast({ t: 'spawn', i: id, x: s.x, y: s.y + 0.02, z: s.z, a: yaw });
       if (id === 'H') {
         this.P.pos.set(s.x, s.y + 0.02, s.z); this.P.vel.set(0, 0, 0);
@@ -7501,6 +7722,9 @@
       $('hud').classList.add('hidden');
       $('touch').classList.add('hidden');
       if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) {} }
+      if ($('ovLbl1')) $('ovLbl1').textContent = '웨이브';
+      if ($('ovLbl2')) $('ovLbl2').textContent = '처치';
+      if ($('ovSub')) $('ovSub').textContent = '';
       $('ovWave').textContent = this.wave;
       if ($('ovScore')) $('ovScore').textContent = this.score;
       $('ovKills').textContent = this.killsMe;
@@ -7512,6 +7736,30 @@
     showOver(msg) {
       this.state = 'over';
       $('hud').classList.add('hidden');
+      if (msg && msg.dm) {
+        /* ⚔️ 팀 데스매치 종료 — 승리 팀과 레드·블루 합산 킬 */
+        const win = msg.win;
+        const red = Math.max(0, Math.round(Number(msg.red) || 0));
+        const blue = Math.max(0, Math.round(Number(msg.blue) || 0));
+        this.dmWinner = win;
+        $('overTitle').textContent = (win === 'red' ? '🔴 레드 팀 승리!' : '🔵 블루 팀 승리!');
+        if ($('ovLbl1')) $('ovLbl1').textContent = '🔴 레드';
+        if ($('ovLbl2')) $('ovLbl2').textContent = '🔵 블루';
+        $('ovWave').textContent = red;
+        $('ovKills').textContent = blue;
+        const mine = this.myTeamId();
+        if ($('ovSub')) {
+          $('ovSub').textContent = mine
+            ? (mine === win ? '우리 팀이 이겼어요 · 내 처치 ' + (this.P.kills || 0) : '아쉽지만 다음에 이겨요 · 내 처치 ' + (this.P.kills || 0))
+            : (DM_TEAM_KILLS + '킬 선취 · ' + (this.dmTeamMode ? '팀전' : '개인전'));
+        }
+        $('btnRestart').classList.add('hidden');
+        this.showScreen('over');
+        return;
+      }
+      if ($('ovLbl1')) $('ovLbl1').textContent = '웨이브';
+      if ($('ovLbl2')) $('ovLbl2').textContent = '처치';
+      if ($('ovSub')) $('ovSub').textContent = '';
       $('ovWave').textContent = this.wave;
       if ($('ovScore')) $('ovScore').textContent = msg.s || this.score;
       $('ovKills').textContent = this.P.kills;
@@ -7862,8 +8110,10 @@
         out.push({ obj: e, isPlayer: false, chest: e.pos.y + 1.26 * sc, head: e.pos.y + 1.58 * sc, x: e.pos.x, z: e.pos.z });
       }
       if (this.mode === 'dm' || this.mode === 'sb') {
+        const myT = (this.mode === 'dm' && this.dmTeamMode) ? this.myTeamId() : null;
         for (const [id, r] of this.remotes) {
           if (r.dead) continue;
+          if (myT && this.teamOf(id) === myT) continue;
           out.push({ obj: id, isPlayer: true, chest: r.pos.y + 1.26, head: r.pos.y + 1.56, x: r.pos.x, z: r.pos.z });
         }
       }
@@ -7932,8 +8182,10 @@
         if (hits.length && hits[0].distance < bestD) { bestD = hits[0].distance; best = e; }
       }
       if (this.mode === 'dm' || this.mode === 'sb') {
+        const myT = (this.mode === 'dm' && this.dmTeamMode) ? this.myTeamId() : null;
         for (const [id, r] of this.remotes) {
           if (r.dead) continue;
+          if (myT && this.teamOf(id) === myT) continue;
           if (r.s.group.parent) r.s.group.updateMatrixWorld(true);
           const hits = this.ray.intersectObjects(r.s.hitMeshes, false);
           if (hits.length && hits[0].distance < bestD) { bestD = hits[0].distance; best = id; }
@@ -8024,8 +8276,11 @@
       }
       const canHurtPlayers = (this.mode === 'dm' || this.mode === 'sb');
       if (canHurtPlayers) {
+        /* ⚔️ 팀전 — 아군은 맞지 않는다 (총알이 통과) */
+        const myT = (this.mode === 'dm' && this.dmTeamMode) ? this.myTeamId() : null;
         for (const [id, r] of this.remotes) {
           if (r.dead) continue;
+          if (myT && this.teamOf(id) === myT) continue;
           const hits = this.ray.intersectObjects(r.s.hitMeshes, false);
           if (hits.length && hits[0].distance < bestD) {
             bestD = hits[0].distance; best = id; bestPart = hits[0].object.userData.part || 'body';
@@ -8149,8 +8404,10 @@
         consider(e.pos, e.yaw, e, 'enemy');
       }
       if (this.mode === 'dm') {
+        const myT = this.dmTeamMode ? this.myTeamId() : null;
         for (const [id, r] of this.remotes) {
           if (r.dead) continue;
+          if (myT && this.teamOf(id) === myT) continue;   /* 팀전 — 아군은 칼이 지나간다 */
           consider(r.pos, r.yaw, id, 'player');
         }
       }
@@ -9818,16 +10075,25 @@
       body.innerHTML = '';
       const rows = [...this.players.entries()];
       if (!rows.some(r => r[0] === this.myId)) rows.unshift([this.myId, { name: this.P.name, hp: this.P.hp, kills: this.P.kills, deaths: this.P.deaths }]);
-      rows.sort((a, b) => (b[1].kills || 0) - (a[1].kills || 0));
+      const teamMode = (this.mode === 'dm' && this.dmTeamMode);
+      /* 팀전 — 레드 팀부터, 팀 안에서는 킬 순서 */
+      if (teamMode) rows.sort((a, b) => {
+        const ta = this.teamOf(a[0]) === 'red' ? 0 : 1, tb = this.teamOf(b[0]) === 'red' ? 0 : 1;
+        if (ta !== tb) return ta - tb;
+        return (b[1].kills || 0) - (a[1].kills || 0);
+      });
+      else rows.sort((a, b) => (b[1].kills || 0) - (a[1].kills || 0));
       for (const [id, p] of rows) {
         const tr = document.createElement('tr');
         if (id === this.myId) tr.className = 'me';
-        tr.innerHTML = '<td>' + escapeHtml(p.name || '?') + (id === this.myId ? ' (나)' : '') + '</td>' +
+        tr.innerHTML = '<td>' + (teamMode ? this.teamTagHtml(id) : '') + escapeHtml(p.name || '?') + (id === this.myId ? ' (나)' : '') + '</td>' +
           '<td>' + (p.kills || 0) + '</td><td>' + (p.deaths || 0) + '</td>' +
           '<td>' + (id === this.myId ? Math.max(0, Math.round(this.P.hp)) : (p.dead ? 0 : (p.hp ?? MAXHP))) + '</td>';
         body.appendChild(tr);
       }
-      $('sbFoot').textContent = this.mode === 'dm' ? '데스매치 · 서로 사격 가능'
+      $('sbFoot').textContent = (this.mode === 'dm' && this.dmTeamMode)
+        ? ('팀 데스매치 · ' + DM_TEAM_KILLS + '킬 선취 · 아군 오사 없음')
+        : this.mode === 'dm' ? '데스매치 · 서로 사격 가능'
         : this.mode === 'sb' ? '눈싸움 · 스노우볼 건 대전'
         : this.mode === 'solo' ? '싱글 웨이브' : '협동 웨이브';
     }
@@ -9894,7 +10160,6 @@
 
       /* playing */
       this.syncChatVisible();
-      this.updateAwpAim(dt);
       this.updatePlayer(dt);
       this.updateEnemies(dt);
       this.updateRemotes(dt);
@@ -9932,10 +10197,7 @@
           $('ammoLab').textContent = WH.ammo + ' · 장전됨';
         }
         if (this.mode === 'dm' || this.mode === 'sb') {
-          $('teamB').textContent = this.P.kills;
-          let best = 0;
-          for (const [id, p] of this.players) if (id !== this.myId) best = Math.max(best, p.kills || 0);
-          $('teamR').textContent = best;
+          this.syncMatchHud();
         }
         /* ⏭ 웨이브 스킵 버튼·찬성 인원 표시 갱신 */
         this.updateSkipUI();
@@ -10042,6 +10304,16 @@
         for (const r of this.remotes.values()) {
           if (!r || r.dead || !r.pos) continue;
           dot(r.pos.x, r.pos.z, px * 0.019, '#4fd1ff', 'rgba(0,0,0,.55)');
+        }
+      }
+      /* ⚔️ 팀전 — 같은 팀만 팀 색(레드/블루)으로 보여 준다 (적 위치는 숨김) */
+      if (this.mode === 'dm' && this.dmTeamMode) {
+        const mine = this.myTeamId();
+        for (const [id, r] of this.remotes) {
+          if (!r || r.dead || !r.pos) continue;
+          const tm = this.teamOf(id);
+          if (!tm || !mine || tm !== mine) continue;
+          dot(r.pos.x, r.pos.z, px * 0.019, tm === 'red' ? '#ff5a5a' : '#4fd1ff', 'rgba(0,0,0,.6)');
         }
       }
       /* ⬆ 내 위치 · 바라보는 방향 (항상 가운데) */
@@ -10214,6 +10486,49 @@
         votes: [...game.skipVotes], view: game.skipVotesView || [], prep: +(game.dmPrep || 0).toFixed(2)
       }),
       skip: () => { game.pressWaveSkip(); return true; },
+
+      /* ⚔️ 팀 데스매치 검증용 — 팀·스폰·합산 킬·HUD·피드 */
+      dm: () => ({
+        mode: game.mode, role: game.netRole, teamMode: !!game.dmTeamMode, winner: game.dmWinner,
+        myId: game.myId, myTeam: game.myTeamId(), goal: DM_TEAM_KILLS,
+        players: [...game.players.entries()].map(([i, p]) => ({ i, n: p.name, tm: p.tm || null, k: p.kills || 0, d: p.deaths || 0, hp: Math.round(p.hp || 0) })),
+        teamKills: game.dmTeamKills(), teamScore: game.dmTeamScoreNow(),
+        hud: {
+          shown: $('matchBox') ? !$('matchBox').classList.contains('hidden') : null,
+          blue: $('teamB') ? $('teamB').textContent : null, red: $('teamR') ? $('teamR').textContent : null,
+          goal: $('matchGoal') ? $('matchGoal').textContent : null
+        },
+        spawnMap: game.dmSpawnMap || game.pendingDmSpawns || null,
+        prep: +(game.dmPrep || 0).toFixed(2),
+        pos: [r2(game.P.pos.x), r2(game.P.pos.y), r2(game.P.pos.z)], yaw: r2(game.P.yaw),
+        over: { on: game.state === 'over', title: $('overTitle') ? $('overTitle').textContent : null,
+          l1: $('ovLbl1') ? $('ovLbl1').textContent : null, v1: $('ovWave') ? $('ovWave').textContent : null,
+          l2: $('ovLbl2') ? $('ovLbl2').textContent : null, v2: $('ovKills') ? $('ovKills').textContent : null,
+          sub: $('ovSub') ? $('ovSub').textContent : null },
+        feed: $('feed') ? $('feed').innerText.replace(/\s+/g, ' ').trim() : '',
+        remotes: [...game.remotes.entries()].map(([id, r]) => ({ id, tm: game.teamOf(id), color: r.tagColor || null, dead: !!r.dead,
+          pos: r.pos ? [r2(r.pos.x), r2(r.pos.y), r2(r.pos.z)] : null }))
+      }),
+      /* 🧪 검증용 — 대기실 팀 버튼·팀전 토글을 화면과 같은 경로로 누른다 */
+      pressTeamBtn: (t) => {
+        const b = document.querySelector('#dmTeamBtns .lb-team-btn[data-team="' + t + '"]');
+        if (!b) return null;
+        if (!b.disabled) b.click();
+        return { disabled: !!b.disabled, on: b.classList.contains('on'), myTeam: game.myTeamId() };
+      },
+      pressFormatBtn: (f) => {
+        const b = document.querySelector('#dmFormatBtns .lb-vis-btn[data-dmformat="' + f + '"]');
+        if (!b) return null;
+        if (!b.disabled) b.click();
+        return { disabled: !!b.disabled, on: b.classList.contains('on'), teamMode: !!game.dmTeamMode };
+      },
+      teamUi: () => ({
+        box: $('dmTeamBox') ? !$('dmTeamBox').classList.contains('hidden') : null,
+        format: [...document.querySelectorAll('#dmFormatBtns .lb-vis-btn')].map(b => ({ f: b.getAttribute('data-dmformat'), on: b.classList.contains('on'), dis: !!b.disabled })),
+        teams: [...document.querySelectorAll('#dmTeamBtns .lb-team-btn')].map(b => ({ t: b.getAttribute('data-team'), on: b.classList.contains('on'), dis: !!b.disabled })),
+        note: $('dmTeamNote') ? $('dmTeamNote').textContent : null,
+        list: $('playerList') ? $('playerList').innerText.replace(/\s+/g, ' ').trim() : null
+      }),
       ads: (on) => { game.input.ads = !!on; },
       snapADS: (on) => {
         game.input.ads = !!on;
@@ -10254,14 +10569,35 @@
       tick: (n, dt) => { n = n || 1; dt = dt || 0.05; for (let i = 0; i < n; i++) game.update(dt); game.render(); },
       lastShot: () => game.lastShot,
       enemies: () => [...game.enemies.values()].map(e => ({ id: e.id, hp: e.hp, alive: e.alive, pos: [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z)], snow: e.snowHits || 0, slow: +(e.slowT || 0).toFixed(2), frozen: +(e.frozenT || 0).toFixed(2), frost: !!(e.frost && e.frost.visible) })),
+      /* 🎯 검증용 — AWP 조준 조이스틱이 완전히 사라졌는지 (요소가 없으면 null) */
       aimPad: () => {
         const el = document.getElementById('awpAimPad');
-        if (!el) return null;
+        if (!el) return { gone: true };
         const r = el.getBoundingClientRect();
-        const pad = game.aim || {};
-        return { visible: !el.classList.contains('hidden') && r.width > 0, on: el.classList.contains('on'),
-          rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)],
-          vx: +(pad.vx || 0).toFixed(3), vy: +(pad.vy || 0).toFixed(3), active: !!pad.active };
+        return { gone: false, visible: !el.classList.contains('hidden') && r.width > 0,
+          rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] };
+      },
+      /* 💬 검증용 — 인게임 채팅 UI 위치·표시 여부 */
+      chatUi: () => {
+        const box = document.getElementById('gameChat');
+        const tg = document.getElementById('gameChatToggle');
+        const bar = document.getElementById('gameChatBar');
+        const log = document.getElementById('gameChatLog');
+        const rect = (e) => { if (!e) return null; const r = e.getBoundingClientRect();
+          return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+        let hit = null;
+        if (tg) {
+          const r = tg.getBoundingClientRect();
+          const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          hit = el ? (el.id || el.className || el.tagName) : null;
+        }
+        return {
+          boxHidden: box ? box.classList.contains('hidden') : null, toggleRect: rect(tg), toggleHit: hit,
+          barHidden: bar ? bar.classList.contains('hidden') : null, barRect: rect(bar),
+          logText: log ? log.innerText.replace(/\s+/g, ' ').trim() : '',
+          dot: document.getElementById('gameChatDot') ? !document.getElementById('gameChatDot').classList.contains('hidden') : null,
+          vp: [innerWidth, innerHeight]
+        };
       },
       invuln: (on) => { game.P.hp = MAXHP; },
       /* ❄️ 무기·눈싸움 확인용 */

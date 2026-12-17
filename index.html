@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#07090d">
-<link rel="stylesheet" href="css/style.css?v=283">
+<link rel="stylesheet" href="css/style.css?v=284">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230b0d10'/><path d='M18 62h64v10H18z' fill='%23ffc247'/><path d='M28 40h34v14H28z' fill='%23e9eef2'/><path d='M62 44h22v6H62z' fill='%23ffc247'/></svg>">
 </head>
 <body>
@@ -192,8 +192,6 @@
     <div class="tbtn sprint" id="btnSprint"><span>달리기</span></div>
     <div class="tbtn leanl" id="btnLeanL"><span>◀</span></div>
     <div class="tbtn leanr" id="btnLeanR"><span>▶</span></div>
-    <!-- 🎯 AWP 조준 조이스틱 — 스코프를 보는 동안만 나타난다 (버튼 위치 편집에서 옮길 수 있음) -->
-    <div id="awpAimPad" class="awp-pad hidden"><i id="awpAimKnob" class="aim-knob"></i><b>AIM</b></div>
   </div>
 
   <!-- ============ MENU (타이틀) ============ -->
@@ -204,7 +202,7 @@
       <button class="icon-btn" id="menuFsBtn" title="전체화면">⛶</button>
     </div>
     <div class="menu-bottom-right">
-      <span class="ver" id="verTag">ALPHA v1.8.21</span>
+      <span class="ver" id="verTag">ALPHA v1.8.22</span>
     </div>
     <div class="menu-split">
       <div class="menu-left">
@@ -293,7 +291,7 @@
         <div class="play-modes" id="lobbyModes">
           <button class="lb-mode" data-mode="solo" type="button"><span class="pm-ico">🎯</span><span class="pm-body"><b>싱글 웨이브</b><small>혼자서 웨이브 방어</small></span></button>
           <button class="lb-mode" data-mode="coop" type="button"><span class="pm-ico">🤝</span><span class="pm-body"><b>협동</b><small>친구와 함께 방어</small></span></button>
-          <button class="lb-mode" data-mode="dm" type="button"><span class="pm-ico">⚔️</span><span class="pm-body"><b>데스매치</b><small>서로 사격 대전</small></span></button>
+          <button class="lb-mode" data-mode="dm" type="button"><span class="pm-ico">⚔️</span><span class="pm-body"><b>데스매치</b><small>서로 사격 대전 · 팀전도</small></span></button>
           <button class="lb-mode snow" data-mode="sb" type="button"><span class="pm-ico">❄️</span><span class="pm-body"><b>눈싸움</b><small>스노우볼 건 대전</small></span></button>
           <button class="lb-mode dev hidden" data-mode="sandbox" data-dev-only="1" type="button"><span class="pm-ico">🛠</span><span class="pm-body"><b>개발</b><small>개발자 샌드박스</small></span></button>
         </div>
@@ -340,6 +338,24 @@
                   <button class="lb-btn alt sm" id="btnCopyLink" type="button">🔗 초대 링크</button>
                   <button class="lb-btn alt sm" id="btnShare" type="button">공유</button>
                   <button class="lb-btn ghost sm" id="lobbyLeave" type="button">나가기</button>
+                </div>
+                <!-- ⚔️ 데스매치 팀전 — 방장은 개인전/팀전, 각자 내 팀(레드·블루)을 고른다 -->
+                <div class="lb-team hidden" id="dmTeamBox">
+                  <div class="lb-vis">
+                    <span class="lb-vis-lab">데스매치</span>
+                    <div class="lb-vis-btns" id="dmFormatBtns" role="group" aria-label="데스매치 방식">
+                      <button class="lb-vis-btn on" data-dmformat="ffa" type="button">개인전</button>
+                      <button class="lb-vis-btn" data-dmformat="team" type="button">팀전</button>
+                    </div>
+                  </div>
+                  <div class="lb-team-pick dim" id="dmTeamPick">
+                    <span class="lb-vis-lab">내 팀</span>
+                    <div class="lb-team-btns" id="dmTeamBtns" role="group" aria-label="내 팀">
+                      <button class="lb-team-btn red" data-team="red" type="button"><i class="tm-dot red"></i>레드</button>
+                      <button class="lb-team-btn blue" data-team="blue" type="button"><i class="tm-dot blue"></i>블루</button>
+                    </div>
+                  </div>
+                  <div class="lb-note" id="dmTeamNote">방장이 팀전으로 바꾸면 레드·블루로 나뉘어 시작해요</div>
                 </div>
                 <ul class="plist lb-plist" id="playerList"></ul>
                 <div class="lb-note" id="lobbyNote"></div>
@@ -426,6 +442,20 @@
     <div class="panel">
       <header><h2>업데이트 로그</h2><button class="x" id="logClose" type="button">✕</button></header>
       <div class="log-list">
+        <div class="log-item">
+          <div class="log-ver">ALPHA v1.8.22</div>
+          <ul>
+            <li>⚔️ <b>팀 데스매치</b>를 넣었습니다 — 데스매치 방에서 방장이 <b>[개인전] / [팀전]</b>을 바꿀 수 있고, 팀전에서는 <b>🔴 레드 · 🔵 블루</b>로 나뉘어 싸웁니다</li>
+            <li>👥 <b>대기실에서 각자 내 팀을 고릅니다</b> — 방에 들어가면 인원이 적은 팀으로 저절로 배정되고, <b>[🔴 레드] · [🔵 블루]</b> 버튼으로 언제든 바꿀 수 있습니다. 바뀐 팀은 <b>방에 있는 모든 사람의 화면에 바로</b> 보입니다 (참가자 목록에도 팀 이름이 붙습니다)</li>
+            <li>🏁 <b>팀별 진영에서 마주 보고 시작합니다</b> — 레드 팀은 한쪽 끝, 블루 팀은 <b>가장 먼 반대편 끝</b>에 모여 서로를 바라본 채로 시작하고, 예전처럼 <b>'전투 시작까지 5 · 4 · 3…'</b> 준비 시간 동안은 이동·사격이 잠깁니다</li>
+            <li>🛡 <b>아군 오사가 없습니다</b> — 같은 팀을 맞히면 <b>피해가 들어가지 않고 총알이 그대로 지나갑니다</b> (칼·스노우볼도 같고, 방장 판정에서도 한 번 더 막습니다)</li>
+            <li>🎨 <b>레드 · 블루 팀 색</b> — 인게임 <b>이름표</b>, <b>미니맵 점</b>(같은 팀만 팀 색으로 표시), <b>킬 피드</b>(‘🔴 희성 ⟶ 🔵 친구’), <b>스코어보드</b>에서 팀이 색으로 구분됩니다</li>
+            <li>🏆 <b>팀 스코어보드 · 승리 판정</b> — 화면 위 점수가 <b>레드 팀 합산 킬 : 블루 팀 합산 킬</b>로 바뀌고, <b>먼저 25킬</b>을 채운 팀이 이깁니다. 경기가 끝나면 <b>‘🔴 레드 팀 승리!’</b> 처럼 승리 팀과 양 팀 점수·내 처치가 나옵니다</li>
+            <li>🎯 <b>개인전은 예전 그대로</b> — 팀전을 끄면 지금처럼 모두가 서로 사격하는 개인전으로 동작합니다</li>
+            <li>💬 <b>멀티 인게임 채팅이 안 보이던 문제를 고쳤습니다</b> — 채팅 버튼이 <b>화면 아래(보이지 않는 곳)</b>에 놓여 있어서 누를 수 없었습니다. 이제 <b>오른쪽 위 채팅 버튼</b>이 제대로 보이고, 누르면 <b>입력창</b>이 열려 <b>협동 · 데스매치 · 눈싸움 모두</b> 방 사람들과 <b>주고받은 메시지가 화면 왼쪽에 뜹니다</b> (새 메시지가 오면 버튼에 빨간 점)</li>
+            <li>🎯 <b>스나이퍼(AWP) 조준 조이스틱을 없앴습니다</b> — 이제 <b>스코프를 봐도 다른 총과 똑같이 오른쪽 화면을 드래그</b>해서 에임을 돌립니다 (발사 버튼 · 배율 조절은 그대로)</li>
+          </ul>
+        </div>
         <div class="log-item">
           <div class="log-ver">ALPHA v1.8.21</div>
           <ul>
@@ -1163,7 +1193,7 @@
       <button class="ed-act" id="edScaleUp" type="button">+</button>
       <b id="edScaleVal">100%</b>
     </div>
-    <!-- 🫥 투명도 — 버튼 전체(모든 조작 버튼 · AWP 조준 스틱)에 바로 적용된다 -->
+    <!-- 🫥 투명도 — 버튼 전체(모든 조작 버튼)에 바로 적용된다 -->
     <div class="ed-alpha" id="edAlphaBox">
       <span class="ed-scale-lab">투명도</span>
       <button class="ed-act" id="edAlphaDown" type="button">−</button>
@@ -1181,7 +1211,6 @@
       <div class="tbtn sprint ed-btn" data-id="btnSprint"><span>달리기</span></div>
       <div class="tbtn leanl ed-btn" data-id="btnLeanL"><span>◀</span></div>
       <div class="tbtn leanr ed-btn" data-id="btnLeanR"><span>▶</span></div>
-      <div class="awp-pad ed-btn" data-id="awpAim"><i class="aim-knob"></i><b>AIM</b></div>
       <!-- 🎯 AWP 배율 조정 슬라이더 — 게임 안 스코프(.sc-wrap)와 똑같은 마크업·클래스를 써서
            편집한 위치·크기가 실제 조준 화면에서 100% 똑같이 나온다 -->
       <div class="sc-wrap ed-btn" data-id="awpZoom">
@@ -1322,9 +1351,10 @@
     <div class="panel slim">
       <header><h2 id="overTitle">작전 종료</h2></header>
       <div class="stats">
-        <div><small>웨이브</small><b id="ovWave">1</b></div>
-        <div><small>처치</small><b id="ovKills">0</b></div>
+        <div><small id="ovLbl1">웨이브</small><b id="ovWave">1</b></div>
+        <div><small id="ovLbl2">처치</small><b id="ovKills">0</b></div>
       </div>
+      <div class="over-sub" id="ovSub"></div>
       <button class="go" id="btnRestart">다시 시작</button>
       <button class="go ghost" id="btnToMenu">로비로</button>
     </div>
@@ -1424,7 +1454,7 @@ window.__BOOT_APP__ = ['js/util.js','js/map_anyang.js','js/world.js','js/soldier
      ============================================================ -->
 <script>
 (function () {
-  var V = '283';
+  var V = '284';
   /* 부팅 실패 문구는 절대 덮어쓰지 않는다 (실패 후 로더가 '시작하는 중…' 으로 지우던 문제) */
   function bootTxt(t) { if (window.__lsfBootError) return; try { var e = document.getElementById('bootTxt'); if (e) e.textContent = t; } catch (x) {} }
   function bootFill(p) { try { var f = document.getElementById('bootFill'); if (f) f.style.width = Math.max(0, Math.min(100, p)) + '%'; } catch (x) {} }

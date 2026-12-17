@@ -695,21 +695,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .tbtn.leanr{left:calc(60px + var(--safeL));top:calc(148px + var(--safeT) + clamp(92px,21vh,136px));width:44px;height:44px;font-size:13px}
 .tbtn.leanl.on,.tbtn.leanr.on{border-color:#7dd3fc;color:#dbeafe;background:rgba(125,211,252,.26)}
 
-/* 🎯 AWP 조준 조이스틱 — 스코프 중 전용 시점 스틱 (버튼 위치 편집에서 같이 옮길 수 있다) */
-.awp-pad{position:absolute;right:calc(244px + var(--safeR));bottom:calc(18px + var(--safeB));
-  width:112px;height:112px;border-radius:50%;z-index:16;pointer-events:auto;touch-action:none;
-  background:radial-gradient(circle at 50% 50%, rgba(12,24,34,.30) 0%, rgba(12,24,34,.50) 58%, rgba(12,24,34,.72) 100%);
-  border:1px solid rgba(150,208,255,.35);box-shadow:inset 0 0 20px rgba(0,0,0,.28)}
-.awp-pad.hidden{display:none}
-.awp-pad.on{border-color:rgba(196,238,255,.9);box-shadow:inset 0 0 20px rgba(120,200,255,.22),0 0 12px rgba(120,200,255,.18)}
-.awp-pad .aim-knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
-  background:rgba(206,238,255,.18);border:1px solid rgba(200,236,255,.55);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
-.awp-pad.on .aim-knob{background:rgba(214,244,255,.36);border-color:rgba(230,248,255,.92)}
-.awp-pad b{position:absolute;left:0;right:0;bottom:-13px;text-align:center;font-family:var(--mono);
-  font-size:8.5px;font-weight:800;letter-spacing:.18em;color:rgba(206,234,255,.7)}
-#hudEditor .awp-pad{outline:1px dashed rgba(255,194,71,.85);outline-offset:6px}
-#hudEditor .awp-pad.sel{outline-style:solid;outline-color:#fff;outline-width:2px}
+/* 🎯 AWP 전용 조준 조이스틱은 없앴다 — 스코프 중에도 오른쪽 화면 드래그로 조준한다 */
 
 /* ---------- scoreboard ---------- */
 #sbWrap{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(3,4,6,.72);pointer-events:auto}
@@ -1318,7 +1304,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 }
 
 /* ---------- 💬 인게임 채팅 ---------- */
-#gameChat{position:absolute;left:0;right:0;bottom:0;z-index:11;pointer-events:none}
+#gameChat{position:absolute;inset:0;z-index:11;pointer-events:none}
 #gameChatLog{position:absolute;left:calc(12px + var(--safeL));bottom:calc(104px + var(--safeB));
   width:min(52%, 420px);display:flex;flex-direction:column;gap:3px;max-height:36vh;overflow:hidden}
 #gameChatLog .gc-line{font-size:11.5px;line-height:1.35;color:#dfe9f2;
@@ -1494,3 +1480,38 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 /* 🛒 일반 상점 카테고리 탭 — 인벤토리 탭과 같은 모양, 위 여백만 조금 줄인다 */
 #goldShopModal .inv-tabs{margin:2px 0 8px}
 @media (max-height:470px){ #goldShopModal .inv-tabs{margin:0 0 6px} }
+
+/* ============ ⚔️ 팀 데스매치 (대기실 팀 선택 · HUD · 킬 피드) ============ */
+.tm-dot{display:inline-block;width:7px;height:7px;border-radius:50%;vertical-align:middle;margin-right:3px;flex:0 0 auto}
+.tm-dot.red{background:#ff5a5a;box-shadow:0 0 6px rgba(255,90,90,.85)}
+.tm-dot.blue{background:#5fc8ff;box-shadow:0 0 6px rgba(95,200,255,.85)}
+.plist li .dot.red{background:#ff5a5a;box-shadow:0 0 8px #ff5a5a}
+.plist li .dot.blue{background:#5fc8ff;box-shadow:0 0 8px #5fc8ff}
+.plist li .tm-tag{margin-left:auto;font-family:var(--mono);font-size:9px;font-weight:800;letter-spacing:.02em;
+  padding:1px 5px;border-radius:3px;line-height:1.35;white-space:nowrap}
+.plist li .tm-tag.red{color:#ffd9d9;background:rgba(255,90,90,.18);border:1px solid rgba(255,90,90,.5)}
+.plist li .tm-tag.blue{color:#d6f2ff;background:rgba(95,200,255,.18);border:1px solid rgba(95,200,255,.5)}
+.plist li .tm-tag + .tag{margin-left:4px}
+.lb-team{margin:2px 0 5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07)}
+.lb-team.hidden{display:none}
+.lb-team-pick{display:flex;align-items:center;gap:6px;margin-top:4px}
+.lb-team-pick.dim{opacity:.45}
+.lb-team-btns{display:flex;flex:1 1 auto;min-width:0;gap:4px}
+.lb-team-btn{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 4px;border-radius:4px;
+  font-size:10.5px;font-weight:800;letter-spacing:.02em;color:#c9d5e1;background:rgba(17,22,29,.9);
+  border:1px solid rgba(255,255,255,.14);transition:.15s}
+.lb-team-btn.red{border-color:rgba(255,90,90,.45);color:#ffc9c9}
+.lb-team-btn.blue{border-color:rgba(95,200,255,.45);color:#c6ecff}
+.lb-team-btn.red.on{color:#2a0707;background:#ff6b6b;border-color:#ff6b6b;font-weight:900}
+.lb-team-btn.blue.on{color:#04141f;background:#5fc8ff;border-color:#5fc8ff;font-weight:900}
+.lb-team-btn.on .tm-dot{box-shadow:none;background:#3a1416}
+.lb-team-btn.blue.on .tm-dot{background:#062330}
+.lb-team-btn:disabled{opacity:.5;filter:saturate(.5);cursor:default}
+.lb-vis-btn.ro{opacity:.55;cursor:default;filter:saturate(.4)}
+#matchGoal{letter-spacing:.05em;white-space:nowrap}
+#feed .tm-dot{width:6px;height:6px;margin-right:2px}
+.over-sub{margin:8px auto 2px;font-size:12px;line-height:1.4;color:#b9c6d3;text-align:center}
+@media (max-height:440px){
+  .lb-team-btn{padding:5px 3px;font-size:9.5px}
+  .lb-team{margin-bottom:4px}
+}
