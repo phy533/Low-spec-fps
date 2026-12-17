@@ -1292,6 +1292,39 @@ window.LSF = window.LSF || {};
       this._tnAt(0, backstab ? 150 : 210, backstab ? 70 : 110, 0.05, backstab ? 0.22 : 0.15, 'triangle');
       this._nzAt(0, 0.06, backstab ? 0.22 : 0.15, 'bandpass', backstab ? 1200 : 1600, 1.1, 500);
     }
+    /* ============================================================
+       🕷️ 웹 슈터 — 손목 장치에서 거미줄이 '탁' 튀어나가는 소리 (thwip)
+       ============================================================ */
+    webShot() {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      /* ① 공기를 가르는 짧은 휙 (장치 노즐 → 앞으로) */
+      this._nzAt(0, 0.055, 0.22, 'bandpass', 3200, 1.4, 1100, 0.06);
+      /* ② 압축 공기가 빠지는 '툭' — 장치 안 실린더가 밀리는 느낌 */
+      this._tnAt(0, 520, 180, 0.055, 0.16, 'triangle', 0);
+      this._nzAt(0.004, 0.09, 0.16, 'lowpass', 1400, 0.9, 380, 0);
+      /* ③ 줄이 팽팽해지는 가는 금속 울림 */
+      this._tnAt(0.03, 1600, 2400, 0.10, 0.035, 'sine', 0.05);
+    }
+    /* 🕷️ 거미줄이 끈적하게 달라붙는 소리 */
+    webHit() {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      this._nzAt(0, 0.12, 0.26, 'lowpass', 900, 0.8, 240, 0);
+      this._tnAt(0, 210, 90, 0.09, 0.12, 'triangle', 0);
+      this._nzAt(0.05, 0.14, 0.10, 'bandpass', 1800, 1.1, 600, 0);
+    }
+    /* 🕸️ 웹 스윙 — 줄이 감기며 몸이 끌려가는 휙 (낮게 깔리는 바람) */
+    webSwing() {
+      if (!this.on) return;
+      this.init();
+      if (!this.ctx) return;
+      this._nzAt(0, 0.30, 0.20, 'bandpass', 700, 0.7, 2200, -0.1);
+      this._tnAt(0, 140, 420, 0.26, 0.10, 'sine', 0);
+      this._nzAt(0.06, 0.20, 0.10, 'highpass', 2600, 1.0, 4200, 0.12);
+    }
     /* ❄️ 스노우볼 건 — 공기를 가르는 휙 + 묵직한 퍽 */
     snowShot() {
       this._noise(0.16, 0.44, 'bandpass', 900, 0.8, 380);

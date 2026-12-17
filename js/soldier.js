@@ -50,9 +50,10 @@
     constructor(team, skin) {
       const T = TEAM[team] || TEAM.red;
       this.team = team;
-      this.skin = 'default';          // 'default' | 'santa'
+      this.skin = 'default';          // 'default' | 'santa' | 'websuit'
       this._dress = {};
       this._santa = null;
+      this._web = null;
       this.dead = false;
       this.group = new THREE.Group();
       this.hitMeshes = [];
@@ -100,6 +101,7 @@
       collar.position.y = 0.545; this.torso.add(collar);
       const neck = cylM(0.062, 0.088, 0.22, 10, skinMat);
       neck.position.y = -0.03; this.head.add(neck);
+      this._dress.neck = neck;
       const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), skinMat);
       skull.position.y = 0.12; skull.scale.set(1, 1.12, 1.05); this.head.add(skull);
       const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.138, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), dark);
@@ -200,8 +202,8 @@
       this.armR.hand.add(this.deaglePistol);
       this.gunKind = 'm4a1';
 
-      /* 🎅 캐릭터 스킨 — 기본은 기존 SWAT 복장, 'santa'면 산타 복장으로 갈아입는다 */
-      if (skin === 'santa') this.setSkin('santa');
+      /* 🎅 캐릭터 스킨 — 기본은 기존 SWAT 복장, 'santa'·'websuit'면 그 복장으로 갈아입는다 */
+      if (skin === 'santa' || skin === 'websuit') this.setSkin(skin);
 
       /* soft ground shadow */
       this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05),
@@ -212,7 +214,7 @@
 
       /* name tag + hp bar */
       this.tag = nameSprite('PLAYER');
-      this.tag.position.set(0, this.skin === 'santa' ? 2.36 : 2.12, 0);
+      this.tag.position.set(0, this.skin === 'santa' ? 2.36 : (this.skin === 'websuit' ? 2.92 : 2.12), 0);
       this.tag.visible = false;
       root.add(this.tag);
 
@@ -381,58 +383,276 @@
       return this._santa;
     }
 
-    /* 스킨 갈아입기 — 'default' ↔ 'santa' (기본 부품을 숨기고 색만 바꾼다) */
+    /* ============================================================
+       🕷️ WebSuit — 아이언 스파이더 슈트 (메탈릭 레드 + 다크 네이비 + 골드 트림)
+       · 광택 있는 금속 재질(Phong 스펙큘러) + 골드 트림 은은한 발광
+       · 눈은 밝은 하늘색 발광(기본재질 = 항상 빛남)
+       · 등 뒤에서 위·옆으로 뻗은 황금 기계 거미 다리 4개 (관절 꺾임 포함)
+       ============================================================ */
+    buildWebSuit() {
+      if (this._web) return this._web;
+      const metal = (hex, emis, ei, shin) => new THREE.MeshPhongMaterial({
+        color: hex, emissive: emis || 0x000000, emissiveIntensity: ei === undefined ? 0 : ei,
+        specular: 0x464d55, shininess: shin === undefined ? 78 : shin
+      });
+      const M = {
+        red: metal(0xb8121c, 0x2a0205, 0.55, 96),
+        redDk: metal(0x7d0a12, 0x1a0103, 0.4, 70),
+        navy: metal(0x1b2c4a, 0x04070f, 0.35, 62),
+        navyDk: metal(0x121e33, 0x02040a, 0.3, 52),
+        gold: metal(0xd8a72c, 0x6a4a05, 0.75, 120),
+        goldDk: metal(0xa97c15, 0x4a3204, 0.6, 100),
+        eye: new THREE.MeshBasicMaterial({ color: 0xe6f7ff }),
+        eyeRim: new THREE.MeshBasicMaterial({ color: 0x9fd8ff })
+      };
+      const torsoG = new THREE.Group();
+      const headG = new THREE.Group();
+      const legsWrap = new THREE.Group();
+      this.torso.add(torsoG);
+      this.head.add(headG);
+      this.torso.add(legsWrap);
+      const made = [];
+      const BOX = U.unitBox();
+      const SPH = new THREE.SphereGeometry(1, 12, 10);
+      const put = (parent, geo, mat, x, y, z, s, rx, ry, rz) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        if (s) m.scale.set(s[0], s[1], s[2]);
+        if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+        parent.add(m);
+        m.userData.soldier = this;
+        m.frustumCulled = true;
+        made.push(m);
+        return m;
+      };
+
+      /* ---- 몸통 — 가슴은 레드 아머, 배·허리는 네이비, 가슴 금장 트림 ---- */
+      put(torsoG, BOX, M.red, 0, 0.30, 0.008, [0.395, 0.315, 0.225]);
+      put(torsoG, BOX, M.navy, 0, 0.075, 0.004, [0.375, 0.175, 0.215]);
+      /* 가슴 한가운데 얕게 패인 선 (사진의 골드 라인) */
+      put(torsoG, BOX, M.gold, 0, 0.245, 0.118, [0.012, 0.235, 0.008]);
+      for (const s of [-1, 1]) {
+        put(torsoG, BOX, M.gold, s * 0.075, 0.32, 0.115, [0.012, 0.16, 0.008], 0, 0, s * 0.42);
+        put(torsoG, BOX, M.goldDk, s * 0.125, 0.40, 0.104, [0.115, 0.014, 0.010], 0, 0, s * 0.30);
+      }
+      /* 허리 금장 띠 + 옆 갈비 트림 */
+      put(torsoG, BOX, M.gold, 0, 0.155, 0.004, [0.395, 0.028, 0.222]);
+      put(torsoG, BOX, M.navyDk, 0, 0.02, 0.004, [0.365, 0.075, 0.205]);
+      /* 가슴 골드 거미 문양 (다리 4쌍) */
+      for (let i = 0; i < 4; i++) {
+        const yy = 0.345 - i * 0.042;
+        const sp = 0.030 + i * 0.008;
+        for (const s of [-1, 1]) {
+          put(torsoG, BOX, M.gold, s * sp, yy, 0.122, [0.062 - i * 0.006, 0.008, 0.005], 0, 0, s * (0.55 + i * 0.12));
+        }
+      }
+      put(torsoG, SPH, M.gold, 0, 0.30, 0.124, [0.019, 0.026, 0.010]);
+
+      /* ---- 팔 — 위팔 레드, 아래팔 레드 + 손목 금장 띠 ---- */
+      this._dress.arms.forEach((a) => {
+        put(a.upper, BOX, M.red, 0, 0.06, 0, [0.128, 0.30, 0.132]);
+        put(a.fore, BOX, M.red, 0, 0.01, 0, [0.118, 0.28, 0.124]);
+        put(a.elbow, BOX, M.gold, 0, -0.30, 0, [0.118, 0.020, 0.124]);
+        put(a.elbow, BOX, M.navy, 0, -0.16, 0, [0.116, 0.03, 0.122]);
+      });
+      /* 어깨 금장 판 */
+      for (const s of [-1, 1]) put(torsoG, BOX, M.gold, s * 0.205, 0.485, 0.045, [0.10, 0.030, 0.135], 0, 0, s * 0.16);
+
+      /* ---- 다리 — 허벅지·정강이 네이비, 무릎·발끝 레드 + 금장 ---- */
+      this._dress.legs.forEach((l) => {
+        put(l.thigh, BOX, M.navy, 0, 0.02, 0, [0.165, 0.40, 0.185]);
+        put(l.shin, BOX, M.navy, 0, 0.01, 0, [0.145, 0.38, 0.155]);
+        put(l.knee, BOX, M.red, 0, -0.02, 0, [0.165, 0.10, 0.19]);
+        put(l.knee, BOX, M.gold, 0, -0.09, 0.005, [0.150, 0.020, 0.162]);
+        put(l.knee, BOX, M.red, 0, -0.42, 0.03, [0.165, 0.135, 0.265]);
+        put(l.knee, BOX, M.goldDk, 0, -0.485, 0.03, [0.168, 0.022, 0.268]);
+      });
+
+      /* ---- 머리 — 레드 마스크 + 금장 거미줄 + 밝게 빛나는 하늘색 눈 ---- */
+      put(headG, SPH, M.red, 0, 0.120, 0.006, [0.139, 0.158, 0.142]);
+      put(headG, SPH, M.redDk, 0, 0.030, 0.020, [0.118, 0.095, 0.118]);
+      /* 목까지 이어지는 마스크 칼라 (피부가 보이지 않게) */
+      put(headG, new THREE.CylinderGeometry(0.098, 0.108, 0.150, 12), M.redDk, 0, -0.070, 0.010);
+      /* 금장 눈 테두리 */
+      for (const s of [-1, 1]) {
+        put(headG, SPH, M.gold, s * 0.049, 0.145, 0.118, [0.050, 0.038, 0.012], 0, s * 0.25, s * -0.22);
+        put(headG, SPH, M.eyeRim, s * 0.049, 0.145, 0.126, [0.040, 0.030, 0.010], 0, s * 0.25, s * -0.22);
+        put(headG, SPH, M.eye, s * 0.049, 0.145, 0.130, [0.031, 0.023, 0.008], 0, s * 0.25, s * -0.22);
+      }
+      /* 이마·뺨의 금장 거미줄 선 */
+      put(headG, BOX, M.gold, 0, 0.205, 0.100, [0.014, 0.075, 0.008], 0.35, 0, 0);
+      for (const s of [-1, 1]) {
+        put(headG, BOX, M.gold, s * 0.055, 0.215, 0.098, [0.075, 0.010, 0.007], 0, 0, s * 0.35);
+        put(headG, BOX, M.gold, s * 0.082, 0.105, 0.080, [0.010, 0.090, 0.007], 0, 0, s * 0.18);
+        put(headG, BOX, M.gold, s * 0.062, 0.055, 0.100, [0.060, 0.009, 0.007], 0, 0, s * -0.28);
+      }
+      /* 목 — 네이비 목받이 */
+      put(torsoG, new THREE.CylinderGeometry(0.085, 0.098, 0.105, 10), M.navy, 0, 0.505, 0.008);
+      put(torsoG, new THREE.CylinderGeometry(0.092, 0.100, 0.020, 10), M.gold, 0, 0.548, 0.008);
+
+      /* ---- 등 뒤 황금 거미 다리 4개 ---- */
+      const legParts = [];
+      const Y = new THREE.Vector3(0, 1, 0);
+      const buildLeg = (side, up, pts, radii) => {
+        const base = pts[0];
+        const g = new THREE.Group();
+        g.position.set(base[0] * side, base[1], base[2]);
+        legsWrap.add(g);
+        g.userData.baseRot = { x: up ? -0.06 : 0.04, z: side * (up ? 0.16 : -0.10) };
+        g.rotation.set(g.userData.baseRot.x, 0, g.userData.baseRot.z);
+        legParts.push(g);
+        let prev = new THREE.Vector3(0, 0, 0);
+        for (let i = 1; i < pts.length; i++) {
+          const v = new THREE.Vector3((pts[i][0] - base[0]) * side, pts[i][1] - base[1], pts[i][2] - base[2]);
+          const dir = v.clone().sub(prev);
+          const len = dir.length() || 0.001;
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(radii[i] || 0.020, radii[i - 1] || 0.026, len, 8), M.gold);
+          seg.position.copy(prev).addScaledVector(dir, 0.5);
+          seg.quaternion.setFromUnitVectors(Y, dir.clone().normalize());
+          seg.userData.soldier = this;
+          g.add(seg); made.push(seg);
+          /* 관절 — 굵은 금장 구슬 */
+          const j = new THREE.Mesh(SPH, M.goldDk);
+          j.position.copy(v); j.scale.setScalar(radii[i] ? radii[i] * 1.55 : 0.032);
+          j.userData.soldier = this; g.add(j); made.push(j);
+          prev = v;
+          if (i === pts.length - 1) {
+            /* 끝 발톱 */
+            const claw = new THREE.Mesh(new THREE.ConeGeometry(radii[i] * 0.95, 0.085, 8), M.goldDk);
+            claw.position.copy(v).addScaledVector(dir.clone().normalize(), 0.042);
+            claw.quaternion.setFromUnitVectors(Y, dir.clone().normalize());
+            claw.userData.soldier = this; g.add(claw); made.push(claw);
+          }
+        }
+        return g;
+      };
+      /* 위로 뻗은 두 다리 — 등에서 위·바깥으로, 가운데 관절에서 꺾여 다시 앞쪽으로 */
+      buildLeg(1, true, [[0.165, 0.43, -0.175], [0.40, 0.88, -0.32], [0.60, 1.24, -0.48], [0.74, 1.40, -0.18]], [0.038, 0.031, 0.025, 0.017]);
+      buildLeg(-1, true, [[0.165, 0.43, -0.175], [0.40, 0.88, -0.32], [0.60, 1.24, -0.48], [0.74, 1.40, -0.18]], [0.038, 0.031, 0.025, 0.017]);
+      /* 옆으로 뻗은 두 다리 — 바깥으로 넓게, 팔꿈치에서 아래로 꺾여 다시 앞으로 */
+      buildLeg(1, false, [[0.175, 0.32, -0.175], [0.52, 0.52, -0.34], [0.86, 0.30, -0.44], [0.98, 0.13, -0.12]], [0.036, 0.030, 0.024, 0.016]);
+      buildLeg(-1, false, [[0.175, 0.32, -0.175], [0.52, 0.52, -0.34], [0.86, 0.30, -0.44], [0.98, 0.13, -0.12]], [0.036, 0.030, 0.024, 0.016]);
+      /* 등판 — 다리가 나오는 금장 받침 */
+      put(torsoG, BOX, M.gold, 0, 0.38, -0.120, [0.34, 0.150, 0.036]);
+      put(torsoG, BOX, M.redDk, 0, 0.38, -0.102, [0.26, 0.110, 0.024]);
+      for (const s of [-1, 1]) put(torsoG, BOX, M.goldDk, s * 0.15, 0.40, -0.116, [0.055, 0.090, 0.040]);
+
+      this._web = { torsoG, headG, legsWrap, legs: legParts, meshes: made, mats: M };
+      return this._web;
+    }
+
+    /* 스킨 갈아입기 — 'default' ↔ 'santa' ↔ 'websuit' (기본 부품을 숨기고 색만 바꾼다) */
     setSkin(id) {
-      const want = id === 'santa' ? 'santa' : 'default';
+      const want = id === 'santa' ? 'santa' : (id === 'websuit' ? 'websuit' : 'default');
       if (this.skin === want) return this;
       this.skin = want;
       const on = want === 'santa';
+      const web = want === 'websuit';
       if (on && !this._santa) this.buildSanta();
+      if (web && !this._web) this.buildWebSuit();
       const D = this._dress;
       if (this._santa) {
         this._santa.torsoG.visible = on;
         this._santa.headG.visible = on;
       }
+      if (this._web) {
+        this._web.torsoG.visible = web;
+        this._web.headG.visible = web;
+        this._web.legsWrap.visible = web;
+      }
       ['vest', 'pouch', 'pack', 'armband', 'helmet', 'brim', 'goggle', 'visor', 'mask', 'collar'].forEach((k) => {
         const m = D[k];
-        if (m) m.visible = !on;
+        if (m) m.visible = !on && !web;
       });
-      const swap = (m, mat) => {
+      if (D.skull) D.skull.visible = !web;      /* 🕷️ 마스크가 얼굴을 덮는다 */
+      if (D.neck) D.neck.visible = !web;
+      const swap = (m, matS, matW) => {
         if (!m) return;
         if (!m.userData.baseMat) m.userData.baseMat = m.material;
-        m.material = on ? mat : m.userData.baseMat;
+        m.material = on ? matS : (web ? matW : m.userData.baseMat);
       };
-      /* 빨간 코트·바지 */
-      swap(D.chest, U.flat(0xc2262c));
-      swap(D.shoulder, U.flat(0xc2262c));
-      swap(D.pelvis, U.flat(0xc2262c));
-      (D.arms || []).forEach((a) => { swap(a.upper, U.flat(0xc2262c)); swap(a.fore, U.flat(0xc2262c)); swap(a.hand, U.flat(0x6a3d20)); });
-      (D.legs || []).forEach((l) => {
-        swap(l.thigh, U.flat(0xc2262c)); swap(l.shin, U.flat(0xd22c33));
-        swap(l.boot, U.flat(0x7d4b29));
-        if (l.pad) l.pad.visible = !on;
+      /* 빨간 코트·바지 (산타) / 레드·네이비 아머 (WebSuit) */
+      const WRED = () => (this._web ? this._web.mats.red : U.flat(0xb8121c));
+      const WNAVY = () => (this._web ? this._web.mats.navy : U.flat(0x1b2c4a));
+      const WGOLD = () => (this._web ? this._web.mats.gold : U.flat(0xd8a72c));
+      swap(D.chest, U.flat(0xc2262c), WRED());
+      swap(D.shoulder, U.flat(0xc2262c), WRED());
+      swap(D.pelvis, U.flat(0xc2262c), WNAVY());
+      (D.arms || []).forEach((a) => {
+        swap(a.upper, U.flat(0xc2262c), WRED());
+        swap(a.fore, U.flat(0xc2262c), WRED());
+        swap(a.hand, U.flat(0x6a3d20), this._web ? this._web.mats.redDk : WRED());
       });
-      /* 모자가 이름표에 가리지 않게 산타일 때만 이름표를 조금 올린다 */
-      if (this.tag) this.tag.position.y = on ? 2.36 : 2.12;
+      (D.legs || []).forEach((l) => {
+        swap(l.thigh, U.flat(0xc2262c), WNAVY()); swap(l.shin, U.flat(0xd22c33), WNAVY());
+        swap(l.boot, U.flat(0x7d4b29), WRED());
+        if (l.pad) l.pad.visible = !on && !web;
+      });
+      /* 거미 다리·마스크가 이름표에 가리지 않게 스킨마다 이름표 높이를 맞춘다 */
+      if (this.tag) this.tag.position.y = on ? 2.36 : (web ? 2.92 : 2.12);
       return this;
+    }
+
+    /* 🕷️ 웹 슈터 3인칭 — 오른손목에 찬 실버·레드 장치 (사진의 웹 슈터) */
+    buildWebShooterHand() {
+      const g = new THREE.Group();
+      const silver = new THREE.MeshPhongMaterial({ color: 0xc9d0d6, specular: 0xffffff, shininess: 110 });
+      const silverDk = new THREE.MeshPhongMaterial({ color: 0x8e979e, specular: 0xdfe6eb, shininess: 80 });
+      const red = new THREE.MeshPhongMaterial({ color: 0xc21722, specular: 0x8a1018, shininess: 70, emissive: 0x2a0206 });
+      const black = new THREE.MeshPhongMaterial({ color: 0x101216, specular: 0x24282d, shininess: 24 });
+      const white = new THREE.MeshBasicMaterial({ color: 0xf2f6fa });
+      g.position.set(0.006, -0.052, 0.058);
+      g.rotation.set(-1.15, 0, 0);
+      const add = (geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z); g.add(m); return m;
+      };
+      /* 검은 손목 밴드 */
+      add(new THREE.CylinderGeometry(0.045, 0.045, 0.050, 12), black, 0, -0.020, 0).rotation.z = Math.PI / 2;
+      /* 실버 장치 몸체 (손등 위) */
+      add(new THREE.BoxGeometry(0.062, 0.030, 0.120), silver, 0, 0.014, 0.040);
+      add(new THREE.BoxGeometry(0.064, 0.008, 0.120), silverDk, 0, 0.030, 0.040);
+      /* 레드 카트리지 두 줄 (사진의 빨간 약실) */
+      add(new THREE.BoxGeometry(0.020, 0.016, 0.086), red, -0.017, 0.026, 0.036);
+      add(new THREE.BoxGeometry(0.020, 0.016, 0.086), red, 0.017, 0.026, 0.036);
+      /* 앞 노즐 */
+      add(new THREE.CylinderGeometry(0.013, 0.016, 0.020, 10), silverDk, 0, 0.008, 0.100).rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.005, 0.005, 0.014, 8), black, 0, 0.008, 0.112).rotation.x = Math.PI / 2;
+      /* 손등 걸쇠 */
+      add(new THREE.BoxGeometry(0.030, 0.006, 0.054), silverDk, 0, 0.000, 0.020);
+      /* 손가락 끝에서 나오는 흰 거미줄 한 가닥 (서 있을 때도 장치가 읽힌다) */
+      const line = add(new THREE.BoxGeometry(0.004, 0.004, 0.26), white, 0, 0.006, 0.240);
+      line.rotation.x = 0.02;
+      return g;
     }
 
     /* 어떤 무기를 들었는지 (3인칭) */
     setGun(kind) {
-      this.gunKind = (kind === 'snowball' || kind === 'awp' || kind === 'ak47' || kind === 'karambit' || kind === 'deagle') ? kind : 'm4a1';
+      /* 'none' — 로비에서 총 없이 서는 경우 (웹 슈터 손목 장치만·기본 총은 별도 모델) */
+      if (kind === 'none') {
+        this.gunKind = 'none';
+        [this.rifle, this.snowRifle, this.awpRifle, this.akRifle, this.knife, this.deaglePistol, this.webShooter].forEach((o) => { if (o) o.visible = false; });
+        return;
+      }
+      this.gunKind = (kind === 'snowball' || kind === 'awp' || kind === 'ak47' || kind === 'karambit' || kind === 'deagle' || kind === 'webshooter') ? kind : 'm4a1';
       const sb = this.gunKind === 'snowball';
       const ap = this.gunKind === 'awp';
       const ak = this.gunKind === 'ak47';
       const kn = this.gunKind === 'karambit';
       const dg = this.gunKind === 'deagle';
-      if (this.rifle) this.rifle.visible = !sb && !ap && !ak && !kn && !dg;
+      const ws = this.gunKind === 'webshooter';
+      if (this.rifle) this.rifle.visible = !sb && !ap && !ak && !kn && !dg && !ws;
       if (this.snowRifle) this.snowRifle.visible = sb;
       if (this.awpRifle) this.awpRifle.visible = ap;
       if (this.akRifle) this.akRifle.visible = ak;
       if (this.knife) this.knife.visible = kn;
       if (this.deaglePistol) this.deaglePistol.visible = dg;
+      if (!this.webShooter && ws) {
+        this.webShooter = this.buildWebShooterHand();
+        this.armR.hand.add(this.webShooter);
+      }
+      if (this.webShooter) this.webShooter.visible = ws;
     }
-
     setName(n, color, outline, pill) {
       this.tag.material.map.dispose();
       const s = nameSprite(n, color || '#e8edf3', outline, pill);
@@ -596,24 +816,32 @@
       return g;
     }
 
-    /* 🔪 카람빗 3인칭 — 오른손에 쥔 갈고리 칼날 + 손가락 고리 */
+    /* 🔪 카람빗 3인칭 — 오른손에 쥔 무광 블랙 발톱 칼날 + 손가락 홈 3개 + 끝 고리 */
     buildKarambitHand() {
       const g = new THREE.Group();
-      const blade = new THREE.MeshLambertMaterial({ color: 0xcfd8e0 });
-      const handle = U.flat(0x24272b);
-      const steel = U.flat(0xbcc5cd);
+      const blade = new THREE.MeshPhongMaterial({ color: 0x191c20, specular: 0x22262b, shininess: 12 });
+      const handle = new THREE.MeshPhongMaterial({ color: 0x141619, specular: 0x1d2126, shininess: 18 });
+      const steel = new THREE.MeshPhongMaterial({ color: 0x24292f, specular: 0x30363d, shininess: 24 });
       g.position.set(0.010, -0.045, 0.075);
       g.rotation.set(0.25, 0, -0.15);
       const grip = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.095, 0.026), handle);
       grip.position.set(0, 0, 0); g.add(grip);
-      /* 칼날 — 앞으로 휘어 내려오는 짧은 갈고리 */
+      /* 3개 손가락 홈 (앞면 능선) */
+      for (let i = 0; i < 3; i++) {
+        const gr = new THREE.Mesh(new THREE.BoxGeometry(0.021, 0.006, 0.007), steel);
+        gr.position.set(0, -0.030 + i * 0.026, 0.013); g.add(gr);
+      }
+      /* 엄지 램프 */
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.020, 0.016), handle);
+      ramp.position.set(0, 0.052, 0.010); ramp.rotation.x = 0.5; g.add(ramp);
+      /* 발톱칼날 — 앞으로 휘었다가 안쪽으로 감기는 무광 검정 */
       const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.070, 0.024), blade);
       b1.position.set(0, 0.060, 0.018); b1.rotation.x = -0.55; g.add(b1);
       const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.058, 0.020), blade);
       b2.position.set(0, 0.082, 0.052); b2.rotation.x = -1.15; g.add(b2);
       const tip = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.040, 0.016), blade);
-      tip.position.set(0, 0.072, 0.082); tip.rotation.x = -1.70; g.add(tip);
-      /* 손가락 고리 */
+      tip.position.set(0, 0.064, 0.082); tip.rotation.x = -1.95; g.add(tip);
+      /* 끝 원형 핑거 링 (검정) */
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0045, 6, 14), steel);
       ring.position.set(0, -0.062, 0.002); ring.rotation.y = Math.PI / 2; g.add(ring);
       return g;
@@ -666,6 +894,15 @@
 
     animate(dt, speed, aiming) {
       this.phase += dt * (2.5 + speed * 1.4);
+      /* 🕷️ 웹 슈트 — 등 뒤 황금 거미 다리가 살짝씩 숨쉬듯 흔들린다 */
+      if (this._web && this._web.legsWrap && this._web.legsWrap.visible) {
+        const t = this.phase;
+        this._web.legs.forEach((lg, i) => {
+          const b = lg.userData.baseRot || { x: 0, z: 0 };
+          lg.rotation.z = b.z + Math.sin(t * 0.85 + i * 1.7) * 0.030;
+          lg.rotation.x = b.x + Math.cos(t * 0.62 + i * 1.1) * 0.026;
+        });
+      }
       const walk = U.clamp(speed / 4.2, 0, 1.2);
       const s = Math.sin(this.phase * 2.2) * 0.55 * walk;
       if (!this.dead) {

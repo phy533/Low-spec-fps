@@ -49,6 +49,12 @@
       id: 'karambit', name: '카람빗', ammo: '근접', snow: false, auto: false, melee: true,
       mag: 1, reserve: 0, rate: 0.46, reload: 0,
       body: 20, head: 20, limb: 20, backstab: 999, range: 2.6
+    },
+    /* 🕷️ 웹 슈터 — 탄약 무한(∞) · 재장전 없음 · 거미줄로 적 속박 + 벽에 걸어 웹 스윙 */
+    webshooter: {
+      id: 'webshooter', name: '웹 슈터', ammo: '거미줄', snow: false, auto: false, web: true,
+      mag: 1, reserve: 0, rate: 0.55, reload: 0,
+      body: 22, head: 40, limb: 14, bind: 2.6, range: 34
     }
   };
   const ENEMY_HP = 150;       // 일반 AI 적 체력
@@ -72,6 +78,9 @@
   const KARAMBIT_PRICE = 1500; // 🔪 카람빗 — 일반 상점 가격(골드 코인)
   const AK47_PRICE = 2500;     // 🔫 AK-47 — 일반 상점 가격(골드 코인)
   const DEAGLE_PRICE = 3000;   // 🔫 데저트 이글 — 일반 상점 가격(골드 코인)
+  /* 🕷️ WebSuit · 웹 슈터 — 각 1억 골드 (사용자 지정 가격) */
+  const WEBSUIT_PRICE = 100000000;
+  const WEBSHOOTER_PRICE = 100000000;
   const LEAN_ANGLE = 0.314;  // ≈ 18°
   const ROOM_CHARS = '0123456789';
 
@@ -84,7 +93,7 @@
   const gfxOf = (id) => GFX[id] || GFX.mid;
 
   /* 🖼 인벤토리·상점 카드 사진(assets/*.png) 캐시 버스터 — index.html 의 ?v= 와 같이 올린다 */
-  const ASSET_V = 267;
+  const ASSET_V = 285;
 
   /* 🪙 크리스마스 코인 (서리 낀 은백색 주화 · 트리·눈사람·진저브레드 각인) */
   const COIN_SVG = '<svg class="coin-ico" viewBox="0 0 32 32" aria-hidden="true">' +
@@ -327,7 +336,8 @@
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
         snowballUnlocked: false, santaUnlocked: false, m4Skins: [],
         awpUnlocked: false, awpXmasUnlocked: false, normalAttendDays: 0, normalLastAttend: '',
-        karambitUnlocked: false, ak47Unlocked: false, deagleUnlocked: false
+        karambitUnlocked: false, ak47Unlocked: false, deagleUnlocked: false,
+        websuitUnlocked: false, webshooterUnlocked: false
       };
       /* ☁ 서버 계정 상태 (로그인 안 했으면 on=false → 예전처럼 로컬 플레이) */
       this.cloud = { on: false, username: '', syncT: 0, busy: false, lastOk: 0, mails: [], unread: 0, mailT: 0 };
@@ -357,6 +367,7 @@
         lean: 0, leanA: 0,
         sprint: false, stamina: 100, onGround: true, hp: MAXHP, ammo: WPN.mag, reserve: WPN.reserve,
         reloadT: 0, reloading: false, dead: false, respawnT: 0, eye: 1.62,
+        webBindT: 0,
         kills: 0, deaths: 0, name: this.settings.name
       };
       this.stamDelay = 0;
@@ -675,6 +686,7 @@
       if (id === 'ak47') return !!this.devUnlocked || this._sbForce === 'ak47' || !!this.profile.ak47Unlocked;
       if (id === 'karambit') return !!this.devUnlocked || this._sbForce === 'karambit' || !!this.profile.karambitUnlocked;
       if (id === 'deagle') return !!this.devUnlocked || this._sbForce === 'deagle' || !!this.profile.deagleUnlocked;
+      if (id === 'webshooter') return !!this.devUnlocked || this._sbForce === 'webshooter' || !!this.profile.webshooterUnlocked;
       if (id !== 'snowball') return true;
       return this.mode === 'sb' || this._sbForce || !!this.profile.snowballUnlocked || !!this.devUnlocked;
     }
@@ -699,11 +711,12 @@
       if (id === 'ak47') return 'AK-47 <em>· 7.62 연사</em>';
       if (id === 'karambit') return '카람빗 <em>· 근접 / 백스탭</em>';
       if (id === 'deagle') return '데저트 이글 <em>· .50 AE 반자동</em>';
+      if (id === 'webshooter') return '웹 슈터 <em>· 거미줄 ∞</em>';
       return 'M4A1 <em>· 연사</em>';
     }
     applyWeapon() {
       const want = this.settings.weapon;
-      let w = (want === 'snowball' || want === 'awp' || want === 'ak47' || want === 'karambit' || want === 'deagle') ? want : 'm4a1';
+      let w = (want === 'snowball' || want === 'awp' || want === 'ak47' || want === 'karambit' || want === 'deagle' || want === 'webshooter') ? want : 'm4a1';
       if (this.mode === 'sb' || this._sbForce) w = 'snowball';
       if (!this.weaponAllowed(w)) w = 'm4a1';
       const changed = this.weapon !== w;
@@ -720,12 +733,13 @@
         this.P.reloading = false; this.P.reloadT = 0;
       }
       const lab = $('ammoLab');
-      if (lab) lab.textContent = W.melee ? '근접 무기 · 백스탭 즉사' : (W.ammo + ' · 장전됨');
+      if (lab) lab.textContent = W.melee ? '근접 무기 · 백스탭 즉사' : (W.web ? '거미줄 · 무한 (재장전 없음)' : (W.ammo + ' · 장전됨'));
       const wn = $('wname');
       if (wn) wn.innerHTML = this.weaponLabel(w);
       if ($('ammoBox')) $('ammoBox').classList.toggle('snow', !!W.snow);
       if ($('ammoBox')) $('ammoBox').classList.toggle('sniper', !!W.sniper);
       if ($('ammoBox')) $('ammoBox').classList.toggle('melee', !!W.melee);
+      if ($('ammoBox')) $('ammoBox').classList.toggle('web', !!W.web);
       this.updateLobbySkinName();
       this.refreshLobbySkin();
       if ($('invGrid')) this.renderInventory();
@@ -738,6 +752,7 @@
       else if (this.weapon === 'ak47') el.textContent = 'AK-47 · 7.62×39mm 돌격소총';
       else if (this.weapon === 'karambit') el.textContent = '카람빗 · 근접 / 백스탭 즉사';
       else if (this.weapon === 'deagle') el.textContent = '데저트 이글 · .50 AE 반자동 권총';
+      else if (this.weapon === 'webshooter') el.textContent = '웹 슈터 · 거미줄 무한 / 속박 · 웹 스윙';
       else el.textContent = 'M4A1 ' + (this.m4SkinLabel() === '기본' ? '기본 스킨' : this.m4SkinLabel());
     }
 
@@ -805,7 +820,7 @@
     }
     /* 인벤토리에서 무기를 고른다 (개발자 모드면 소유 기록 없이도 들 수 있다) */
     equipWeapon(id) {
-      const want = (id === 'awp' || id === 'snowball' || id === 'ak47' || id === 'karambit' || id === 'deagle') ? id : 'm4a1';
+      const want = (id === 'awp' || id === 'snowball' || id === 'ak47' || id === 'karambit' || id === 'deagle' || id === 'webshooter') ? id : 'm4a1';
       if (want === 'awp' && !this.weaponAllowed('awp')) {
         this.toast('🎯 AWP 는 일반 상점에서 ' + AWP_PRICE + '코인에 살 수 있어요', 2600);
         this.openGoldShop();
@@ -823,6 +838,11 @@
       }
       if (want === 'deagle' && !this.weaponAllowed('deagle')) {
         this.toast('🔫 데저트 이글은 일반 상점에서 ' + DEAGLE_PRICE + '코인에 살 수 있어요', 2600);
+        this.openGoldShop();
+        return false;
+      }
+      if (want === 'webshooter' && !this.weaponAllowed('webshooter')) {
+        this.toast('🕷️ 웹 슈터는 일반 상점에서 ' + WEBSHOOTER_PRICE.toLocaleString('ko-KR') + '코인에 살 수 있어요', 2600);
         this.openGoldShop();
         return false;
       }
@@ -847,21 +867,31 @@
         ak47: '🔫 AK-47 을 들었습니다! 7.62 · 묵직한 한 발',
         karambit: '🔪 카람빗을 들었습니다! 뒤에서 찌르면 백스탭 즉사',
         deagle: '🔫 데저트 이글을 들었습니다! .50 AE — 7발, 마지막 탄 뒤 슬라이드가 걸려요',
+        webshooter: '🕷️ 웹 슈터를 들었습니다! 적에게는 속박, 벽에는 거미줄을 걸어 웹 스윙',
         m4a1: 'M4A1 을 들었습니다'
       };
       this.toast(MSG[want] || MSG.m4a1, 2200);
       return true;
     }
     /* ============================================================
-       🎬 캐릭터 스킨 (지금은 산타 한 벌) — 계정·개발 모드에서 고른다
+       🎬 캐릭터 스킨 (산타 🎅 · WebSuit 🕷️) — 계정·개발 모드에서 고른다
        ============================================================ */
-    /* 장비한 캐릭터 스킨 id · 이 캐릭터 스킨을 지금 쓸 수 있는지 (산타는 크리스마스 상점에서 사거나 개발자 모드) */
+    /* 네트워크·저장값을 아는 캐릭터 스킨 코드로 정리한다 */
+    charSkinCode(v) { return v === 'santa' ? 'santa' : (v === 'websuit' ? 'websuit' : 'default'); }
+    /* 이 캐릭터 스킨을 지금 쓸 수 있는지 (산타는 크리스마스 상점, WebSuit 은 일반 상점 1억 골드) */
     charSkinAllowed(id) {
-      if (id !== 'santa') return true;
-      return !!this.profile.santaUnlocked || !!this.devUnlocked;
+      if (id === 'santa') return !!this.profile.santaUnlocked || !!this.devUnlocked;
+      if (id === 'websuit') return !!this.profile.websuitUnlocked || !!this.devUnlocked;
+      return true;
     }
     charSkinId() {
-      return (this.settings.charSkin === 'santa' && this.charSkinAllowed('santa')) ? 'santa' : 'default';
+      const id = this.charSkinCode(this.settings.charSkin);
+      return (id !== 'default' && this.charSkinAllowed(id)) ? id : 'default';
+    }
+    /* 이름표가 거미 다리·산타 모자에 가리지 않는 높이 */
+    charTagY(skin) {
+      const id = this.charSkinCode(skin);
+      return id === 'santa' ? 2.54 : (id === 'websuit' ? 3.02 : 2.16);
     }
     /* 로비 3D 캐릭터에 지금 스킨을 입힌다 (친구들도 각자 스킨대로) */
     applyCharSkin() {
@@ -874,18 +904,25 @@
         for (const [, ent] of L.mates) {
           if (!ent.s || !ent.s.setSkin) continue;
           const rec = this.players.get(ent.id);
-          ent.s.setSkin(rec && rec.sk === 'santa' ? 'santa' : 'default');
+          const sk = this.charSkinCode(rec && rec.sk);
+          ent.s.setSkin(sk);
+          ent.s.tag.position.y = this.charTagY(sk);
         }
       }
       return id;
     }
-    /* 산타 복장 장착/해제 — 계정·개발 모드·__lsf 에서 호출한다 */
+    /* 캐릭터 복장 장착/해제 — 계정·개발 모드·__lsf 에서 호출한다 */
     equipCharSkin(id) {
-      const want = id === 'santa' ? 'santa' : 'default';
-      /* 안 산 산타는 입을 수 없다 — 상점을 열어 준다 */
+      const want = this.charSkinCode(id);
+      /* 안 산 복장은 입을 수 없다 — 상점을 열어 준다 */
       if (want === 'santa' && !this.charSkinAllowed('santa')) {
         this.toast('🎅 산타 스킨은 크리스마스 상점에서 60코인에 살 수 있어요', 2400);
         this.openShop();
+        return false;
+      }
+      if (want === 'websuit' && !this.charSkinAllowed('websuit')) {
+        this.toast('🕷️ WebSuit 은 일반 상점에서 ' + WEBSUIT_PRICE.toLocaleString('ko-KR') + '코인에 살 수 있어요', 2600);
+        this.openGoldShop();
         return false;
       }
       this.settings.charSkin = want;
@@ -902,7 +939,8 @@
         }
       }
       this.audio.ui();
-      this.toast(want === 'santa' ? '🎅 산타 복장을 입었습니다' : '기본 복장으로 돌아왔습니다', 1800);
+      this.toast(want === 'santa' ? '🎅 산타 복장을 입었습니다'
+        : (want === 'websuit' ? '🕷️ WebSuit 을 입었습니다 — 눈이 빛나고 등 뒤 황금 거미 다리 4개' : '기본 복장으로 돌아왔습니다'), 2200);
       this.refreshWardrobeUI();
       return true;
     }
@@ -986,11 +1024,11 @@
       const price = M4_SKIN_PRICE;
       /* 무기 칸 — 총기류(AWP · AK-47) · 근접 무기(카람빗) */
       if (this.goldShopTab() === 'weapon') {
-        body.innerHTML = this.goldShopAwpCard(have) + this.goldShopAkCard(have) + this.goldShopKarambitCard(have) + this.goldShopDeagleCard(have);
+        body.innerHTML = this.goldShopAwpCard(have) + this.goldShopAkCard(have) + this.goldShopKarambitCard(have) + this.goldShopDeagleCard(have) + this.goldShopWebShooterCard(have);
         return;
       }
-      /* 스킨 칸 — M4A1 카모 4종 */
-      body.innerHTML = (Object.keys(defs).map((id) => {
+      /* 스킨 칸 — 🕷️ WebSuit (1억 골드) + M4A1 카모 4종 */
+      body.innerHTML = this.goldShopWebSuitCard(have) + (Object.keys(defs).map((id) => {
         const d = defs[id];
         const equipped = this.settings.skin === id;
         const owned = this.m4SkinsOwned().indexOf(id) >= 0;
@@ -1063,6 +1101,39 @@
         altTo: 'M4A1 로'
       });
     }
+    /* 🕷️ WebSuit 카드 (일반 상점 · 스킨 탭 · 1억 골드) */
+    goldShopWebSuitCard(have) {
+      const owned = !!this.profile.websuitUnlocked;
+      const on = this.charSkinId() === 'websuit';
+      const short = have < WEBSUIT_PRICE;
+      const price = WEBSUIT_PRICE.toLocaleString('ko-KR');
+      let foot;
+      if (on) {
+        foot = '<span class="shop-state">장착 중</span>' +
+          '<button class="go ghost" data-websuit-unequip="1" type="button">기본 복장으로</button>';
+      } else if (owned) {
+        foot = '<span class="shop-state owned">보유 중</span>' +
+          '<button class="go" data-websuit-equip="1" type="button">장착하기</button>';
+      } else {
+        foot = '<button class="go buy' + (short ? ' short' : '') + '" data-websuit-buy="1" type="button" aria-label="WebSuit ' + price + '코인에 사기">' + goldHTML(price) + '</button>' +
+          (short ? '<span class="shop-note">' + (WEBSUIT_PRICE - have).toLocaleString('ko-KR') + '코인 더 모으면 살 수 있어요</span>' : '');
+      }
+      return '<div class="shop-card websuit' + (on ? ' on' : '') + '">' +
+          '<div class="shop-shot websuit"><img src="assets/inv-websuit.png?v=' + ASSET_V + '" alt="WebSuit" draggable="false"></div>' +
+          '<div class="shop-mid">' +
+            '<div class="shop-line"><b class="shop-name">WebSuit <i class="shop-tag">캐릭터 스킨</i></b></div>' +
+            '<div class="shop-foot">' + foot + '</div>' +
+          '</div>' +
+        '</div>';
+    }
+    /* 🕷️ 웹 슈터 카드 (일반 상점 · 무기 탭 · 1억 골드) */
+    goldShopWebShooterCard(have) {
+      return this.goldShopWeaponCard({
+        id: 'webshooter', name: '웹 슈터', tag: '거미줄 ∞', cls: 'webshooter', img: 'assets/inv-webshooter.png',
+        price: WEBSHOOTER_PRICE, owned: !!this.profile.webshooterUnlocked, on: this.weapon === 'webshooter', have: have,
+        altTo: 'M4A1 로'
+      });
+    }
     /* 일반 상점 무기 카드 한 장 — AWP 카드와 같은 골격(이름 · 태그 · 가격 버튼) */
     goldShopWeaponCard(o) {
       const short = o.have < o.price;
@@ -1074,8 +1145,9 @@
         foot = '<span class="shop-state owned">보유 중</span>' +
           '<button class="go" data-' + o.id + '-equip="1" type="button">장착하기</button>';
       } else {
-        foot = '<button class="go buy' + (short ? ' short' : '') + '" data-' + o.id + '-buy="1" type="button" aria-label="' + o.name + ' ' + o.price + '코인에 사기">' + goldHTML(o.price) + '</button>' +
-          (short ? '<span class="shop-note">' + (o.price - o.have) + '코인 더 모으면 살 수 있어요</span>' : '');
+        const pTxt = Number(o.price).toLocaleString('ko-KR');
+        foot = '<button class="go buy' + (short ? ' short' : '') + '" data-' + o.id + '-buy="1" type="button" aria-label="' + o.name + ' ' + pTxt + '코인에 사기">' + goldHTML(pTxt) + '</button>' +
+          (short ? '<span class="shop-note">' + (o.price - o.have).toLocaleString('ko-KR') + '코인 더 모으면 살 수 있어요</span>' : '');
       }
       return '<div class="shop-card ' + o.cls + (o.on ? ' on' : '') + '">' +
           '<div class="shop-shot ' + o.cls + '"><img src="' + o.img + '?v=' + ASSET_V + '" alt="' + o.name + '" draggable="false"></div>' +
@@ -1091,14 +1163,15 @@
         awp:      { price: AWP_PRICE,      field: 'awpUnlocked',      name: 'AWP',      msg: '🎯 AWP 를 샀어요!' },
         ak47:     { price: AK47_PRICE,     field: 'ak47Unlocked',     name: 'AK-47',    msg: '🔫 AK-47 을 샀어요!' },
         karambit: { price: KARAMBIT_PRICE, field: 'karambitUnlocked', name: '카람빗', msg: '🔪 카람빗을 샀어요!' },
-        deagle:   { price: DEAGLE_PRICE,   field: 'deagleUnlocked',   name: '데저트 이글', msg: '🔫 데저트 이글을 샀어요!' }
+        deagle:   { price: DEAGLE_PRICE,   field: 'deagleUnlocked',   name: '데저트 이글', msg: '🔫 데저트 이글을 샀어요!' },
+        webshooter: { price: WEBSHOOTER_PRICE, field: 'webshooterUnlocked', name: '웹 슈터', msg: '🕷️ 웹 슈터를 샀어요!' }
       };
       const c = CONF[id];
       if (!c) return false;
       if (this.profile[c.field]) return this.equipWeapon(id);
       const have = this.goldCoins();
       if (have < c.price) {
-        this.toast('골드 코인이 모자라요 · ' + c.name + ' 은 ' + c.price + '코인, 지금 ' + have + '코인이에요', 2800);
+        this.toast('골드 코인이 모자라요 · ' + c.name + ' 은 ' + c.price.toLocaleString('ko-KR') + '코인, 지금 ' + have.toLocaleString('ko-KR') + '코인이에요', 2800);
         this.audio.ui();
         return false;
       }
@@ -1139,6 +1212,30 @@
       this.refreshWardrobeUI();
       this.audio.kill();
       this.toast('🎯 AWP 를 샀어요! 인벤토리 · 소총 에서 언제든 바꿀 수 있어요', 3000);
+      return true;
+    }
+    /* 🕷️ WebSuit 구매 — 1억 골드 코인 + 보유 저장 + 바로 장착 */
+    buyWebSuit() {
+      if (this.profile.websuitUnlocked) return this.equipCharSkin('websuit');
+      const have = this.goldCoins();
+      if (have < WEBSUIT_PRICE) {
+        this.toast('골드 코인이 모자라요 · WebSuit 은 ' + WEBSUIT_PRICE.toLocaleString('ko-KR') + '코인, 지금 ' + have.toLocaleString('ko-KR') + '코인이에요', 3000);
+        this.audio.ui();
+        return false;
+      }
+      this.profile.goldCoins = have - WEBSUIT_PRICE;
+      this.profile.websuitUnlocked = true;
+      this.settings.charSkin = 'websuit';
+      this._equipLockUntil = Date.now() + 20000;
+      try { localStorage.setItem('lsfps_web_profile', JSON.stringify(this.profile)); } catch (e) {}
+      this.saveSettings();
+      this.applyCharSkin();
+      this.syncCoinChips();
+      this.queueCloudSync(600);
+      this.renderGoldShop();
+      this.refreshWardrobeUI();
+      this.audio.kill();
+      this.toast('🕷️ WebSuit 을 샀어요! 인벤토리 · 캐릭터 에서 언제든 바꿀 수 있어요', 3000);
       return true;
     }
     /* 카모 스킨 구매 — 100 골드 코인 + 보유 저장 + 바로 장착 */
@@ -1220,6 +1317,13 @@
           on: cur === 'deagle' && dgOk, locked: !dgOk,
           sub: dgOk ? '.50 AE · 7발' : '🔒 ' + DEAGLE_PRICE + '코인'
         });
+        /* 🕷️ 웹 슈터 — 사기 전에는 잠금 카드 */
+        const wsOk = this.weaponAllowed('webshooter');
+        cards.push({
+          kind: 'gun', id: 'webshooter', name: '웹 슈터', img: 'assets/inv-webshooter.png',
+          on: cur === 'webshooter' && wsOk, locked: !wsOk,
+          sub: wsOk ? '거미줄 ∞ · 속박/스윙' : '🔒 ' + WEBSHOOTER_PRICE.toLocaleString('ko-KR') + '코인'
+        });
         /* 🔪 카람빗 — 근접 무기 (사기 전에는 잠금 카드) */
         const karOk = this.weaponAllowed('karambit');
         cards.push({
@@ -1232,9 +1336,14 @@
         }
       } else {
         const cur = this.charSkinId();
-        cards.push({ kind: 'char', id: 'default', name: '기본', img: 'assets/inv-default.png', on: cur !== 'santa' });
+        cards.push({ kind: 'char', id: 'default', name: '기본', img: 'assets/inv-default.png', on: cur === 'default' });
         if (this.charSkinAllowed('santa')) {
           cards.push({ kind: 'char', id: 'santa', name: '산타 스킨', img: 'assets/inv-santa.png', on: cur === 'santa' });
+        }
+        if (this.charSkinAllowed('websuit')) {
+          cards.push({ kind: 'char', id: 'websuit', name: 'WebSuit', img: 'assets/inv-websuit.png', on: cur === 'websuit' });
+        } else {
+          cards.push({ kind: 'char', id: 'websuit', name: 'WebSuit', img: 'assets/inv-websuit.png', locked: true, sub: '🔒 ' + WEBSUIT_PRICE.toLocaleString('ko-KR') + '코인' });
         }
       }
       grid.innerHTML = '';
@@ -2083,7 +2192,8 @@
         claimedDays: 0, lastClaimDate: '', xmasSkinUnlocked: false, goldCoins: 0,
         snowballUnlocked: false, santaUnlocked: false, m4Skins: [], owner: '',
         awpUnlocked: false, awpXmasUnlocked: false, normalAttendDays: 0, normalLastAttend: '',
-        karambitUnlocked: false, ak47Unlocked: false, deagleUnlocked: false
+        karambitUnlocked: false, ak47Unlocked: false, deagleUnlocked: false,
+        websuitUnlocked: false, webshooterUnlocked: false
       };
       if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
       this.settings.skin = 'default';
@@ -2135,6 +2245,8 @@
       if (this.profile.karambitUnlocked) owned.push('karambit');
       if (this.profile.ak47Unlocked) owned.push('ak47');
       if (this.profile.deagleUnlocked) owned.push('deagle');
+      if (this.profile.webshooterUnlocked) owned.push('webshooter');
+      if (this.profile.websuitUnlocked) owned.push('websuit');
       if (this.profile.awpXmasUnlocked) owned.push('awp-xmas');
       this.m4SkinsOwned().forEach((id) => { if (this.camoDefs()[id]) owned.push('m4-' + id); });
       if (owned.length > 1) {
@@ -2147,6 +2259,7 @@
         : (heldW === 'ak47' && this.weaponAllowed('ak47')) ? 'ak47'
         : (heldW === 'karambit' && this.weaponAllowed('karambit')) ? 'karambit'
         : (heldW === 'deagle' && this.weaponAllowed('deagle')) ? 'deagle'
+        : (heldW === 'webshooter' && this.weaponAllowed('webshooter')) ? 'webshooter'
         : (heldW === 'snowball' && this.weaponAllowed('snowball') ? 'snowball' : 'm4a1');
       /* 🎅 캐릭터 스킨 (서버가 아직 모르는 칸이면 그냥 무시된다 — 기기 설정에 남는다) */
       st.char_skin = this.charSkinId();
@@ -2169,6 +2282,8 @@
         this.profile.karambitUnlocked = false;
         this.profile.ak47Unlocked = false;
         this.profile.deagleUnlocked = false;
+        this.profile.webshooterUnlocked = false;
+        this.profile.websuitUnlocked = false;
         this.profile.awpXmasUnlocked = false;
         this.profile.normalAttendDays = 0; this.profile.normalLastAttend = '';
         if (!devAwp) { this.settings.weapon = 'm4a1'; this.weapon = 'm4a1'; }
@@ -2208,6 +2323,9 @@
       this.profile.karambitUnlocked = skins.indexOf('karambit') >= 0 || (keepLocal && !!this.profile.karambitUnlocked);
       this.profile.ak47Unlocked = skins.indexOf('ak47') >= 0 || (keepLocal && !!this.profile.ak47Unlocked);
       this.profile.deagleUnlocked = skins.indexOf('deagle') >= 0 || (keepLocal && !!this.profile.deagleUnlocked);
+      /* 🕷️ 웹 슈터 · WebSuit 보유 (일반 상점 1억 골드 구매) */
+      this.profile.webshooterUnlocked = skins.indexOf('webshooter') >= 0 || (keepLocal && !!this.profile.webshooterUnlocked);
+      this.profile.websuitUnlocked = skins.indexOf('websuit') >= 0 || (keepLocal && !!this.profile.websuitUnlocked);
       this.profile.awpXmasUnlocked = skins.indexOf('awp-xmas') >= 0 || (keepLocal && !!this.profile.awpXmasUnlocked);
       /* 📅 일반 출석 — 서버가 모르는 예전 기록이면 이 기기 값을 지킨다 */
       const naDays = int(p.normal_attend_days, this.normalAttendDays());
@@ -2257,7 +2375,7 @@
         this.P.name = this.settings.name;
       }
       /* 🎅 서버가 캐릭터 스킨을 돌려주면 그대로 입는다 (모르는 서버면 기기 값 유지) */
-      if (p.char_skin === 'santa' || p.char_skin === 'default') this.settings.charSkin = p.char_skin;
+      if (p.char_skin === 'santa' || p.char_skin === 'default' || p.char_skin === 'websuit') this.settings.charSkin = p.char_skin;
       this.saveSettings(true);
       this.applySkin();
       this.applyWeapon();
@@ -2851,6 +2969,13 @@
           if (e.target.closest('[data-deagle-unequip]')) { this.equipWeapon('m4a1'); this.renderGoldShop(); return; }
           if (e.target.closest('[data-karambit-equip]')) { this.equipWeapon('karambit'); this.renderGoldShop(); return; }
           if (e.target.closest('[data-karambit-unequip]')) { this.equipWeapon('m4a1'); this.renderGoldShop(); return; }
+          /* 🕷️ 웹 슈터 · WebSuit */
+          if (e.target.closest('[data-webshooter-buy]')) { this.buyGoldWeapon('webshooter'); return; }
+          if (e.target.closest('[data-webshooter-equip]')) { this.equipWeapon('webshooter'); this.renderGoldShop(); return; }
+          if (e.target.closest('[data-webshooter-unequip]')) { this.equipWeapon('m4a1'); this.renderGoldShop(); return; }
+          if (e.target.closest('[data-websuit-buy]')) { this.buyWebSuit(); return; }
+          if (e.target.closest('[data-websuit-equip]')) { this.equipCharSkin('websuit'); this.renderGoldShop(); return; }
+          if (e.target.closest('[data-websuit-unequip]')) { this.equipCharSkin('default'); this.renderGoldShop(); return; }
           const b = e.target.closest('[data-gold-buy]');
           if (b) { this.buyM4Skin(b.getAttribute('data-gold-buy')); return; }
           const eq = e.target.closest('[data-gold-equip]');
@@ -4767,12 +4892,14 @@
       /* ☀️ 밝은 하늘 위에서도 읽히게 — 진한 남색 글씨 + 흰 테두리 */
       sol.setName(this.settings.name || '플레이어', '#ffffff', null, 'rgba(11,22,34,.76)');
       sol.tag.scale.set(1.18, 0.295, 1);
-      sol.tag.position.set(0, sol.skin === 'santa' ? 2.54 : 2.16, 0);
+      sol.tag.position.set(0, this.charTagY(sol.skin), 0);
       sol.setHP(100);
       L.scene.add(sol.group);
       L.self = sol;
-      /* 🎅 지금 고른 캐릭터 스킨을 바로 입힌다 */
-      if (this.charSkinId() === 'santa') sol.setSkin('santa');
+      /* 🎅🕷️ 지금 고른 캐릭터 스킨을 바로 입힌다 */
+      const nowSkin = this.charSkinId();
+      if (nowSkin !== 'default') sol.setSkin(nowSkin);
+      sol.tag.position.set(0, this.charTagY(nowSkin), 0);
       /* 손에 쥔 총 — 기본/크리스마스 두 벌을 만들어 두고 장착한 것만 보여 준다 */
       sol.rifle.visible = false;
       const gd = this.makeLobbyGun(false);
@@ -5113,10 +5240,13 @@
       const ak = lw === 'ak47';
       const kara = lw === 'karambit';
       const dg = lw === 'deagle';
-      const xmas = !sb && !ap && !ak && !kara && !dg && this.settings.skin === 'xmas' && this.skinAllowed('xmas');
-      const camo = (!sb && !ap && !ak && !kara && !dg && !xmas && this.camoDefs()[this.settings.skin] && this.m4SkinOwned(this.settings.skin))
+      const ws = lw === 'webshooter';
+      const xmas = !sb && !ap && !ak && !kara && !dg && !ws && this.settings.skin === 'xmas' && this.skinAllowed('xmas');
+      const camo = (!sb && !ap && !ak && !kara && !dg && !ws && !xmas && this.camoDefs()[this.settings.skin] && this.m4SkinOwned(this.settings.skin))
         ? this.settings.skin : null;
-      L.gunDefault.visible = !sb && !ap && !ak && !kara && !dg && !xmas && !camo;
+      L.gunDefault.visible = !sb && !ap && !ak && !kara && !dg && !ws && !xmas && !camo;
+      /* 🕷️ 웹 슈터 — 로비 캐릭터는 총 없이 손목 장치를 내밀고 선다 */
+      if (L.self && L.self.setGun) L.self.setGun(ws ? 'webshooter' : 'none');
       L.gunXmas.visible = xmas;
       if (L.gunAk) L.gunAk.visible = ak;
       if (L.gunDeagle) L.gunDeagle.visible = dg;
@@ -5152,6 +5282,7 @@
       if (this.settings.weapon === 'ak47' && this.weaponAllowed('ak47')) return 'ak47';
       if (this.settings.weapon === 'karambit' && this.weaponAllowed('karambit')) return 'karambit';
       if (this.settings.weapon === 'deagle' && this.weaponAllowed('deagle')) return 'deagle';
+      if (this.settings.weapon === 'webshooter' && this.weaponAllowed('webshooter')) return 'webshooter';
       if (this.settings.weapon === 'snowball' && (this.profile.snowballUnlocked || this.devUnlocked)) return 'snowball';
       return 'm4a1';
     }
@@ -5179,13 +5310,13 @@
         const color = tm ? this.teamColor(tm) : (i % 2 ? '#a8e060' : '#7dd3fc');
         let ent = L.mates.get(m.id);
         if (!ent) {
-          const sk = (this.players.get(m.id) || {}).sk === 'santa' ? 'santa' : 'default';
+          const sk = this.charSkinCode((this.players.get(m.id) || {}).sk);
           const sol = new LSF.Soldier(i % 2 ? 'green' : 'blue', sk);
           sol.baseY = 0.31;
           sol.setAim(true);
           sol.setName(m.name, color);
           sol.tag.scale.set(1.18, 0.295, 1);
-          sol.tag.position.set(0, sol.skin === 'santa' ? 2.54 : 2.16, 0);
+          sol.tag.position.set(0, this.charTagY(sk), 0);
           sol.setHP(100);
           L.scene.add(sol.group);
           ent = { s: sol, name: m.name, id: m.id, color };
@@ -5194,12 +5325,12 @@
           ent.name = m.name; ent.color = color;
           ent.s.setName(m.name, color);
         }
-        /* 상대가 산타 복장이면 로비에서도 산타로 */
+        /* 상대가 바꾼 복장(산타 · WebSuit)이면 로비에서도 같이 */
         if (ent.s.setSkin) {
-          const sk = (this.players.get(m.id) || {}).sk === 'santa' ? 'santa' : 'default';
+          const sk = this.charSkinCode((this.players.get(m.id) || {}).sk);
           if (ent.s.skin !== sk) {
             ent.s.setSkin(sk);
-            ent.s.tag.position.set(0, sk === 'santa' ? 2.54 : 2.16, 0);
+            ent.s.tag.position.set(0, this.charTagY(sk), 0);
           }
         }
         const x = slots[i] !== undefined ? slots[i] : (i % 2 ? -1 : 1) * (1.3 * Math.ceil((i + 1) / 2));
@@ -6127,6 +6258,8 @@
       }
       this.P.pitch = 0;
       this.P.onGround = true;
+      this.P.webBindT = 0;
+      this.endWebSwing();
       this.recP = 0; this.recY = 0;
     }
 
@@ -6671,6 +6804,8 @@
       this.P.yaw = mine.a || 0;
       this.P.pitch = 0;
       this.P.onGround = true;
+      this.P.webBindT = 0;
+      this.endWebSwing();
       return true;
     }
 
@@ -6787,7 +6922,7 @@
       switch (msg.t) {
         case 'hello': {
           const name = (msg.n || '플레이어').toString().slice(0, 12);
-          const sk = msg.sk === 'santa' ? 'santa' : 'default';
+          const sk = this.charSkinCode(msg.sk);
           /* ⚔️ 팀전이면 새로 온 사람은 인원이 적은 팀으로 */
           const tm = this.dmTeamMode ? this.pickOpenTeam() : null;
           this.players.set(from, { name, hp: MAXHP, kills: 0, deaths: 0, dead: false, sk, tm });
@@ -6815,7 +6950,7 @@
           const p = this.players.get(from);
           if (!p) return;
           this.remoteState[from] = msg;
-          const sk = msg.sk === 'santa' ? 'santa' : 'default';
+          const sk = this.charSkinCode(msg.sk);
           if (p.sk !== sk) p.sk = sk;
           if (this.state === 'playing') {
             if (this.mode === 'coop' && msg.dd && !p.dead) {
@@ -6832,6 +6967,7 @@
           if (msg.a && msg.b) {
             const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
             if (msg.k === 1) { this.spawnSnowballShot(a, b); this.audio.enemySnowShot(); }
+            else if (msg.k === 3) { this.spawnWebStrand(a, b, { life: 0.4, stick: true }); this.audio.webSwing(); }
             else if (msg.k === 2) {
               /* 🎯 저격총 — 굵고 밝은 궤적 */
               this.spawnTracer(a, b, 0xfff2cc);
@@ -6853,9 +6989,11 @@
           if (this.mode === 'dm' || !this.isAuthority) break;
           const e = this.enemies.get(msg.i);
           if (!e || !e.alive) break;
-          const wd = msg.w === 'snowball' ? WEAPONS.snowball : WEAPONS.m4a1;
+          const wd = (msg.w && WEAPONS[msg.w]) ? WEAPONS[msg.w] : WEAPONS.m4a1;
           const part = msg.part === 'head' ? 'head' : (msg.part === 'limb' ? 'limb' : 'body');
           this.damageEnemy(e, part, from, wd[part], msg.w === 'snowball');
+          /* 🕷️ 웹 슈터로 맞히면 방장도 거미줄 속박을 걸고 모두에게 알린다 */
+          if (msg.w === 'webshooter') this.bindEnemy(e, (wd.bind || 2.6));
           break;
         }
         case 'dmg': {
@@ -6891,10 +7029,32 @@
           this.damageBarrel(b, clamp(Math.round(Number(msg.d) || 1), 1, 3), from);
           break;
         }
+        case 'web': {
+          /* 🕷️ 손님이 쏜 거미줄 — 방장이 피해·속박을 판정하고 모두에게 알린다 */
+          if (this.mode !== 'dm' && this.mode !== 'sb') break;
+          if (!msg.i || msg.i === from) break;
+          if (this.mode === 'dm' && this.dmTeamMode) {
+            const a = this.teamOf(from), b = this.teamOf(msg.i);
+            if (a && b && a === b) break;      /* 팀전 아군 오사 방지 */
+          }
+          const tgt = this.players.get(msg.i);
+          if (!tgt || tgt.dead) break;
+          const sec = Math.max(0.4, Math.min(5, Number(msg.dur) || 2.6));
+          if (msg.d) this.damagePlayer(msg.i, clamp(Number(msg.d) || 0, 0, 100), from);
+          this.applyWebBind(msg.i, sec);
+          this.net.broadcast({ t: 'web', i: msg.i, dur: sec });
+          break;
+        }
+        case 'swing': {
+          /* 🕸️ 손님이 거미줄로 날아간다 — 줄기만 보여 준다 */
+          if (msg.a && msg.b) this.spawnWebStrand(V3(msg.a[0], msg.a[1] + 1.5, msg.a[2]), V3(msg.b[0], msg.b[1], msg.b[2]), { life: 0.7, stick: true });
+          this.net.broadcast(msg);
+          break;
+        }
         case 'skin': {
           /* 친구가 산타 복장으로 갈아입었다 — 로비 캐릭터도 같이 바꾼다 */
           const p = this.players.get(from);
-          if (p) p.sk = msg.sk === 'santa' ? 'santa' : 'default';
+          if (p) p.sk = this.charSkinCode(msg.sk);
           this.broadcastLobby();
           this.syncLobbyPlayers();
           break;
@@ -7082,12 +7242,15 @@
           const r = this.remotes.get(msg.i);
           if (msg.k === 1) {
             if (r && !r.dead) this.audio.enemySnowShot();
+          } else if (msg.k === 3) {
+            if (r && !r.dead) this.audio.webShot();
           } else if (msg.k === 2) {
             if (r && !r.dead) { r.s.muzzle(); this.audio.awpShot(); }
           } else if (r && !r.dead) { r.s.muzzle(); this.audio.enemyShot(); }
           if (msg.a && msg.b) {
             const a = V3(msg.a[0], msg.a[1], msg.a[2]), b = V3(msg.b[0], msg.b[1], msg.b[2]);
             if (msg.k === 1) this.spawnSnowballShot(a, b);
+            else if (msg.k === 3) this.spawnWebStrand(a, b, { life: 0.4, stick: true });
             else if (msg.k === 2) {
               this.spawnTracer(a, b, 0xfff2cc);
               this.spawnBulletStreak(a, b, 0xffe6a8, { trail: 2.6, speed: 150, width: 1.9 });
@@ -7096,6 +7259,18 @@
               this.spawnBulletStreak(a, b, 0xffb060, { trail: 1.5, speed: 90 });
             }
           }
+          break;
+        }
+        case 'web': {
+          /* 🕷️ 거미줄 — 맞은 사람은 잠깐 묶이고, 모두의 화면에 흰 거미줄이 감긴다 */
+          if (msg.e !== undefined) { if (this.enemies.has(msg.e)) this.bindEnemy(this.enemies.get(msg.e), msg.dur); break; }
+          if (!msg.i) break;
+          const sec = Math.max(0.4, Math.min(5, Number(msg.dur) || 2.6));
+          this.applyWebBind(msg.i, sec);
+          break;
+        }
+        case 'swing': {
+          if (msg.a && msg.b) this.spawnWebStrand(V3(msg.a[0], msg.a[1] + 1.5, msg.a[2]), V3(msg.b[0], msg.b[1], msg.b[2]), { life: 0.7, stick: true });
           break;
         }
         case 'bhp': {
@@ -7128,7 +7303,7 @@
       let r = this.remotes.get(id);
       if (r) return r;
       const p = this.players.get(id);
-      const want = sk === 'santa' ? 'santa' : ((p && p.sk) === 'santa' ? 'santa' : 'default');
+      const want = this.charSkinCode(sk || (p && p.sk));
       const sol = new LSF.Soldier('blue', want);
       /* ⚔️ 팀전 — 이름표를 팀 색(레드/블루)으로 */
       const tm = (this.mode === 'dm' && this.dmTeamMode) ? this.teamOf(id) : null;
@@ -7149,7 +7324,7 @@
       if (gun && r.s.setGun && r.s.gunKind !== gun) r.s.setGun(gun);
       /* 🎅 상대 캐릭터 스킨도 함께 맞춘다 */
       if (sk && r.s.setSkin) {
-        const want = sk === 'santa' ? 'santa' : 'default';
+        const want = this.charSkinCode(sk);
         if (r.s.skin !== want) r.s.setSkin(want);
       }
       r.target.set(x, y, z);
@@ -7226,7 +7401,7 @@
         rec.deaths = p.d ?? rec.deaths;
         rec.hp = p.h ?? rec.hp;
         rec.dead = !!p.dd;
-        if (p.sk) rec.sk = p.sk === 'santa' ? 'santa' : 'default';
+        if (p.sk) rec.sk = this.charSkinCode(p.sk);
         if (p.i === this.myId) {
           this.P.kills = rec.kills; this.P.deaths = rec.deaths;
           return;
@@ -7808,6 +7983,12 @@
         P.sprint = false; P.crouch = false; P.prone = false; P.slide.t = 0;
         this.stick.active = false;
       }
+      /* 🕷️ 거미줄 속박 — 잠깐 몸이 묶여 움직이지 못한다 (시점은 돌릴 수 있다) */
+      if (P.webBindT > 0) {
+        ix = 0; iz = 0;
+        P.sprint = false; P.slide.t = 0;
+        this.stick.active = false;
+      }
       const mag = Math.hypot(ix, iz);
       if (mag > 1) { ix /= mag; iz /= mag; }
 
@@ -7895,6 +8076,21 @@
 
       P.vel.x = damp(P.vel.x, tx, accel, dt);
       P.vel.z = damp(P.vel.z, tz, accel, dt);
+
+      /* 🕸️ 웹 스윙 — 걸린 지점 쪽으로 빠르게 당겨지며 날아간다 (중력·충돌은 그대로) */
+      if (this.webSwing) {
+        const S = this.webSwing;
+        const dx = S.to.x - P.pos.x, dz = S.to.z - P.pos.z;
+        const dh = Math.hypot(dx, dz) || 0.001;
+        const pull = 17;
+        P.vel.x = damp(P.vel.x, (dx / dh) * pull, 9, dt);
+        P.vel.z = damp(P.vel.z, (dz / dh) * pull, 9, dt);
+        const dy = (S.to.y + 0.6) - (P.pos.y + 1.1);
+        P.vel.y = Math.max(P.vel.y, U.clamp(2.6 + dy * 1.15, -3.0, 9.0));
+        P.onGround = false;
+        P.slide.t = 0;
+        if (dh < 1.6) this.endWebSwing();
+      }
 
       if (this.input.jump || keys['Space']) { if (!this.dmPrepBlocking()) this.tryJump(); this.input.jump = false; }
       if (keys['ControlLeft'] || keys['KeyC']) { if (!this._crouchHeld) { this.crouchTap(); this._crouchHeld = true; } }
@@ -8206,6 +8402,8 @@
       if (this.gunCool > 0) return;
       /* 🔪 근접 무기 — 탄약을 쓰지 않는다 */
       if (W.melee) { this.meleeAttack(W); return; }
+      /* 🕷️ 웹 슈터 — 탄약 무한 · 재장전 없음 (거미줄 발사 전용) */
+      if (W.web) { this.webShot(W); return; }
       if (P.ammo <= 0) {
         this.audio.empty();
         this.gunCool = 0.25;
@@ -8377,7 +8575,131 @@
     }
 
     /* ============================================================
-       🔪 카람빗 근접 공격 — 뒤에서 찌르면 백스탭 즉사, 앞·옆은 20
+       🕷️ 웹 슈터 — 흰 거미줄을 쏜다
+       · 적/상대 명중 → 데미지 + 거미줄 속박(이동·사격 정지) + 흰 거미줄 감김
+       · 벽·건물·지형 명중 → 거미줄이 그 지점에 걸려 플레이어가 그쪽으로 당겨져 날아간다(웹 스윙)
+       · 아무것도 없는 허공 → 거미줄만 뻗었다 사라진다
+       · 탄약 무한(∞) · 재장전 없음
+       ============================================================ */
+    webShot(W) {
+      const P = this.P;
+      this.gunCool = W.rate;
+      if (P.sprint) {
+        P.sprint = false;
+        if ($('btnSprint')) $('btnSprint').classList.remove('on');
+      }
+      this.audio.webShot();
+      if (this.vm && this.vm.shoot) this.vm.shoot(0.9);
+      this.recP += 0.006;
+      this.recY += (Math.random() - 0.5) * 0.004;
+
+      const yaw = this.camera.rotation.y;
+      const pitch = clamp(this.camera.rotation.x, -1.55, 1.55);
+      const dir = V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).normalize();
+      const origin = this.camera.position.clone();
+      const range = W.range || 34;
+
+      /* 벽·건물·지형 */
+      this.ray.set(origin, dir);
+      const wHits = this.ray.intersectObjects(this.world.rayMeshes, false);
+      let wDist = range, wPoint = null, wNormal = null;
+      if (wHits.length && wHits[0].distance <= range) {
+        wDist = wHits[0].distance;
+        wPoint = wHits[0].point.clone();
+        if (wHits[0].face) {
+          wNormal = wHits[0].face.normal.clone();
+          if (wHits[0].object && wHits[0].object.matrixWorld) wNormal.transformDirection(wHits[0].object.matrixWorld);
+          if (wNormal.lengthSq() < 0.0001) wNormal.set(0, 1, 0);
+          wNormal.normalize();
+        }
+      }
+
+      /* 적·상대 플레이어 */
+      let best = null, bestD = wDist, bestPart = null;
+      for (const e of this.enemies.values()) {
+        if (!e.alive) continue;
+        const hits = this.ray.intersectObjects(e.s.hitMeshes, false);
+        if (hits.length && hits[0].distance < bestD) {
+          bestD = hits[0].distance; best = e; bestPart = hits[0].object.userData.part || 'body';
+        }
+      }
+      const canHurtPlayers = (this.mode === 'dm' || this.mode === 'sb');
+      if (canHurtPlayers) {
+        const myT = (this.mode === 'dm' && this.dmTeamMode) ? this.myTeamId() : null;
+        for (const [id, r] of this.remotes) {
+          if (r.dead) continue;
+          if (myT && this.teamOf(id) === myT) continue;      /* 팀전 아군은 거미줄이 그대로 지나간다 */
+          const hits = this.ray.intersectObjects(r.s.hitMeshes, false);
+          if (hits.length && hits[0].distance < bestD) {
+            bestD = hits[0].distance; best = id; bestPart = hits[0].object.userData.part || 'body';
+          }
+        }
+      }
+
+      const endPoint = best ? origin.clone().addScaledVector(dir, bestD)
+        : (wPoint || origin.clone().addScaledVector(dir, range));
+
+      /* 손목 장치 위치 (1인칭 뷰모델 노즐) */
+      this.camera.updateMatrixWorld(true);
+      const mndc = this.vm.muzzleNDC();
+      const mdir = new THREE.Vector3(mndc.x, mndc.y, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
+      const wrist = origin.clone().addScaledVector(mdir, Math.min(0.9, Math.max(0.25, bestD * 0.5)));
+
+      const dmgOf = (part) => (part === 'head' ? W.head : part === 'limb' ? W.limb : W.body);
+      const bindSec = W.bind || 2.6;
+
+      if (best) {
+        /* ---- 적/상대 명중 — 거미줄이 감기고 속박 ---- */
+        this.spawnWebStrand(wrist, endPoint, { life: 0.55, stick: true });
+        if (typeof best === 'string') {
+          const dmg = dmgOf(bestPart);
+          this.hitFeedback(bestPart === 'head');
+          this.applyWebBind(best, bindSec);
+          if (this.netRole === 'host') {
+            this.damagePlayer(best, dmg, this.myId);
+            this.net.broadcast({ t: 'web', i: best, dur: bindSec });
+          } else if (this.netRole === 'client') {
+            this.net.send({ t: 'web', i: best, d: dmg });
+          }
+          this.addEffect(this.bloodBurst(endPoint, 5));
+        } else {
+          this.hitFeedback(bestPart === 'head');
+          this.bindEnemy(best, bindSec);
+          if (this.isAuthority) this.damageEnemy(best, bestPart, this.myId, dmgOf(bestPart), false);
+          else this.net.send({ t: 'ehit', i: best.id, part: bestPart, w: 'webshooter' });
+          this.addEffect(this.bloodBurst(endPoint, 4));
+        }
+        this.audio.webHit();
+        this.pushFeed('🕷️ 거미줄 명중 · 상대 속박!', 'wave');
+      } else if (wPoint) {
+        /* ---- 벽·건물·지형 명중 — 웹 스윙 ---- */
+        this.spawnWebStrand(wrist, endPoint, { life: 0.9, stick: true });
+        this.addEffect(this.sparkBurst(wPoint, wNormal || V3(0, 1, 0), 5));
+        this.startWebSwing(wPoint, wrist);
+        this.audio.webSwing();
+      } else {
+        /* ---- 허공 — 거미줄만 뻗었다 사라진다 ---- */
+        this.spawnWebStrand(wrist, endPoint, { life: 0.26, stick: false });
+      }
+
+      /* 다른 플레이어 화면에도 내 거미줄이 보이게 */
+      if (this.netRole === 'host' || this.netRole === 'client') {
+        const fm = {
+          t: 'fire', i: this.myId, k: 3,
+          a: [r2(wrist.x), r2(wrist.y), r2(wrist.z)],
+          b: [r2(endPoint.x), r2(endPoint.y), r2(endPoint.z)]
+        };
+        if (this.netRole === 'host') this.net.broadcast(fm);
+        else this.net.send(fm);
+      }
+
+      this.updateAmmo();
+      this.lastShot = best
+        ? { hit: typeof best === 'string' ? 'player' : 'enemy', dist: r2(bestD), part: bestPart, web: true, bind: bindSec }
+        : (wPoint ? { hit: 'world', dist: r2(wDist), web: true, swing: true } : { hit: 'none', web: true });
+    }
+
+    /* 🔪 카람빗 근접 공격 — 뒤에서 찌르면 백스탭 즉사, 앞·옆은 20
        · 사거리 2.6m · 좌우 약 70° 콘 안에서 가장 가까운 적/상대
        · 대상의 몸이 보는 방향과 내가 보는 방향의 내적(dot)으로 뒤를 판정
        ============================================================ */
@@ -8447,10 +8769,144 @@
       }
     }
 
+    /* ============================================================
+       🕷️ 거미줄 속박 · 웹 스윙 도우미
+       ============================================================ */
+    /* 몸을 감는 하얀 거미줄 덩어리 (적·상대 3D 모델에 붙는다) */
+    attachWebWrap(soldier) {
+      if (!soldier || !soldier.group) return null;
+      const g = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, depthWrite: false });
+      const ringGeo = new THREE.TorusGeometry(0.34, 0.022, 5, 18);
+      for (let i = 0; i < 4; i++) {
+        const r = new THREE.Mesh(ringGeo, mat);
+        r.position.y = 0.72 + i * 0.30;
+        r.rotation.x = Math.PI / 2 + (i % 2 ? 0.24 : -0.24);
+        r.rotation.z = i * 0.7;
+        g.add(r);
+      }
+      for (let i = 0; i < 3; i++) {
+        const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.42, 5), mat);
+        const ang = (i / 3) * Math.PI * 2;
+        s2.position.set(Math.cos(ang) * 0.26, 1.18, Math.sin(ang) * 0.26);
+        s2.rotation.z = 0.34 * (i === 1 ? -1 : 1);
+        s2.rotation.x = 0.28 * (i === 2 ? 1 : -1);
+        g.add(s2);
+      }
+      g.visible = false;
+      soldier.group.add(g);
+      return g;
+    }
+    /* 적을 거미줄로 묶는다 — 이동·사격 정지 + 흰 거미줄 감김 */
+    bindEnemy(e, sec) {
+      if (!e) return;
+      e.webT = Math.max(e.webT || 0, sec);
+      if (!e.webWrap) e.webWrap = this.attachWebWrap(e.s);
+      if (e.webWrap) e.webWrap.visible = true;
+      if (this.netRole === 'host' && this.net && this.net.ready) {
+        try { this.net.broadcast({ t: 'web', e: e.id, dur: sec }); } catch (err) {}
+      }
+    }
+    /* 상대 플레이어를 거미줄로 묶는다 (내 화면의 3D 모델 + 그 사람 화면의 이동 정지) */
+    applyWebBind(id, sec) {
+      sec = Math.max(0.4, Number(sec) || 2.6);
+      if (id === this.myId) {
+        this.P.webBindT = Math.max(this.P.webBindT || 0, sec);
+        return;
+      }
+      const r = this.remotes.get(id);
+      if (!r) return;
+      r.webT = Math.max(r.webT || 0, sec);
+      if (!r.webWrap) r.webWrap = this.attachWebWrap(r.s);
+      if (r.webWrap) r.webWrap.visible = true;
+    }
+    /* 내 손목(1인칭) 위치 — 거미줄 줄기의 시작점 */
+    webWristWorld() {
+      const cam = this.camera;
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+      return cam.position.clone().addScaledVector(fwd, 0.55).addScaledVector(right, 0.13).addScaledVector(up, -0.13);
+    }
+    /* 🕸️ 웹 스윙 시작 — 걸린 지점으로 당겨져 날아간다 */
+    startWebSwing(point, wrist) {
+      const P = this.P;
+      const dx = point.x - P.pos.x, dz = point.z - P.pos.z;
+      const dh = Math.hypot(dx, dz) || 0.001;
+      /* 벽에 너무 붙어 있으면 당길 거리가 없으니 살짝만 띄운다 */
+      this.webSwing = { to: point.clone(), from: P.pos.clone(), t: 0.95, dh0: dh };
+      P.onGround = false;
+      if (dh > 1.0) {
+        P.vel.x += (dx / dh) * 3.2;
+        P.vel.z += (dz / dh) * 3.2;
+        P.vel.y = Math.max(P.vel.y, 5.0);
+      }
+      if (this.webRope) this.webRope.visible = true;
+      if (this.netRole === 'host' || this.netRole === 'client') {
+        try {
+          const m = { t: 'swing', a: [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z)], b: [r2(point.x), r2(point.y), r2(point.z)] };
+          if (this.netRole === 'host') this.net.broadcast(m); else this.net.send(m);
+        } catch (err) {}
+      }
+    }
+    endWebSwing() {
+      this.webSwing = null;
+      if (this.webRope) this.webRope.visible = false;
+    }
+    ensureWebRope() {
+      if (this.webRope) return this.webRope;
+      const geo = new THREE.CylinderGeometry(0.020, 0.013, 1, 6, 1, true);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false });
+      const m = new THREE.Mesh(geo, mat);
+      m.visible = false;
+      this.scene.add(m);
+      this.webRope = m;
+      return m;
+    }
+    /* 매 프레임 — 거미줄 속박 타이머 · 감김 회전 · 스윙 줄기 */
+    updateWebStates(dt) {
+      const P = this.P;
+      if (P.webBindT > 0) {
+        P.webBindT = Math.max(0, P.webBindT - dt);
+      }
+      for (const e of this.enemies.values()) {
+        if (e.webT > 0) {
+          e.webT = Math.max(0, e.webT - dt);
+          if (e.webWrap) {
+            e.webWrap.visible = e.webT > 0;
+            e.webWrap.rotation.y += dt * 1.1;
+          }
+        }
+      }
+      for (const r of this.remotes.values()) {
+        if (r.webT > 0) {
+          r.webT = Math.max(0, r.webT - dt);
+          if (r.webWrap) {
+            r.webWrap.visible = r.webT > 0;
+            r.webWrap.rotation.y += dt * 1.1;
+          }
+        }
+      }
+      if (this.webSwing) {
+        const rope = this.ensureWebRope();
+        const a = this.webWristWorld();
+        const b = this.webSwing.to;
+        const dir = b.clone().sub(a);
+        const len = dir.length() || 0.001;
+        rope.position.copy(a).addScaledVector(dir, 0.5);
+        rope.quaternion.setFromUnitVectors(V3(0, 1, 0), dir.clone().normalize());
+        rope.scale.set(1, len, 1);
+        rope.visible = true;
+      } else if (this.webRope && this.webRope.visible) {
+        this.webRope.visible = false;
+      }
+    }
+
     reload(delay) {
       const P = this.P;
       const W = this.wpn();
       if (W.melee) return;                                    /* 🔪 근접 무기는 장전이 없다 */
+      if (W.web) return;                                      /* 🕷️ 웹 슈터는 장전이 없다 (∞) */
       if (P.reloading || P.dead || this.state !== 'playing') return;
       if (!this.unlimitedReserve() && P.ammo >= W.mag) return;
       if (!this.unlimitedReserve() && P.reserve <= 0) return;
@@ -8483,6 +8939,15 @@
       /* 뷰모델도 탄 수를 안다 — 0 발이면 총구 눈덩이를 감춘다 */
       if (this.vm && this.vm.setAmmo) this.vm.setAmmo(this.devOn('infAmmo') ? 99 : this.P.ammo);
       const WM = this.wpn();
+      /* 🕷️ 웹 슈터 — 거미줄 무한, 장전 없음 */
+      if (WM.web) {
+        $('ammoNum').textContent = '∞';
+        $('ammoRes').textContent = '';
+        $('ammoBox').classList.remove('low');
+        $('ammoBox').classList.remove('empty');
+        $('ammoBox').classList.remove('reloading');
+        return;
+      }
       /* 🔪 근접 무기 — 탄약 칸은 비우고 '∞' 만 남긴다 (장전 없음) */
       if (WM.melee) {
         $('ammoNum').textContent = '∞';
@@ -8620,6 +9085,11 @@
           continue;
         }
         if (e.slowT > 0) e.slowT = Math.max(0, e.slowT - dt);
+        /* 🕷️ 거미줄에 묶인 동안 — 제자리에 묶인 채 움직이지도 쏘지도 못한다 */
+        if (e.webT > 0) {
+          e.s.animate(dt, 0, false);
+          continue;
+        }
         /* ❄️ 눈덩이에 맞은 직후에는 이동 속도가 절반 */
         const baseSpeed = e.speed;
         if (e.slowT > 0) e.speed = baseSpeed * 0.5;
@@ -9396,6 +9866,47 @@
       this.effects.push({ obj: line, life: 0.07, max: 0.07, kind: 'tracer' });
     }
 
+    /* ============================================================
+       🕷️ 흰 거미줄 줄기 — 손목 장치에서 목표 지점까지 뻗는 흰 줄
+       (life 동안 보이고, stick 이면 맞은 자리에 하얀 거미줄 뭉치가 붙는다)
+       ============================================================ */
+    spawnWebStrand(a, b, opts) {
+      const dir = b.clone().sub(a);
+      const len = dir.length();
+      if (len < 0.05) return null;
+      dir.normalize();
+      if (!this._webGeo) this._webGeo = new THREE.CylinderGeometry(0.016, 0.010, 1, 6, 1, true);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, depthWrite: false });
+      const m = new THREE.Mesh(this._webGeo, mat);
+      m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir);
+      m.position.copy(a).addScaledVector(dir, len * 0.5);
+      m.scale.set(1, len, 1);
+      this.scene.add(m);
+      const g = new THREE.Group();
+      g.add(m);
+      if (opts && opts.stick) {
+        /* 맞은 자리에 붙는 하얀 거미줄 뭉치 */
+        const splat = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
+        splat.position.copy(b);
+        splat.scale.set(1, 0.55, 1);
+        g.add(splat);
+        for (let i = 0; i < 4; i++) {
+          const s = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.004, 0.26, 4),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }));
+          const ang = (i / 4) * Math.PI * 2 + 0.4;
+          const d = V3(Math.cos(ang), Math.sin(ang) * 0.6, Math.sin(ang)).normalize();
+          s.position.copy(b).addScaledVector(d, 0.12);
+          s.quaternion.setFromUnitVectors(V3(0, 1, 0), d);
+          g.add(s);
+        }
+      }
+      this.scene.add(g);
+      const life = (opts && opts.life) || 0.35;
+      this.effects.push({ obj: g, kind: 'web', life: life, max: life, from: a.clone(), to: b.clone(), grow: 0 });
+      return g;
+    }
+
     /* 적·상대 플레이어가 쏜 총알이 날아오는 게 보이도록
        굵은 예광탄 조각이 총구에서 목표까지 빠르게 미끄러진다 */
     spawnBulletStreak(a, b, color, opts) {
@@ -9885,6 +10396,15 @@
             sp.userData.v.y -= 2.4 * dt;
             sp.material.opacity = k * 0.95;
           });
+        } else if (e.kind === 'web') {
+          /* 거미줄이 손목에서 목표로 빠르게 뻗고, 끝에서 사라진다 */
+          e.grow = Math.min(1, e.grow + dt * 9);
+          const grow = e.grow;
+          const p = (e.obj.children[0]);
+          if (p && p.material) p.material.opacity = Math.min(0.96, k * 3) * (grow > 0.02 ? 1 : 0);
+          e.obj.children.forEach((c, i) => {
+            if (i > 0 && c.material) c.material.opacity = Math.min(0.95, k * 3.2) * grow;
+          });
         } else if (e.kind === 'tracer') {
           e.obj.material.opacity = k * 0.85;
         } else if (e.kind === 'streak') {
@@ -10161,6 +10681,7 @@
       /* playing */
       this.syncChatVisible();
       this.updatePlayer(dt);
+      this.updateWebStates(dt);
       this.updateEnemies(dt);
       this.updateRemotes(dt);
       this.updateWaves(dt);
@@ -10187,6 +10708,8 @@
         const WH = this.wpn();
         if (WH.melee) {
           $('ammoLab').textContent = '근접 무기 · 뒤에서 찌르면 즉사';
+        } else if (WH.web) {
+          $('ammoLab').textContent = '거미줄 · 무한 (재장전 없음)';
         } else if (this.P.reloading) {
           $('ammoLab').textContent = (WH.snow ? '눈덩이 뭉치는 중… ' : '장전 중… ') + Math.max(0, this.P.reloadT).toFixed(1) + 's';
         } else if (this.P.reserve <= 0 && !this.unlimitedReserve() && this.P.ammo <= (WH.snow ? 2 : (WH.sniper ? 1 : 6))) {
@@ -10602,7 +11125,7 @@
       invuln: (on) => { game.P.hp = MAXHP; },
       /* ❄️ 무기·눈싸움 확인용 */
       setWeapon: (k) => {
-        const id = (k === 'snowball' || k === 'awp' || k === 'ak47' || k === 'karambit' || k === 'deagle') ? k : 'm4a1';
+        const id = (k === 'snowball' || k === 'awp' || k === 'ak47' || k === 'karambit' || k === 'deagle' || k === 'webshooter') ? k : 'm4a1';
         game.settings.weapon = id;
         game.applyWeapon();
         return game.weapon;
@@ -10613,6 +11136,7 @@
         else if (id === 'ak47') game.profile.ak47Unlocked = true;
         else if (id === 'karambit') game.profile.karambitUnlocked = true;
         else if (id === 'awp') game.profile.awpUnlocked = true;
+        else if (id === 'webshooter') game.profile.webshooterUnlocked = true;
         else return false;
         game.settings.weapon = id;
         game.applyWeapon();
@@ -10640,6 +11164,22 @@
         pos: game.vm.ak ? game.vm.ak.position.toArray().map(v => +v.toFixed(3)) : null,
         dot: (() => { const d = game.vm.dotScreen(window.innerWidth, window.innerHeight); return [Math.round(d.x), Math.round(d.y)]; })()
       }),
+      /* 🛒 검증용 — 상점 구매(실제 구매 경로 그대로) */
+      buyWebSuit: () => game.buyWebSuit(),
+      buyGoldWeapon: (id) => game.buyGoldWeapon(id),
+      shopCards: () => {
+        const body = $('goldShopBody');
+        if (!body) return null;
+        return [...body.querySelectorAll('.shop-card')].map(c => ({
+          name: (c.querySelector('.shop-name') || {}).textContent || '',
+          price: (c.querySelector('.go.buy') || {}).textContent || '',
+          on: c.classList.contains('on'),
+          img: (c.querySelector('img') || {}).getAttribute ? c.querySelector('img').getAttribute('src') : null,
+          imgOk: !!(c.querySelector('img') && c.querySelector('img').naturalWidth > 0)
+        }));
+      },
+      openGoldShop: (tab) => { game._goldShopTab = tab === 'skin' ? 'skin' : 'weapon'; game.openGoldShop(); return game.goldShopTab(); },
+      closeGoldShop: () => { game.showScreen('lobbyScreen'); return true; },
       /* 🪙 검증용 — 골드 코인 채우기 */
       goldAdd: (n) => { game.addGold(n, true); game.saveSettings(true); return game.goldCoins(); },
       /* 🎁 출석 검증용 */
@@ -10656,12 +11196,78 @@
       equipCharSkin: (id) => { game.equipCharSkin(id); return window.__lsf.charSkinInfo(); },
       charSkinInfo: () => {
         const L = game.lobby;
+        const webOf = (soldier) => {
+          const w = soldier && soldier._web;
+          if (!w) return null;
+          return {
+            visible: !!(w.legsWrap && w.legsWrap.visible),
+            legs: w.legs ? w.legs.length : 0,
+            legMeshes: w.meshes ? w.meshes.length : 0,
+            eyes: 2, goldEmissive: !!(w.mats && w.mats.gold && w.mats.gold.emissive && w.mats.gold.emissive.getHex() !== 0),
+            eyeColor: w.mats ? '#' + w.mats.eye.color.getHexString() : null,
+            redMetal: !!(w.mats && w.mats.red && w.mats.red.shininess > 60)
+          };
+        };
         return {
           charSkin: game.charSkinId(), setting: game.settings.charSkin,
           lobbySelf: L && L.self ? L.self.skin : null,
           lobbySelfMeshes: L && L.self && L.self.group ? L.self.group.children.length : null,
+          websuit: webOf(L && L.self),
+          lobbyWebLegs: L && L.self && L.self._web && L.self._web.legs ? L.self._web.legs.length : 0,
           mates: L ? [...L.mates.values()].map((m) => ({ id: m.id, name: m.name, skin: m.s.skin })) : [],
           remotes: [...game.remotes.values()].map((r) => r.s.skin)
+        };
+      },
+      /* 벽 찾기 — 웹 스윙 검증용 (현재 위치에서 벽이 있는 방향) */
+      findWall: () => {
+        if (!game.world) return null;
+        const o = game.camera.position.clone();
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const d = V3(-Math.sin(a), 0, -Math.cos(a));
+          game.ray.set(o, d);
+          const h = game.ray.intersectObjects(game.world.rayMeshes, false);
+          if (h.length && h[0].distance > 4 && h[0].distance < 22) {
+            return { yaw: a, dist: +h[0].distance.toFixed(2),
+              point: [r2(h[0].point.x), r2(h[0].point.y), r2(h[0].point.z)] };
+          }
+        }
+        return null;
+      },
+      /* 🕷️ 웹 슈터 · WebSuit 검증용 */
+      web: () => ({
+        weapon: game.weapon, ammo: game.P.ammo, mag: game.wpn().mag,
+        infinite: !!game.wpn().web, bind: game.wpn().bind || null, range: game.wpn().range || null,
+        hud: { num: $('ammoNum') ? $('ammoNum').textContent : null, res: $('ammoRes') ? $('ammoRes').textContent : null, lab: $('ammoLab') ? $('ammoLab').textContent : null },
+        lastShot: game.lastShot,
+        bindT: +(game.P.webBindT || 0).toFixed(2),
+        swing: game.webSwing ? { t: +game.webSwing.t.toFixed(2), to: [r2(game.webSwing.to.x), r2(game.webSwing.to.y), r2(game.webSwing.to.z)] } : null,
+        rope: !!(game.webRope && game.webRope.visible),
+        strands: (game.effects || []).filter(e => e.kind === 'web').length,
+        enemiesBound: [...game.enemies.values()].filter(e => (e.webT || 0) > 0).map(e => ({ id: e.id, webT: +e.webT.toFixed(2), wrap: !!(e.webWrap && e.webWrap.visible) })),
+        remotesBound: [...game.remotes.values()].filter(r => (r.webT || 0) > 0).map(r => ({ webT: +r.webT.toFixed(2), wrap: !!(r.webWrap && r.webWrap.visible) })),
+        vmVisible: game.vm.webShooter ? game.vm.webShooter.visible : null,
+        vmParts: game.vm.webShooter ? (() => { let n = 0; game.vm.webShooter.traverse(o => { if (o.isMesh) n++; }); return n; })() : null,
+        gesture: { index: game.vm.webIndex ? +game.vm.webIndex.rotation.x.toFixed(2) : null,
+          pinky: game.vm.webPinky ? +game.vm.webPinky.rotation.x.toFixed(2) : null,
+          middleCurled: game.vm.webMiddle ? +game.vm.webMiddle.base.rotation.x.toFixed(2) : null,
+          ringCurled: game.vm.webRing ? +game.vm.webRing.base.rotation.x.toFixed(2) : null },
+        thwip: +(game.vm.webThwip || 0).toFixed(2),
+        device: !!game.vm.webDevice
+      }),
+      karambit: () => {
+        const v = game.vm;
+        let blade = null, mats = [];
+        if (v.karambit) v.karambit.traverse(o => {
+          if (o.isMesh) mats.push({ c: '#' + (o.material && o.material.color ? o.material.color.getHexString() : '?'), sh: o.material && o.material.shininess });
+        });
+        return {
+          weapon: game.weapon, visible: v.karambit ? v.karambit.visible : null,
+          gripMeshes: v.karGrip ? v.karGrip.children.length : 0,
+          ring: !!v.karambit && v.karambit.children.some(o => o.geometry && o.geometry.type === 'TorusGeometry'),
+          bladeDark: !!(v.karambit && v.karambit.children.some(o => o.isMesh && o.material && o.material.color && o.material.color.getHex() < 0x333333)),
+          silver: !!(v.karambit && v.karambit.children.some(o => o.isMesh && o.material && o.material.color && o.material.color.getHex() > 0xa0a0a0)),
+          palette: mats.slice(0, 8)
         };
       },
       skinInfo: () => {
@@ -10673,6 +11279,7 @@
           santaUnlocked: !!game.profile.santaUnlocked, awpUnlocked: !!game.profile.awpUnlocked,
           ak47Unlocked: !!game.profile.ak47Unlocked, karambitUnlocked: !!game.profile.karambitUnlocked,
           deagleUnlocked: !!game.profile.deagleUnlocked,
+          webshooterUnlocked: !!game.profile.webshooterUnlocked, websuitUnlocked: !!game.profile.websuitUnlocked,
           gold: game.goldCoins(), coins: game.coins(), charSkin: game.charSkinId(), invTab: game._invTab || 'gun',
           vmGun: game.vm.gun ? game.vm.gun.visible : null,
           vmSnow: game.vm.snowGun ? game.vm.snowGun.visible : null,

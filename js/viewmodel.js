@@ -120,6 +120,7 @@
       this.buildAk();
       this.buildKarambit();
       this.buildDeagle();
+      this.buildWebShooter();
       this.awpSkin = 'default';
       this.lean = 0;
       this.skin = 'default';
@@ -165,6 +166,10 @@
       this.deagleLocked = false;  // 마지막 탄 뒤 슬라이드가 걸려 있다
       this.deagleHammer = 1;      // 1 = 젖혀짐(격발 대기)
       this.deagleEmpty = false;   // 이번 장전이 빈 탄창 장전인가
+      /* 🕷️ 웹 슈터 — 손목 장치를 화면 오른쪽 아래에 내밀고 손가락으로 쏘는 자세 */
+      this.poseHipWeb = { x: 0.125, y: -0.155, z: -0.480, rx: 1.300, ry: -0.300, rz: -0.080 };
+      this.adsWeb = { x: 0.095, y: -0.135, z: -0.450, rx: 1.300, ry: -0.300 };
+      this.reloadDurWeb = 0;
       this.setWeapon('m4a1');
     }
 
@@ -1061,8 +1066,10 @@
     }
 
     /* ============================================================
-       🔪 카람빗 — 사진 그대로: 갈고리처럼 휘어진 은색 칼날 +
-       검은 전술 손잡이(손가락 홈) + 손잡이 끝 강철 손가락 고리
+       🔪 카람빗 — 무광 블랙 전술 카람빗 (Cold Steel 스타일)
+       · 안쪽으로 날카롭게 휘어진 발톱 모양의 무광 블랙 코팅 강철 칼날
+       · 검은 인체공학 곡선 그립 + 손가락 홈 3개 + 미끄럼 방지 패턴
+       · 엄지 램프 + 끝부분 원형 핑거 링
        ============================================================ */
     buildKarambit() {
       const g = new THREE.Group();
@@ -1070,51 +1077,87 @@
       this.karambit = g;
       this.scene.add(g);
 
-      const bladeMat = new THREE.MeshLambertMaterial({ color: 0xcfd8e0 });
-      const bladeDk = U.flat(0x8f9aa4);
-      const edgeMat = new THREE.MeshLambertMaterial({ color: 0xf4f8fb });
-      const handle = U.flat(0x24272b);      // 검은 전술 손잡이
-      const handleHi = U.flat(0x3b4147);    // 손잡이 능선
-      const ringMat = U.flat(0xbcc5cd);     // 손가락 고리 (강철)
+      /* ---- 무광 블랙 코팅 (은색 반사 없음) ---- */
+      const bladeMat = new THREE.MeshPhongMaterial({
+        color: 0x23272c, specular: 0x6b737b, shininess: 34, emissive: 0x07090c
+      });
+      const edgeMat = new THREE.MeshPhongMaterial({
+        color: 0x3b4249, specular: 0x59616a, shininess: 40
+      });
+      const handle = new THREE.MeshPhongMaterial({
+        color: 0x191c21, specular: 0x4c535a, shininess: 26
+      });
+      const handleHi = new THREE.MeshPhongMaterial({
+        color: 0x24292f, specular: 0x30363d, shininess: 26
+      });
+      const ringMat = new THREE.MeshPhongMaterial({
+        color: 0x1b1f24, specular: 0x2a3036, shininess: 20
+      });
       const palmMat = U.flat(0x1b1f24);
       const fingerMat = U.flat(0x2a2f36);
       const knuckleMat = U.flat(0x414750);
       const sleeve = U.flat(0x363a40);
 
-      /* ---- 손잡이 (검은 합성수지 · 손가락 홈 · 엄지 톱니) ---- */
-      g.add(mesh(new THREE.BoxGeometry(0.030, 0.126, 0.044), handle, 0, 0.004, 0.004));
-      for (const y of [-0.038, -0.010, 0.018]) {
-        g.add(mesh(new THREE.BoxGeometry(0.029, 0.011, 0.013), handleHi, 0, y, -0.017));
+      /* ---- 손잡이 — 살짝 휘어진 검은 그립 · 손가락 홈 3개 · 미끄럼 방지 요철 ---- */
+      const grip = new THREE.Group();
+      g.add(grip);
+      this.karGrip = grip;
+      const seg = (y, len, h, w) => mesh(new THREE.BoxGeometry(w, len, h), handle, 0, y, 0);
+      /* 몸체를 세 토막으로 살짝 꺾어 인체공학 곡선을 만든다 */
+      const b1 = seg(-0.046, 0.052, 0.042, 0.030); b1.rotation.x = -0.10; grip.add(b1);
+      const b2 = seg(-0.002, 0.048, 0.044, 0.031); grip.add(b2);
+      const b3 = seg(0.042, 0.048, 0.042, 0.029); b3.rotation.x = 0.12; grip.add(b3);
+      /* 손가락 홈 3개 — 앞면이 오목하게 들어간 자리 (어두운 홈 + 위아래 능선) */
+      for (const y of [-0.040, -0.004, 0.032]) {
+        grip.add(mesh(new THREE.BoxGeometry(0.0305, 0.020, 0.010), handle, 0, y, -0.0205));
+        grip.add(mesh(new THREE.BoxGeometry(0.029, 0.006, 0.014), handleHi, 0, y + 0.013, -0.019));
+        grip.add(mesh(new THREE.BoxGeometry(0.029, 0.006, 0.014), handleHi, 0, y - 0.013, -0.019));
       }
-      /* 손잡이 위 엄지 톱니 (사진의 톱니 능선) */
-      for (const y of [0.030, 0.046]) g.add(mesh(new THREE.BoxGeometry(0.029, 0.007, 0.010), handleHi, 0, y, 0.020));
-      /* 칼날 쪽 볼스터 (강철) */
-      g.add(mesh(new THREE.BoxGeometry(0.026, 0.026, 0.040), ringMat, 0, 0.070, -0.001));
-      /* 손잡이 끝 강철 판 + 손가락 고리 */
-      g.add(mesh(new THREE.BoxGeometry(0.024, 0.026, 0.032), ringMat, 0, -0.072, 0.002));
-      const ring = mesh(new THREE.TorusGeometry(0.0265, 0.0058, 8, 20), ringMat, 0, -0.104, 0.002);
+      /* 미끄럼 방지 패턴 (양면 다이아몬드 요철) */
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 7; i++) {
+          for (let j = 0; j < 2; j++) {
+            const d = mesh(new THREE.BoxGeometry(0.0022, 0.0075, 0.0075), handleHi, s * 0.0158, -0.050 + i * 0.0165, -0.008 + j * 0.014);
+            d.rotation.x = 0.78; grip.add(d);
+          }
+        }
+      }
+      /* 엄지 램프 — 칼날 쪽으로 올라가는 톱니 받침 */
+      const ramp = mesh(new THREE.BoxGeometry(0.026, 0.030, 0.030), handle, 0, 0.072, 0.006);
+      ramp.rotation.x = 0.55; grip.add(ramp);
+      for (let i = 0; i < 3; i++) {
+        const t = mesh(new THREE.BoxGeometry(0.025, 0.005, 0.006), handleHi, 0, 0.060 + i * 0.011, 0.019 - i * 0.006);
+        t.rotation.x = 0.55; grip.add(t);
+      }
+      /* 손잡이 끝 판 + 원형 핑거 링 (사진의 동그란 고리) */
+      grip.add(mesh(new THREE.BoxGeometry(0.026, 0.030, 0.036), ringMat, 0, -0.078, 0.002));
+      const ring = mesh(new THREE.TorusGeometry(0.0275, 0.0062, 10, 24), ringMat, 0, -0.112, 0.002);
       ring.rotation.y = Math.PI / 2; g.add(ring);
+      const ringHold = mesh(new THREE.BoxGeometry(0.008, 0.016, 0.014), handle, 0, -0.094, 0.002);
+      g.add(ringHold);
 
-      /* ---- 갈고리 칼날 — 하나로 이어진 가느다란 초승달 (사진 그대로) ----
-         손잡이 위에서 앞으로 솟았다가 끝이 아래로 휘어 내려오는 은색 곡선 */
+      /* ---- 발톱 칼날 — 안쪽으로 날카롭게 휘어 들어오는 무광 블랙 탤런 ---- */
       const bladeShape = new THREE.Shape();
       const OUT = [
-        [0.008, 0.058], [0.020, 0.088], [0.044, 0.106], [0.072, 0.110],   /* 칼등 (위로 솟는 곡선) */
-        [0.100, 0.098], [0.122, 0.074], [0.136, 0.042], [0.142, 0.008],   /* → 뾰족한 끝 */
-        [0.124, 0.032], [0.112, 0.062], [0.098, 0.084], [0.074, 0.093],   /* 날 (안쪽 곡선) */
-        [0.050, 0.087], [0.026, 0.074], [0.011, 0.054]
+        [0.008, 0.066], [0.042, 0.072], [0.078, 0.058], [0.110, 0.026],   /* 칼등 (앞으로 길게 흐르며 내려온다) */
+        [0.132, -0.014], [0.142, -0.056], [0.130, -0.086],               /* 발톱 끝 (안쪽으로 휜다) */
+        [0.120, -0.050], [0.108, -0.016], [0.088, 0.016],                 /* 날 (안쪽 곡선) */
+        [0.062, 0.040], [0.032, 0.050], [0.014, 0.042]
       ];
       bladeShape.moveTo(OUT[0][0], OUT[0][1]);
       for (let i = 1; i < OUT.length; i++) bladeShape.lineTo(OUT[i][0], OUT[i][1]);
       bladeShape.closePath();
       const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
-        depth: 0.0070, bevelEnabled: true, bevelThickness: 0.0011, bevelSize: 0.0011, bevelSegments: 1, curveSegments: 4
+        depth: 0.0074, bevelEnabled: true, bevelThickness: 0.0010, bevelSize: 0.0010, bevelSegments: 1, curveSegments: 6
       });
-      bladeGeo.translate(0, 0, -0.0035);
+      bladeGeo.translate(0, 0, -0.0037);
       const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
       bladeMesh.rotation.y = Math.PI / 2;          /* 단면의 x(앞) → 월드 -Z(총구 쪽) */
-      bladeMesh.position.set(0, 0.014, -0.004);
+      bladeMesh.position.set(0, 0.006, -0.004);
       g.add(bladeMesh);
+      /* 칼날 결 — 아주 얇은 강철 띠 하나로 날카로움이 읽히게 (블레이드 안쪽에 붙는다) */
+      const edge = mesh(new THREE.BoxGeometry(0.0014, 0.052, 0.0028), edgeMat, -0.0012, 0.028, -0.030);
+      edge.rotation.x = 0.62; g.add(edge);
 
       /* ---- 쥔 주먹 + 오른 팔 (역수 그립) ---- */
       const fist = new THREE.Group();
@@ -1316,6 +1359,209 @@
       this.snowPuffT = 0;
     }
 
+    /* ============================================================
+       🕷️ 웹 슈터 — 손목에 찬 실버·레드 메탈릭 웹 슈터 장치
+       + 사진의 거미줄 발사 손동작(엄지·검지·새끼손가락을 펴고 중지·약지는 접은 손)
+       · 탄약 무한(∞) · 재장전 없음 · 총열은 손목 장치의 노즐
+       ============================================================ */
+    buildWebShooter() {
+      const g = new THREE.Group();
+      g.visible = false;
+      this.webShooter = g;
+      this.scene.add(g);
+
+      /* ---- 재질 (실버·레드 메탈릭 · 무광 검정 밴드 · 골드 트림) ---- */
+      const silver = new THREE.MeshPhongMaterial({ color: 0xd2d8de, specular: 0xffffff, shininess: 150, emissive: 0x0b0d10 });
+      const silverHi = new THREE.MeshPhongMaterial({ color: 0xeef3f7, specular: 0xffffff, shininess: 170 });
+      const silverDk = new THREE.MeshPhongMaterial({ color: 0x98a1a9, specular: 0xdfe6eb, shininess: 100 });
+      const red = new THREE.MeshPhongMaterial({ color: 0xc81822, specular: 0xffc9cd, shininess: 95, emissive: 0x380307 });
+      const black = new THREE.MeshPhongMaterial({ color: 0x121519, specular: 0x2c3138, shininess: 34 });
+      const suit = new THREE.MeshPhongMaterial({ color: 0x23272d, specular: 0x3b424a, shininess: 40 });
+      const suitDk = new THREE.MeshPhongMaterial({ color: 0x1a1e23, specular: 0x2c3238, shininess: 32 });
+      const glove = new THREE.MeshPhongMaterial({ color: 0x1e2228, specular: 0x3a4149, shininess: 42 });
+      const gold = new THREE.MeshPhongMaterial({ color: 0xd8a72c, specular: 0xffe9a8, shininess: 130, emissive: 0x5a3f05 });
+      const webMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+      const add = (parent, geo, mat, x, y, z) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        parent.add(m);
+        return m;
+      };
+      /* 두 점을 잇는 원기둥 (팔·손가락 공용) */
+      const YV = new THREE.Vector3(0, 1, 0);
+      const seg = (parent, a, b, rA, rB, mat) => {
+        const A = new THREE.Vector3(a[0], a[1], a[2]), B = new THREE.Vector3(b[0], b[1], b[2]);
+        const dir = new THREE.Vector3().subVectors(B, A);
+        const len = dir.length() || 0.001;
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, len, 12), mat);
+        m.position.copy(A).addScaledVector(dir, 0.5);
+        m.quaternion.setFromUnitVectors(YV, dir.clone().normalize());
+        parent.add(m);
+        return m;
+      };
+
+      /* ============================================================
+         팔 — 손목(원점)에서 오른쪽 아래 화면 밖으로
+         ============================================================ */
+      const arm = new THREE.Group();
+      g.add(arm);
+      const sleeveA = seg(arm, [0.128, -0.132, 0.078], [0.006, 0.004, 0.020], 0.030, 0.026, suit);
+      tagArm(sleeveA, 'sleeve', suit);
+      /* 아래팔 위 빨간 장갑판 + 금장 띠 */
+      const fore = seg(arm, [0.070, -0.072, 0.046], [0.004, 0.002, 0.014], 0.027, 0.025, suitDk);
+      tagArm(fore, 'cuff', suitDk);
+      const cuffRing = add(arm, new THREE.CylinderGeometry(0.030, 0.032, 0.012, 16), gold, 0.006, 0.002, 0.020);
+      cuffRing.rotation.x = Math.PI / 2; cuffRing.rotation.z = 0.16;
+      tagArm(cuffRing, 'cuff', gold);
+
+      /* ============================================================
+         손 — 손바닥은 아래로, 손가락은 화면 앞(-Z)으로
+         ============================================================ */
+      const hand = new THREE.Group();
+      hand.position.set(0.004, -0.006, 0.004);
+      hand.rotation.x = -0.16;                 /* 손가락이 장치 위로 살짝 올라오게 */
+      g.add(hand);
+      this.webHand = hand;
+      /* 손바닥 */
+      const palm = add(hand, new THREE.SphereGeometry(0.5, 14, 10), glove, 0, -0.002, -0.046);
+      palm.scale.set(0.080, 0.030, 0.090);
+      palm.rotation.x = -0.04;
+      tagArm(palm, 'sleeve', glove);
+      /* 손등 가죽판 */
+      tagArm(add(hand, new THREE.BoxGeometry(0.070, 0.012, 0.070), suitDk, 0, 0.020, -0.046), 'sleeve', suitDk);
+      /* 손바닥 둥근 살 */
+      tagArm(add(hand, new THREE.SphereGeometry(0.030, 10, 8), glove, -0.026, -0.008, -0.020), 'sleeve', glove).scale.set(1, 0.75, 1);
+
+      /* ---- 검지 · 새끼손가락 : 곧게 펴서 거미줄을 쏘는 손동작 ---- */
+      const mkFinger = (x, y, z, r, lens, spread) => {
+        const fg = new THREE.Group();
+        fg.position.set(x, y, z);
+        fg.rotation.y = spread || 0;
+        hand.add(fg);
+        let cursor = [0, 0, 0];
+        const joints = [];
+        for (let i = 0; i < lens.length; i++) {
+          const len = lens[i];
+          const s = seg(fg, cursor, [0, 0, cursor[2] - len], r * (1 - i * 0.09), r * (1 - (i + 1) * 0.09), glove);
+          tagArm(s, 'sleeve', glove);
+          joints.push(s);
+          cursor = [0, 0, cursor[2] - len];
+          if (i < lens.length - 1) {
+            const kn = add(fg, new THREE.SphereGeometry(r * (1 - (i + 1) * 0.09) * 1.02, 8, 6), suitDk, 0, 0, cursor[2]);
+            kn.scale.set(1, 0.9, 1);
+            tagArm(kn, 'sleeve', suitDk);
+          }
+        }
+        fg.userData.cursor = cursor;
+        return fg;
+      };
+      /* 검지 (왼쪽 끝) — 길게 앞으로 */
+      this.webIndex = mkFinger(-0.033, 0.004, -0.088, 0.0108, [0.040, 0.032, 0.026], 0.05);
+      /* 새끼손가락 (오른쪽 끝) — 바깥으로 살짝 벌려 */
+      this.webPinky = mkFinger(0.032, 0.002, -0.084, 0.0092, [0.032, 0.026, 0.020], -0.20);
+      this.webPinky.position.x = 0.035;
+
+      /* ---- 중지 · 약지 : 손바닥 안으로 접는다 (마디 두 번 꺾임) ---- */
+      const mkCurled = (x, r, L1, L2, L3) => {
+        const base = new THREE.Group();
+        base.position.set(x, 0.000, -0.090);
+        base.rotation.x = -1.15;              /* 손바닥 쪽으로 내려간다 */
+        hand.add(base);
+        const p1 = add(base, new THREE.CylinderGeometry(r * 0.95, r, L1, 10), glove, 0, -L1 / 2, 0);
+        tagArm(p1, 'sleeve', glove);
+        const mid = new THREE.Group();
+        mid.position.set(0, -L1, 0);
+        mid.rotation.x = -1.55;               /* 두 번째 마디는 안쪽으로 더 접힌다 */
+        base.add(mid);
+        const p2 = add(mid, new THREE.CylinderGeometry(r * 0.85, r * 0.95, L2, 10), glove, 0, -L2 / 2, 0);
+        tagArm(p2, 'sleeve', glove);
+        const tip = new THREE.Group();
+        tip.position.set(0, -L2, 0);
+        tip.rotation.x = -1.15;
+        mid.add(tip);
+        const p3 = add(tip, new THREE.CylinderGeometry(r * 0.72, r * 0.85, L3, 10), suitDk, 0, -L3 / 2, 0);
+        tagArm(p3, 'sleeve', suitDk);
+        return { base, mid, tip };
+      };
+      this.webMiddle = mkCurled(-0.010, 0.0100, 0.038, 0.030, 0.021);
+      this.webRing = mkCurled(0.011, 0.0094, 0.036, 0.028, 0.020);
+
+      /* ---- 엄지 : 위쪽으로 펴 올린다 ---- */
+      const thumb = new THREE.Group();
+      thumb.position.set(-0.046, 0.004, -0.020);
+      thumb.rotation.set(-0.30, 0, 0.65);
+      hand.add(thumb);
+      add(thumb, new THREE.CylinderGeometry(0.0115, 0.0125, 0.042, 10), glove, 0, 0.021, 0);
+      tagArm(thumb.children[thumb.children.length - 1], 'sleeve', glove);
+      const th2 = add(thumb, new THREE.CylinderGeometry(0.0098, 0.0112, 0.036, 10), glove, 0, 0.058, 0); th2.rotation.z = 0.36;
+      tagArm(th2, 'sleeve', glove);
+      tagArm(add(thumb, new THREE.SphereGeometry(0.0112, 8, 6), suitDk, -0.006, 0.078, 0), 'sleeve', suitDk);
+
+      /* ============================================================
+         손목 장치 — 실버 몸체 + 레드 카트리지 2줄 + 검은 밴드 + 노즐
+         ============================================================ */
+      const dev = new THREE.Group();
+      dev.position.set(0, 0.010, 0.030);
+      dev.scale.setScalar(0.80);
+      g.add(dev);
+      this.webDevice = dev;
+      /* 검은 손목 밴드 (장치 아래로 감기는 가죽) */
+      const band = add(dev, new THREE.CylinderGeometry(0.050, 0.050, 0.070, 16), black, 0, -0.008, 0.004);
+      band.rotation.x = Math.PI / 2;
+      band.scale.set(1.0, 1, 0.92);
+      /* 실버 장치 몸체 — 손등 위 */
+      const body = add(dev, new THREE.BoxGeometry(0.080, 0.034, 0.132), silver, 0, 0.028, 0.002);
+      body.rotation.x = 0.04;
+      add(dev, new THREE.BoxGeometry(0.084, 0.010, 0.136), silverHi, 0, 0.046, 0.002).rotation.x = 0.04;
+      add(dev, new THREE.BoxGeometry(0.082, 0.012, 0.132), silverDk, 0, 0.012, 0.002).rotation.x = 0.04;
+      /* 레드 카트리지 두 줄 (사진의 빨간 약실 — 위쪽에 나란히) */
+      for (const s of [-1, 1]) {
+        const cart = add(dev, new THREE.CylinderGeometry(0.0105, 0.0105, 0.092, 12), red, s * 0.021, 0.049, -0.002);
+        cart.rotation.x = Math.PI / 2;
+        /* 약실 앞뒤 캡 */
+        add(dev, new THREE.CylinderGeometry(0.0125, 0.0125, 0.010, 12), silverDk, s * 0.021, 0.049, -0.048).rotation.x = Math.PI / 2;
+        add(dev, new THREE.CylinderGeometry(0.0125, 0.0125, 0.010, 12), silverDk, s * 0.021, 0.049, 0.044).rotation.x = Math.PI / 2;
+      }
+      /* 가운데 실버 리지 + 노즐 (거미줄이 나오는 구멍) */
+      add(dev, new THREE.BoxGeometry(0.016, 0.014, 0.120), silverHi, 0, 0.052, 0.000).rotation.x = 0.04;
+      const nozzle = add(dev, new THREE.CylinderGeometry(0.0135, 0.0165, 0.026, 12), silverDk, 0, 0.034, -0.078);
+      nozzle.rotation.x = Math.PI / 2;
+      add(dev, new THREE.CylinderGeometry(0.0045, 0.0045, 0.016, 8), black, 0, 0.034, -0.092).rotation.x = Math.PI / 2;
+      /* 손목 쪽 잠금 클립 */
+      add(dev, new THREE.BoxGeometry(0.030, 0.010, 0.048), silverDk, 0, 0.006, 0.038);
+      add(dev, new THREE.BoxGeometry(0.014, 0.020, 0.014), gold, 0, -0.020, 0.048);
+
+      /* 노즐 발사 섬광 + 장치 빛 */
+      this.webMuzzle = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.flash(), color: 0xf2fbff, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false
+      }));
+      this.webMuzzle.position.set(0, 0.034, -0.100);
+      this.webMuzzle.scale.setScalar(0.10);
+      this.webMuzzle.visible = false;
+      dev.add(this.webMuzzle);
+      this.webLight = new THREE.PointLight(0xbfe4ff, 0, 1.6);
+      this.webLight.position.set(0, 0.036, -0.090);
+      dev.add(this.webLight);
+
+      /* 뷰모델 안의 짧은 흰 거미줄 — 발사 순간 노즐에서 앞으로 튀어나간다 */
+      const webLine = add(dev, new THREE.CylinderGeometry(0.0035, 0.0035, 0.34, 6), webMat, 0, 0.034, -0.270);
+      webLine.rotation.x = Math.PI / 2;
+      webLine.visible = false;
+      this.webLine = webLine;
+
+      /* 조준 기준점 */
+      this.webDot = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: U.tex.dot(), color: 0xe6f7ff, transparent: true, opacity: 0.0, depthWrite: false
+      }));
+      this.webDot.scale.setScalar(0.004);
+      this.webDot.position.set(0, -0.010, -0.52);
+      g.add(this.webDot);
+
+      this.webThwip = 0;      /* 0.22 → 0 : 손가락 스냅 연출 */
+    }
+
     /* 지금 들고 있는 무기의 3D 그룹 (자세·반동은 이 그룹에만 준다) */
     activeGun() {
       if (this.weapon === 'snowball') return this.snowGun;
@@ -1323,42 +1569,45 @@
       if (this.weapon === 'ak47') return this.ak;
       if (this.weapon === 'karambit') return this.karambit;
       if (this.weapon === 'deagle') return this.deagle;
+      if (this.weapon === 'webshooter') return this.webShooter;
       return this.gun;
     }
     /* 사망 연출 등으로 손에 든 총을 보이거나 감춘다 */
     setShown(on) {
       const a = this.activeGun();
-      [this.gun, this.snowGun, this.awp, this.ak, this.karambit, this.deagle].forEach((o) => { if (o && o !== a) o.visible = false; });
+      [this.gun, this.snowGun, this.awp, this.ak, this.karambit, this.deagle, this.webShooter].forEach((o) => { if (o && o !== a) o.visible = false; });
       if (a) a.visible = !!on;
     }
 
     /* 어떤 무기를 들고 있는지에 따라 총·조준 위치·도트를 바꾼다 */
     setWeapon(kind) {
-      const w = (kind === 'snowball' || kind === 'awp' || kind === 'ak47' || kind === 'karambit' || kind === 'deagle') ? kind : 'm4a1';
-      const sb = w === 'snowball', ap = w === 'awp', ak = w === 'ak47', kn = w === 'karambit', dg = w === 'deagle';
+      const w = (kind === 'snowball' || kind === 'awp' || kind === 'ak47' || kind === 'karambit' || kind === 'deagle' || kind === 'webshooter') ? kind : 'm4a1';
+      const sb = w === 'snowball', ap = w === 'awp', ak = w === 'ak47', kn = w === 'karambit', dg = w === 'deagle', ws = w === 'webshooter';
       const changed = this.weapon !== w;
       this.weapon = w;
       if (!this.dotM4) this.dotM4 = this.dot;
-      if (this.gun) this.gun.visible = !sb && !ap && !ak && !kn && !dg;
+      if (this.gun) this.gun.visible = !sb && !ap && !ak && !kn && !dg && !ws;
       if (this.snowGun) this.snowGun.visible = sb;
       if (this.awp) this.awp.visible = ap;
       if (this.ak) this.ak.visible = ak;
       if (this.karambit) this.karambit.visible = kn;
       if (this.deagle) this.deagle.visible = dg;
+      if (this.webShooter) this.webShooter.visible = ws;
       this.muzzle = ap ? this.awpMuzzle
         : (sb ? this.snowMuzzle
           : (ak ? this.akMuzzle
-            : (dg ? this.deagleMuzzle : this.muzzleM4)));
-      this.muzzleLight = ap ? this.awpLight : (ak ? this.akLight : (dg ? this.deagleLight : this.muzzleLightM4));
+            : (dg ? this.deagleMuzzle
+              : (ws ? this.webMuzzle : this.muzzleM4))));
+      this.muzzleLight = ap ? this.awpLight : (ak ? this.akLight : (dg ? this.deagleLight : (ws ? this.webLight : this.muzzleLightM4)));
       this.dot = ap ? this.awpDot
         : (sb ? this.snowDot
           : (ak ? this.akDot
-            : (dg ? this.deagleDot : (kn ? this.karDot : this.dotM4))));
+            : (dg ? this.deagleDot : (ws ? this.webDot : (kn ? this.karDot : this.dotM4)))));
       this.reloadDur = ap ? (this.reloadDurAwp || 3.4)
         : (sb ? (this.reloadDurSnow || 2.0)
           : (ak ? (this.reloadDurAk || 2.75)
             : (dg ? (this.reloadDurDeagle || 2.2)
-              : (kn ? 0.3 : (this.reloadDurM4 || 2.95)))));
+              : (kn ? 0.3 : (ws ? 0 : (this.reloadDurM4 || 2.95))))));
       if (sb) {
         /* 총열 축을 화면 앞과 나란히 — 눈덩이가 총열 방향 그대로 날아가 보이게 */
         this.poseHip = { x: 0.170, y: -0.225, z: -0.640, rx: 0.0, ry: 0.02, rz: -0.050 };
@@ -1375,6 +1624,9 @@
       } else if (kn) {
         this.poseHip = Object.assign({}, this.poseHipKar);
         this.adsPos = Object.assign({}, this.adsKar);
+      } else if (ws) {
+        this.poseHip = Object.assign({}, this.poseHipWeb);
+        this.adsPos = Object.assign({}, this.adsWeb);
       } else {
         this.poseHip = Object.assign({}, this.poseHipM4);
         this.adsPos = Object.assign({}, this.adsM4);
@@ -1438,6 +1690,9 @@
           this.deagleRightArm.position.set(this.deagleRestR.x, this.deagleRestR.y, this.deagleRestR.z);
           this.deagleRightArm.rotation.set(0.20, 0.10, 0.02);
         }
+        /* 🕷️ 웹 슈터 — 손가락 스냅 상태 초기화 */
+        this.webThwip = 0;
+        if (this.webLine) this.webLine.visible = false;
       }
       this.pullT = 0;
       this.snowPuffT = 0;
@@ -1495,15 +1750,15 @@
         }
       }
       if (this.xmasDeco) this.xmasDeco.visible = xmas;
-      /* 🎅 팔 메시의 '지금 무기 스킨' 재질을 기억해 두고, 산타 복장이면 그 위에 덮어쓴다 */
+      /* 🎅 팔 메시의 '지금 무기 스킨' 재질을 기억해 두고, 캐릭터 복장이면 그 위에 덮어쓴다 */
       this._armMeshes().forEach((m) => { m.userData.skinMat = m.material; });
-      this._applySantaArms(this.charSkin === 'santa');
+      this._applyArmSkin();
     }
-    /* 🎅 캐릭터 스킨 — 1인칭 팔(소매·소매 끝 털)에 바로 반영 (M4A1 · AWP · 스노우볼 건 모두) */
+    /* 🎅🕷️ 캐릭터 스킨 — 1인칭 팔(소매·소매 끝)에 바로 반영 (모든 무기) */
     setCharSkin(id) {
       this._initSkinMats();
-      this.charSkin = id === 'santa' ? 'santa' : 'default';
-      this._applySantaArms(this.charSkin === 'santa');
+      this.charSkin = id === 'santa' ? 'santa' : (id === 'websuit' ? 'websuit' : 'default');
+      this._applyArmSkin();
     }
     _armMeshes() {
       const out = [];
@@ -1516,19 +1771,26 @@
       if (this._santaSleeveMat) return;
       this._santaSleeveMat = U.flat(0xc2262c);   // 산타 코트 빨강 (3인칭 산타와 같은 색)
       this._santaCuffMat = U.flat(0xf7fafc);    // 흰 털 소매 단
+      /* 🕷️ WebSuit — 메탈릭 레드 슈트 + 골드 장갑/트림 */
+      this._webSleeveMat = new THREE.MeshPhongMaterial({ color: 0xb8121c, specular: 0x8d1018, shininess: 64, emissive: 0x1c0204 });
+      this._webCuffMat = new THREE.MeshPhongMaterial({ color: 0xd8a72c, specular: 0xffe9a8, shininess: 130, emissive: 0x5a3f05 });
     }
-    _applySantaArms(on) {
+    _applyArmSkin() {
       this._initArmMats();
+      const skin = this.charSkin || 'default';
+      const santa = skin === 'santa';
+      const web = skin === 'websuit';
       this._armMeshes().forEach((m) => {
         const part = m.userData.armPart;
+        const base = m.userData.skinMat || m.userData.armBase;
         if (part === 'sleeve') {
-          m.material = on ? this._santaSleeveMat : (m.userData.skinMat || m.userData.armBase);
+          m.material = santa ? this._santaSleeveMat : (web ? this._webSleeveMat : base);
         } else if (part === 'cuff') {
-          m.material = on ? this._santaCuffMat : (m.userData.skinMat || m.userData.armBase);
-          /* 흰 털 단은 조금 더 두툼하게 보이도록 살짝 부풀린다 */
-          const k = on ? 1.16 : 1;
-          m.scale.set(k, 1, k);
+          m.material = santa ? this._santaCuffMat : (web ? this._webCuffMat : base);
         }
+        /* 흰 털 단은 조금 더 두툼하게 보이도록 살짝 부풀린다 */
+        const k = santa ? 1.16 : 1;
+        if (part === 'cuff') m.scale.set(k, k === 1 ? 1 : 1, k);
       });
     }
     /* 팔·손 메시인가 — 카모는 총 몸체에만 입히고 장갑·소매는 그대로 */
@@ -1839,6 +2101,24 @@
       if (this.weapon === 'karambit') {
         /* 🔪 칼은 총성·반동이 없다 — 휘두르는 동작만 (melee) */
         this.fireHoldT = 0.2;
+        return;
+      }
+      if (this.weapon === 'webshooter') {
+        /* 🕷️ 웹 슈터 — 손목 장치에서 흰 거미줄이 튀어나가고, 손가락이 탁 쥐었다 펴진다 */
+        this.fireHoldT = 0.22;
+        this.kick = Math.min(1.2, this.kick + 0.40 * kickMul);
+        this.kickRot = Math.min(1.2, this.kickRot + 0.32 * kickMul);
+        this.kickRoll = U.rand(-1, 1) * 0.22 * kickMul;
+        this.webThwip = 0.22;
+        this.flashT = 0.07;
+        this.muzzle.visible = true;
+        this.muzzle.material.rotation = Math.random() * 6.28;
+        this.muzzle.scale.setScalar(U.rand(0.10, 0.16));
+        this.muzzleLight.intensity = 2.6;
+        if (this.webLine) {
+          this.webLine.visible = true;
+          this.webLine.scale.y = 0.55;
+        }
         return;
       }
       if (this.weapon === 'ak47') {
@@ -2294,6 +2574,8 @@
       if (this.weapon === 'ak47') this.akUpdate(dt);
       /* 🔫 데저트 이글 — 슬라이드 블로우백 · 마지막 탄 잠금 · 빈/전술 장전 */
       if (this.weapon === 'deagle') this.deagleUpdate(dt);
+      /* 🕷️ 웹 슈터 — 손가락 스냅 · 장치 섬광 */
+      if (this.weapon === 'webshooter') this.webUpdate(dt);
 
       /* flash */
       if (this.flashT > 0) {
@@ -2308,6 +2590,32 @@
         s.position.addScaledVector(s.userData.v, dt);
         s.rotation.x += dt * 14; s.rotation.z += dt * 9;
         if (s.userData.life <= 0) { this.scene.remove(s); this.shells.splice(i, 1); }
+      }
+    }
+
+    /* ============================================================
+       🕷️ 웹 슈터 동작 — 발사 순간 손가락이 접힜다 펴지고, 장치에서 거미줄이 튄다
+       ============================================================ */
+    webUpdate(dt) {
+      const T = this.webThwip || 0;
+      let k = 0;
+      if (T > 0) {
+        this.webThwip = Math.max(0, T - dt);
+        const p = 1 - this.webThwip / 0.22;
+        k = Math.sin(Math.min(1, Math.max(0, p)) * Math.PI);
+      }
+      if (this.webIndex) this.webIndex.rotation.x = -0.62 * k;
+      if (this.webPinky) this.webPinky.rotation.x = -0.52 * k;
+      if (this.webHand) this.webHand.position.z = 0.004 + 0.048 * k;
+      if (this.webLine) {
+        if (k > 0.02) {
+          this.webLine.visible = true;
+          this.webLine.scale.y = 0.55 + 0.75 * k;
+          this.webLine.position.z = -0.270 - 0.09 * k;
+        } else {
+          this.webLine.visible = false;
+          this.webLine.position.z = -0.270;
+        }
       }
     }
 
