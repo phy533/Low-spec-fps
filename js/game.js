@@ -891,7 +891,7 @@
     /* 이름표가 거미 다리·산타 모자에 가리지 않는 높이 */
     charTagY(skin) {
       const id = this.charSkinCode(skin);
-      return id === 'santa' ? 2.54 : (id === 'websuit' ? 3.02 : 2.16);
+      return id === 'santa' ? 2.54 : (id === 'websuit' ? 2.74 : 2.16);
     }
     /* 로비 3D 캐릭터에 지금 스킨을 입힌다 (친구들도 각자 스킨대로) */
     applyCharSkin() {
